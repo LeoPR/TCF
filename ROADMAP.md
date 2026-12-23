@@ -159,7 +159,6 @@ e verificar a árvore que um novo colaborador recebe ao clonar.
 | assinatura de contrato (`drop_names`, `sort_by`) | `T-FMT-CONTRACT-SIGNATURE` |
 | perfis de uso / calibração dos vértices | `T-STUDY-USE-PROFILES` |
 | perfis macro (`fast=true`) | sem ticket próprio: hipótese `H-PROFILE-01` do [registry](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md), citada em `T-PERF-BORDAS-E-MODOS-09` e `T-API-SCHEMA-PRESCRITIVO` (casa com os modos do eixo 1) |
-| dívida de lint declarada: os `per-file-ignores` de `src/llm_query/` no `pyproject.toml`; `src`, `tests` e `scripts` passam no `ruff check` | - |
 
 ### Decisões do owner ainda abertas
 
@@ -331,14 +330,16 @@ byte-canonical** como critério de aceite. Spin-off em repo separado recomendado
 - **TCF-PARQUET-POLARS**: embutir como camada estilo Parquet **ou** módulo no Polars pra acelerar leitura; TCF como backend de I/O. Integração externa ao core.
 
 ### Ferramentas auxiliares (gadgets: integração leve, sem dependência dura)
-Consomem `SideOutputs`, **nunca arrumam dados**. Podem andar juntas ou separadas, pra terceiros usarem.
+O perfilador pode consumir `SideOutputs`. As ferramentas mantêm dados de origem intactos.
 - **Qualidade/Schema** (owner #4): o schema gadget multi-tabela **já está completo**
   (`scripts/schema_gadget/`, ALERT-ONLY). O elo novo pedido (*identifica dado → gera SPEC
   automático → marca no header*) **é exatamente o H-NAT-MARK-01** (Tier 1) acoplado ao gadget:
   o gadget vira fonte do SPEC, o header vira veículo.
-- **LLM→SQL** (owner #5, spin-off `tcf-llm-tools`): duas tools independentes (schema + geração de
-  consulta); a LLM gera SQL e o **SQL roda na camada lazy** (H-QUERY-01). Não toca `src/tcf`.
-  Sequência: consolidar H-QUERY-01 primeiro (dá onde o SQL rodar).
+- [Shaper](src/shaper/README.md) fornece recortes reprodutíveis para benchmarks.
+- [LLM → SQL](src/llm_query/README.md) é um projeto candidato independente do formato.
+  Consulta metadados declarados, usa um glossário e avalia SQL localmente em amostras
+  do Shaper. A [qualificação de modelos](tickets/T-RECOVER-LLM-SCHEMA-MODE.md) tem
+  ciclo próprio e não bloqueia a 1.0.
 
 ---
 

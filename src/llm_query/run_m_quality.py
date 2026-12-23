@@ -27,8 +27,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from llm_eval.sql_quality import score_sql_quality
-from data_sources import load_dataset
+from llm_eval.sql_quality import score_sql_quality  # noqa: E402
+from data_sources import load_dataset  # noqa: E402
 
 
 RESULTS_DIR = ROOT / "experiments" / "results" / "m_quality"

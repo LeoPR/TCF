@@ -133,7 +133,7 @@ referencias a commits que o resolveram.
 | [T-FLOW-ENCODE-STRATEGIES-TELEMETRY](T-FLOW-ENCODE-STRATEGIES-TELEMETRY.md) | Estratégias de encode (speed/mem) + telemetria sugestiva de ordem (S1/S2/S3) | **OPEN** (ult. commit 2026-07-06) |
 | [T-H-PERF-06-V2-T01-WELD-15](T-H-PERF-06-V2-T01-WELD-15.md) | Weld do candidato #15 (topK prune) em src/tcf | **CLOSED-DONE** (ult. commit 2026-06-21) |
 | [T-H-PERF-06-V2-T02-CYTHON](T-H-PERF-06-V2-T02-CYTHON.md) | Acelerador Cython opcional de _detect_compositions (Fase B) | **CLOSED-DONE** (ult. commit 2026-06-21) |
-| [T-RECOVER-LLM-SCHEMA-MODE](T-RECOVER-LLM-SCHEMA-MODE.md) | Gadget LLM (schema + SQL gen, formato LLM-binary) | **DEFERRED** (ult. commit 2026-06-15) |
+| [T-RECOVER-LLM-SCHEMA-MODE](T-RECOVER-LLM-SCHEMA-MODE.md) | Contexto mínimo e suficiência de modelos para SQL | **OPEN P3** |
 | [T-RECOVER-SCHEMA-MULTI-TABLE](T-RECOVER-SCHEMA-MULTI-TABLE.md) | Gadget auxiliar de schema multi-tabela (alertas, NAO conserta) | **CLOSED-DONE** (ult. commit 2026-06-08) |
 | [T-REGRESSION-REAL-WORLD](T-REGRESSION-REAL-WORLD.md) | Estender regression suite p/ amostras real-world (gate prune algoritmico) | **CLOSED-DONE** (ult. commit 2026-06-21) |
 | [T-SHAPER-CODE-HARDENING](T-SHAPER-CODE-HARDENING.md) | Amostragem, integridade referencial e memória por tabela selecionada | **OPEN P2** |

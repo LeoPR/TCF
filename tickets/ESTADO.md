@@ -19,7 +19,7 @@
 | [T-STUDY-DATASETH-COMPLETE-SEMANTICS](T-STUDY-DATASETH-COMPLETE-SEMANTICS.md) | `P1` in-progress | 2026-09-01 | fechar semântica hierárquica antes do wire |
 | [T-STUDY-HIERARCHY-LINK-ALGEBRA](T-STUDY-HIERARCHY-LINK-ALGEBRA.md) | `P1` in-progress | 2026-09-01 | equivalência dos portadores de vínculo |
 
-## Abertos (30)
+## Abertos (31)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
@@ -47,6 +47,7 @@
 | [T-FMT-ESCAPE-COMBINATORIAL-STUDY](T-FMT-ESCAPE-COMBINATORIAL-STUDY.md) | `P3` open | 2026-07-15 | reestudar o escape (combinatório + estratégias de outros mecanismos) |
 | [T-FMT-META-STRICT](T-FMT-META-STRICT.md) | `P3` open | 2026-12-23 | integridade de metadados e limites de expansão |
 | [T-FMT-QUOTING-STUDY](T-FMT-QUOTING-STUDY.md) | `P3` open | 2026-07-10 | estudo de quoting/escaping de nomes além do backslash interim (filho de T-FMT-NAME-ESCAPING) |
+| [T-RECOVER-LLM-SCHEMA-MODE](T-RECOVER-LLM-SCHEMA-MODE.md) | `P3` open | 2026-12-23 | contexto mínimo e suficiência de modelos |
 | [T-SHAPER-NESTED-OUTPUT](T-SHAPER-NESTED-OUTPUT.md) | `P3` open | 2026-09-02 | saída HIERÁRQUICA nativa no Shaper (aninhar via FK, inverso do flat) |
 | [T-STUDY-USE-PROFILES](T-STUDY-USE-PROFILES.md) | `P3` open | 2026-12-23 | perfis de uso (transmissão × armazenamento) e a calibração dos vértices |
 | [T-TOOL-TCF-FIX-CORRUPTION](T-TOOL-TCF-FIX-CORRUPTION.md) | `P3` open | 2026-09-01 | reparador de .tcf com algum grau de corrupção (ideia, pensar depois) |
@@ -126,12 +127,11 @@
 | [T-EXP-NATUREZAS-RARAS-EXPLORACAO](T-EXP-NATUREZAS-RARAS-EXPLORACAO.md) | `P3` closed | 2026-05-23 | Naturezas #5 (range) e #8 (arredondamento) |
 | [T-FIX-SHAPER-STRATIFY-TEST](T-FIX-SHAPER-STRATIFY-TEST.md) | `P4` closed-done | 2026-05-27 | Corrigir expectativa do test_stratify_proportional |
 
-## Parados (2)
+## Parados (1)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
 | [T-CODE-PLAN-CONTRACT](T-CODE-PLAN-CONTRACT.md) | `P3` deferred | 2026-06-15 | Plan dataclass (group_by/order/batch_size) |
-| [T-RECOVER-LLM-SCHEMA-MODE](T-RECOVER-LLM-SCHEMA-MODE.md) | `P3` deferred | 2026-06-15 (PARK pos-0.7 / spin-off; escopo refinado 2026-05-27: gadget paralelo, formato LLM-binary, alertas only) | Gadget LLM (schema + SQL gen, formato LLM-binary) |
 
 ## Outros (6)
 

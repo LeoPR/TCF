@@ -96,9 +96,6 @@ def quality_report(records: list[dict], group_dim: str = "variant") -> None:
         return
 
     by_group: dict[str, list] = defaultdict(list)
-    fields = ["quality_score", "has_explicit_join", "join_uses_on",
-              "no_select_star", "single_result_col", "tables_exist",
-              "token_count", "has_subquery"]
 
     for r in sql_records:
         q = r["quality"]
@@ -111,7 +108,6 @@ def quality_report(records: list[dict], group_dim: str = "variant") -> None:
 
     for group_val in sorted(by_group.keys()):
         qs = by_group[group_val]
-        n = len(qs)
 
         def avg(field):
             vals = [q[field] for q in qs if field in q]

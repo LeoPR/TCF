@@ -1,53 +1,120 @@
 ---
-title: llm_query — geração de query de consulta por LLM (gadget)
-status: a-redesenhar
-tags: [gadget, llm, sql, query-gen, nao-core]
-updated: 2026-08-31
+title: llm_query — contexto mínimo para geração e avaliação de SQL
+status: experimental
+tags: [llm, sql, schema]
+updated: 2026-12-23
 ---
 
-# llm_query
+# Quanto contexto basta para escrever SQL?
 
-> **Decisão do owner, 2026-08-31**: este gadget **fica** e **será redesenhado**. O foco
-> declarado é passar uma consulta a uma LLM e receber de volta uma query SQL que a satisfaça.
-> O trabalho volta **entre o `.9` e o `1.0`**, depois de o TCF sossegar, e ele **casa com o
-> lado de schema**: é o perfilador que produz o schema que a LLM precisa para escrever a
-> query. Se vira projeto próprio ou segue como auxiliar ainda não está decidido, e
-> provavelmente é uma decisão só para os dois.
->
-> O código de hoje **não roda** (`from tcf import EncodeConfig` levanta `ImportError`, porque
-> é API de uma era anterior) e não tem teste vivo. Isso é ponto de partida de trabalho
-> declarado, não resíduo: redesenhar sai mais barato que reparar, e por isso o reparo não
-> deve ser tentado. Direção registrada no Pacote 16 do
-> [registry de hipóteses](../../experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md).
+O primeiro pedido ao banco pode ler **zero registros**. Para saber o valor dos
+pedidos por país, a LLM precisa entender a medida, a unidade de cada linha e
+a relação entre pedido, cliente e país. Quem calcula o valor é o banco.
 
-Gadget auxiliar (**NÃO** TCF-core; fora do wheel/sdist, dev-only sob `src/`).
-Produto vivo extraído do antigo harness `llm-benchmark/` (dissolvido 2026-07-19).
+O seletor e o avaliador funcionam sem importar TCF. O Shaper fornece amostras
+locais de teste. Esta ferramenta de pesquisa fica fora do pacote `tcf-format`.
 
-## O que é
+## Preparar o contexto
 
-Geração de **query de consulta por LLM** — a "Linha B" do estudo: dado um
-schema/pergunta de negócio + payload TCF, a LLM **produz uma query executável**
-(SQL principalmente; também polars/pandas em `run_m5_intermediate`), o runner
-**executa** contra SQLite/DataFrame e **pontua** comparando valores.
+A partir do checkout, em PowerShell, execute um dos exemplos.
 
-## Estado
+```powershell
+$env:PYTHONPATH = "src"
+python -m llm_query datasets/canonical/tpch-sf001/metadata.json "Qual o valor dos pedidos por país?"
+python -m llm_query vendas.db "total por pais" --table pedidos --table clientes --table paises --glossary termos.json
+```
 
-Os runners dependem de `EncodeConfig`, ausente da API pública atual.
-O escopo da adaptação está em [T-RECOVER-LLM-SCHEMA-MODE](../../tickets/T-RECOVER-LLM-SCHEMA-MODE.md).
+O primeiro exemplo projeta `orders.o_totalprice`, `nation.n_name`, as chaves e a
+ponte `orders → customer → nation`. Omite os nomes dos clientes. O segundo ilustra
+um banco próprio. Com `--table`, a conexão abre em leitura e consulta apenas as
+[declarações do SQLite](https://sqlite.org/pragma.html#pragma_table_info).
+Use nomes simples e relações declaradas de uma coluna. Para chaves estrangeiras
+compostas ou múltiplas no mesmo campo, o adaptador recusa a extração.
 
-Dependências ao rodar: `tcf` (encode), `scripts/dataset_reader`, `tests/fixtures`,
-`pydantic` (só os runners comerciais), Ollama/APIs comerciais.
+O [glossário](cases.py) registra o sentido aprovado de uma linha e os termos
+de negócio. Um arquivo `termos.json` pode conter, por exemplo,
 
-## Layout
+```json
+{
+  "pedidos": {"meaning":"uma linha por pedido", "terms":["vendas"]},
+  "pedidos.total": {"meaning":"valor líquido em reais", "terms":["faturamento"]},
+  "paises.pais": {"meaning":"nome do país do cliente", "terms":["país"]}
+}
+```
 
-- `run_m1_codegen.py` — raiz do cluster SQL (define `build_sqlite_from_tables`,
-  `extract_sql`, `score_sql`, prompt/payload). Todos os outros puxam dele.
-- `run_m2..m9_*`, `run_m_acomm_b`, `run_m_acommB_tpch`, `run_m_schema_scope`,
-  `run_m_strat` — variações (few-shot, escala, cross-domain, comercial, scope).
-- `run_m_quality`, `run_minv_invariant_check` — análise pós-hoc (sem LLM).
-- `llm_eval/` — engine: `ollama_client`, `commercial_client`, `sql_quality`,
-  `python_executor`, `question_naturalness`, `stats`.
-- `data_sources.py`, `analyze_results.py` — carga de dados + relatório.
+O [seletor](context.py) combina identificadores e termos sem distinguir acentos
+ou caixa. Inclui chaves primárias e liga tabelas por caminhos curtos de chaves
+estrangeiras. O custo é local ao catálogo. Não há garantia de mínimo global.
+Uma ligação ambígua, um conceito sem correspondência ou uma regra explícita
+de esclarecimento pode interromper a geração. Por exemplo, um total investido
+pode exigir quantidade × custo em vez da soma de custos unitários. As duas
+interpretações têm o mesmo tipo numérico.
 
-Cada `run_*.py` é standalone: insere o próprio dir + repo-root no `sys.path` e
-importa os irmãos flat.
+Revise o catálogo permitido, as definições e a própria pergunta antes de
+compartilhar um prompt. Nomes, constantes de negócio e estatísticas também
+podem ser sensíveis. Nenhum comando abaixo envia dados a um provedor.
+
+## Comparar modelos e contextos
+
+O [benchmark](../../scripts/bench_llm_query.py) exporta JSONL com uma entrada por
+pergunta e contexto. Sem opções, usa só metadados e o glossário. `full` contém o
+catálogo de referência. `focused` contém a projeção. `--profiled` acrescenta um
+terceiro contexto com faixas de tamanho e cardinalidade e presença de nulos
+observados em uma amostra do Shaper. A amostra não entra no prompt. Os intervalos
+descrevem o recorte, sem estimar o total populacional.
+
+```powershell
+python scripts/bench_llm_query.py tpch-sf001
+python scripts/bench_llm_query.py adult-census --profiled
+python scripts/bench_llm_query.py tpch-sf001 --predictions respostas.jsonl --summary --min-rate 0.8
+python scripts/bench_llm_query.py tpch-sf001 --replay experiments/results/m_schema_scope/manifest.jsonl --summary
+```
+
+Para cada prompt, entregue ao provedor apenas `prompt`. Se houver `clarification`,
+apresente a dúvida ao usuário. Guarde em cada linha de respostas os campos
+`dataset`, `question`, `level`, `scope`, `model`, `sql` e opcionalmente
+`generation_ms`. Use a mesma opção de perfil na avaliação. Uma predição por
+modelo e célula, em UTF-8. Respostas ausentes contam como falhas e repetições
+da mesma célula são recusadas. Use uma execução por réplica. O modo `--replay`
+aceita os registros locais de M9 Adult, M-schema-scope e comerciais de SQL
+quando disponíveis. Esses arquivos ficam fora do repositório público.
+
+Os quatro níveis do [catálogo](llm_eval/question_naturalness.py) mantêm a
+intenção e variam os indícios. N0 nomeia campos. N1 usa termos do domínio.
+N2 expressa o objetivo de negócio. N3 exige contexto implícito. A diferença
+entre níveis mistura abstração e ambiguidade. Relate as dúvidas separadamente.
+
+1. Fixe antes da medição os requisitos por domínio e nível, orçamento, latência
+   e política de esclarecimento. O valor de 0,8 no exemplo é ilustrativo.
+2. Compare modelos nas mesmas perguntas, sementes, limites de geração e recursos.
+   O modelo de maior capacidade oferece uma referência. Entre os que atendem
+   ao piso em cada nível, escolha pelo menor custo ou menor memória medidos.
+   Nomes comerciais não revelam a quantidade de parâmetros.
+3. Com o modelo fixo, compare os contextos. Uma consulta pode funcionar num
+   banco por coincidência. O [avaliador](evaluation.py) usa três recortes
+   independentes do perfil, compara o resultado completo na ordem declarada
+   e aceita um vencedor entre empates apenas nos casos assinalados.
+4. Observe `outside_context`, `wrong_result`, `rejected` e `clarify`. O piso
+   conta apenas respostas resolvidas corretamente. A cobertura de campos
+   mede o que o SQL de referência leu. Ela não prova que a consulta gerada
+   esteja correta nem que seja a mais eficiente. Passos SQLite são aproximados,
+   em blocos de 100 instruções. Valide planos e índices no banco de destino.
+
+## Limites da avaliação
+
+A execução requer Python 3.11+ e os hubs locais. O SQL candidato roda em cópia
+descartável em memória, com autorização restrita, somente leitura e limites
+de instruções, texto, colunas e resultados. As funções são deliberadamente
+limitadas. Uma recusa pode ser uma operação fora desse subconjunto. Para SQL
+hostil use isolamento de processo e limites externos de memória e tempo.
+Veja as [recomendações do SQLite](https://sqlite.org/security.html).
+
+A comparação em múltiplos bancos segue a motivação de
+[Zhong, Yu e Klein](https://aclanthology.org/2020.emnlp-main.29/).
+As amostras são sorteadas, sem garantia de distinguir toda consulta incorreta.
+Os bancos de perguntas são de calibração. Para certificar suficiência,
+reserve novas intenções e esquemas, evite contar paráfrases como problemas
+independentes e registre versão, custo e tempos de cada modelo.
+
+[Testes](../../tests/test_llm_query.py) · [Shaper](../shaper/README.md) ·
+[Escopo e pendências](../../tickets/T-RECOVER-LLM-SCHEMA-MODE.md)

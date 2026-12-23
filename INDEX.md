@@ -19,7 +19,7 @@ Total READMEs sem frontmatter: 26
 
 | Path | Title | Status | Tags | Updated |
 |---|---|---|---|---|
-| [src/llm_query](./src/llm_query/README.md) | llm_query — geração de query de consulta por LLM (gadget) | a-redesenhar | gadget, llm, sql, query-gen | 2026-08-31 |
+| [src/llm_query](./src/llm_query/README.md) | llm_query — contexto mínimo para geração e avaliação de SQL | experimental | llm, sql, schema | 2026-12-23 |
 
 ## READMEs sem frontmatter (candidatos a adicionar)
 

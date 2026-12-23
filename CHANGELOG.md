@@ -23,6 +23,10 @@ compositional cycle in
 
 ## Unreleased
 
+- Check structural row counts and bound empty projections in `view.select()`.
+- Replace obsolete SQL generation runners with a standalone catalog selector
+  and an offline evaluator over local Shaper draws. No model calls are required.
+
 - Enforce `decode(max_length=...)` across columns, records and nested arrays.
   Boolean limits are rejected. Use integer zero to disable the element limit.
 - Verify exact canonical text alongside sizes and round trips. Exercise decoding

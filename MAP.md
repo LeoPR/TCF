@@ -32,6 +32,7 @@ TCF/
 │   ├── _core/detect.pyx .......... acelerador Cython opcional (ADR-0020)
 │   └── __init__.py
 │
+├── src/llm_query/ ....... catálogo, projeção de contexto e avaliação de SQL
 ├── src/shaper/ .......... GADGET auxiliar (nao-core): sampler multidim.
 │
 ├── scripts/ .............. FERRAMENTAS DE SUPORTE (nao e' TCF-CORE)
@@ -105,8 +106,7 @@ TCF/
 
 ## Pontos cegos (evitar confusao)
 
-- `src/llm_query/` é um gadget de pesquisa fora do pacote. Os runners dependem de
-  uma API indisponível. Ver [estado e dependências](src/llm_query/README.md).
+- [Contexto para SQL](src/llm_query/README.md) e [benchmark](scripts/bench_llm_query.py) ficam fora do pacote TCF.
 
 ## Experimentos
 

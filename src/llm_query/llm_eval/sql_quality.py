@@ -93,8 +93,10 @@ def score_sql_quality(
         depth = 0
         commas = 0
         for ch in cols_raw:
-            if ch == '(': depth += 1
-            elif ch == ')': depth -= 1
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
             elif ch == ',' and depth == 0:
                 commas += 1
         single_result_col = (commas == 0)

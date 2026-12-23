@@ -63,7 +63,8 @@ def bootstrap_ci(
     if not values:
         return (0.0, 1.0)
     if stat_fn is None:
-        stat_fn = lambda xs: sum(xs) / len(xs)
+        def stat_fn(xs):
+            return sum(xs) / len(xs)
 
     rng = random.Random(seed)
     n = len(values)
@@ -292,7 +293,6 @@ def print_confidence_report(
 ) -> None:
     """Print a segmented confidence report to stdout."""
     secondary_dims = secondary_dims or []
-    all_dims = [primary_dim] + secondary_dims
 
     # Overall
     total_n = len(records)

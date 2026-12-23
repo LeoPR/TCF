@@ -1,26 +1,5 @@
-"""Data manager — single entry point for loading experiment data.
+"""Load complete rows via Shaper for canonical data or small unit fixtures."""
 
-The orchestrator-level adapter between experiments and data sources.
-Experiments call `load_dataset("canonical:tpch-sf001", ...)` instead of
-importing synthetic fixtures or DatasetReader directly.
-
-Architectural principle (see docs/components/1-tcf-core.md):
-  - TCF Core is naive; it receives dict[table, list[dict]] and encodes
-  - This module (the orchestrator) calls Shaper/fixtures and hands result to TCF
-  - TCF never sees Shaper or DatasetReader
-
-Supported source schemes:
-  canonical:<name>    → Shaper with FK-preserving sampling on Pipeline B
-                        kwargs: volume (int), seed (int), schema (list[str]),
-                                fact_table (str)
-  synthetic:<name>    → wraps tests/fixtures generators
-                        kwargs: n_orders (int), seed (int)
-                        names: retail_sales, medical_consultations, financial_transactions
-
-Returns (tables, meta) tuple compatible with existing M-series runners:
-  tables: dict[table_name, list[row_dict]]
-  meta:   dict (domain-specific — synthetic has different shape than canonical)
-"""
 from __future__ import annotations
 
 import sys
