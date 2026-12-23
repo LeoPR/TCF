@@ -215,6 +215,40 @@ por coluna: transformações permitidas, orçamento de busca e modo de execuçã
 Rápido, normal e máximo são pontos de comparação. A escala de esforço de busca
 sozinha não determina pico de memória, latência ou custo de leitura.
 
+<a id="quick"></a>
+#### Primeiro candidato: `quick` (H-PROFILE-01)
+
+**Hipótese.** Para registros retangulares pequenos, escrever os nomes uma vez,
+agrupar por coluna e reduzir repetições adjacentes pode economizar espaço sobre
+JSON compacto por registro com menor custo de encode que o TCF completo.
+JSON colunar isola quanto do efeito vem apenas de evitar a repetição das chaves.
+
+1. **Fixar a régua.** Abrir um lab dirty com o encoder vigente e JSON compacto
+   em registros e em colunas. Usar os mesmos valores UTF-8, tipos, ordem e nomes.
+   Incluir o custo de transpor e reconstruir registros. Medir primeiro 1, 20, 100
+   e 1.000 registros, variando largura, cardinalidade e ordem dos mesmos valores.
+   Separar conjuntos para ajuste e validação. Fixar tolerâncias antes da comparação.
+2. **Emitir diretamente.** Começar por tabelas de strings e registros retangulares
+   nas rotas M e R. Usar o cabeçalho mínimo já permitido, com nomes e tamanhos
+   obrigatórios. Comparar literal cru elegível, literal escapado e RLE adjacente.
+   Emitir a repetição quando compensa a marcação. Contar a decisão no custo.
+   Verificar ausência de OBAT, busca composicional, dicionário e split, inclusive
+   indiretos. Não ordenar a entrada nem executar o pipeline completo para escolher.
+3. **Ampliar o domínio.** Testar nulos, vazios, números, booleanos, Unicode,
+   nomes escapados e cadeias que parecem marcadores. Declarar casos inelegíveis.
+   Medir qualquer retorno à rota completa em separado e no total. Adiar estratégias
+   para hierarquia, naturezas e sequências até conhecer o piso.
+4. **Decidir.** Verificar round-trip com o decoder vigente e comparar contagem,
+   seleção e filtros da `view` com a entrada. Registrar resultados por distribuição
+   e por operação, inclusive empates e perdas contra cada régua. Só propor clean
+   onde o ganho se repetir fora do ajuste, além do ruído e dentro das restrições.
+   Se a vantagem vier só do layout, testar o caminho literal isolado. Se o RLE
+   ajudar apenas em séries longas, delimitar o perfil a esse regime.
+
+A primeira entrega é um lab reproduzível conforme [AGENTS §6](../AGENTS.md),
+com entradas, wires, contraprovas e índice. A decisão sobre expor a opção na
+API vem depois do clean. Preservar o default e os dois gates durante a investigação.
+
 **Experimento inicial.** Medir nos mesmos dados, em ordem original, com o
 decoder vigente e sem mudança do default:
 

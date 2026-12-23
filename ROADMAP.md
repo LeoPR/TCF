@@ -180,15 +180,37 @@ e verificar a árvore que um novo colaborador recebe ao clonar.
 - **Gate forte do CNPJ**: a nature é confirmada-empírica com **uma** fonte real; subir a
   confiança pede N >= 5 fontes distintas. Só se houver interesse em fortalecer a claim.
 
-### Fora do `.9`
+### Metas para a 1.0
 
-`2.0`: streaming, sinks, lossy, `T-OBAT-NOS-PROXIMIDADE`.
+A primeira experiência da `.9` é o [perfil `quick`](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick).
+A pergunta é quanto se ganha em mensagens pequenas ao agrupar colunas e repetições
+com o cabeçalho vigente, antes de investir na busca de uma representação menor.
+O encoder completo é a referência e continua disponível. A inclusão do perfil
+depende de evidência, sem compromisso prévio com nome de parâmetro ou default.
 
-`1.0` (direcao do owner, reafirmada 2026-08-23): congelar **tudo** de uma vez na virada,
-formato, API, e cada decisao implicita que hoje e' detalhe de implementacao (ordem de
-dicts implicitos inclusive). Ate' o ultimo segundo antes da chave virar, NADA e'
-compativel: pre-1.0 nao carrega compatibilidade nenhuma, e o proprio `.8` pode ficar
-obsoleto e ser limpo. Port para Rust fecha o ciclo.
+| Frente | Antes de congelar a 1.0 | Pesquisa para a 2.0 |
+|---|---|---|
+| Compressão | Comparar literal, RLE e encoder completo. Validar qualquer perfil aceito no mesmo leitor. | Busca ampliada e novos contratos de representação quando justificados. |
+| Latência | Medir tempo de conclusão, partida e consumo na API que entrega o texto integral. | Entrega incremental, primeiro resultado útil, canais e destinos de saída (V2-J). |
+| Paralelismo | Validar o controle por chamada e a equivalência com o serial, inclusive com nulos. | Avaliar coordenação entre etapas, execução paralela na leitura e orçamento global de CPU. |
+| Memória | Medir pico e cópias durante encode, decode e consultas. | Acesso em disco sem cópia e binarização interna (V2-K e V2-L). |
+
+Os controles avançados são candidatos. [T-CODE-PARALLEL-BUDGET](tickets/T-CODE-PARALLEL-BUDGET.md)
+rege os limites de CPU e o [ADR-0018](docs/adr/0018-v2-format-roadmap.md) rege as frentes de I/O.
+
+**Critérios de saída propostos para a 1.0**
+
+- [ ] Resolver as falhas de integridade e término do leitor com contraprovas, incluindo
+  equivalência de `view` com os dados originais e limites de expansão documentados.
+- [ ] Registrar a decisão sobre `quick`, o custo das alternativas e os regimes em que
+  cada uma é indicada. Uma hipótese refutada também encerra a avaliação.
+- [ ] Conferir a especificação contra vetores de leitura e escrita, inclusive tipos,
+  nulos, escapes, omissões e ordem de dicionários. Fechar o [contrato de omissão](tickets/T-FMT-OMIT-OR-DECLARE.md).
+- [ ] Rodar os dois gates, a suíte e a equivalência dos backends. Congelar juntos
+  formato, API e regras implícitas observáveis na virada para 1.0.
+
+O port completo para Rust depende desse contrato estável. Experimentos com
+trechos compilados podem antecipar a análise de custos.
 
 ## Tier 1: PRÉ-1.0 (organizável agora)
 
