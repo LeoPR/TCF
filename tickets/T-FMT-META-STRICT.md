@@ -32,6 +32,9 @@ TCF. O registro O-FMT-20 trata do transporte e do armazenamento.
 
 ## Pendências para a 1.0
 
+- [x] Em `view.select()`, comparar o comprimento da projeção com a contagem
+  estrutural quando não há índice e limitar a alocação mesmo sem colunas.
+  A contagem isolada continua lazy e avisa sobre divergências.
 - [ ] Avaliar custo acumulado entre colunas, fragmentos e strings longas.
   Incluir casos com poucas linhas e alto custo de materialização e conferir
   o comportamento de consultas parciais em `view`.

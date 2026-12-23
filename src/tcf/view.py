@@ -21,6 +21,7 @@ from tcf.multi import (
     _parse_meta,
 )
 from tcf.multi.core import _nomes_resolvidos
+from tcf.composicional.syntax import check_max_length
 from tcf.decoder import _decode_column
 
 from tcf.wire import MAGIC_HIER_B, MAGIC_RECORDS_B
@@ -1195,9 +1196,18 @@ class LazyTCF:
         elif isinstance(cols, (str, int)):
             cols = [cols]
         cols = [self._resolve_col(c) for c in cols]
+        # count() pode ler apenas o cabeçalho. Aqui até uma projeção sem
+        # colunas materializa um dicionário por linha.
+        n = self.nrows if idx is None else None
+        check_max_length(n if idx is None else len(idx), None)
         decoded = {c: self._col(c) for c in cols}
-        rng = idx if idx is not None else range(self.nrows)
-        return [{c: decoded[c][i] for c in cols} for i in rng]
+        if idx is None:
+            # _col já exige comprimentos iguais entre colunas materializadas.
+            # A contagem estrutural pode ter vindo de outra coluna, ainda lazy.
+            if decoded and len(next(iter(decoded.values()))) != n:
+                raise ValueError("colunas com n_rows divergentes na projeção")
+            idx = range(n)
+        return [{c: decoded[c][i] for c in cols} for i in idx]
 
     # ---- relatório da seletividade (memória/latência) ----
     def report(self) -> dict:

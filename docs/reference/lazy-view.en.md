@@ -104,6 +104,11 @@ recipes for counting rows, non-null values and empty strings are in
 single empty string is one row: `view(encode([""])).count()` is `1`, and `select()` returns
 `[{"0": ""}]`.
 
+Without an index list, `select()` checks the projected length against the structural
+row count and raises `ValueError` on mismatch. Even `select([])` builds one dictionary
+per row and enforces the default element limit. A partial projection can leave
+unread columns unchecked. Use `decode()` to validate the entire input.
+
 ## Filtering
 
 ```python

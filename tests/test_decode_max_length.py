@@ -2,7 +2,7 @@
 
 import pytest
 
-from tcf import decode, encode
+from tcf import decode, encode, view
 from tcf.composicional import hcc_seqrle, syntax
 from tcf.multi import _decode_struct_split
 
@@ -160,3 +160,22 @@ def test_subtabela_de_digitos_nao_admite_outro_split():
     assert sub.startswith("#TCF.8M%")
     with pytest.raises(ValueError, match="split aninhado"):
         _decode_struct_split(b"7\n0:1:.0:" + sub.encode())
+
+
+def test_projecao_vazia_respeita_teto_antes_de_alocar(monkeypatch):
+    monkeypatch.setattr(syntax, "MAX_LENGTH_PADRAO", 3)
+    v = view(encode(["x"] * 4))
+    assert v.count() == 4
+    assert v.select([], idx=range(3)) == [{}, {}, {}]
+    with pytest.raises(ValueError, match="max_length"):
+        v.select([])
+
+
+@pytest.mark.parametrize("extra", [False, True])
+def test_projecao_recusa_coluna_curta_ou_longa(extra):
+    blob = encode({"a": ["x", "y", "z"], "b": ["p", "q", "r"]})
+    v = view(blob + "\nj" if extra else blob[:-2])
+    with pytest.warns(UserWarning, match="divergentes"):
+        assert v.count() == 3
+    with pytest.raises(ValueError, match="n_rows divergentes"):
+        v.select("b")

@@ -105,6 +105,11 @@ para contar linhas, valores não nulos e strings vazias estão em
 uma única string vazia é uma linha: `view(encode([""])).count()` dá `1`, e o `select()`
 devolve `[{"0": ""}]`.
 
+O `select()` sem índices confere se a coluna lida tem o número de linhas indicado
+pela contagem estrutural. Divergência gera `ValueError`. Até `select([])` cria um
+dicionário por linha e respeita o teto padrão de elementos. Uma projeção parcial
+não valida colunas que ficaram sem leitura. Use `decode()` para validar o conjunto.
+
 ## Filtrar
 
 ```python
