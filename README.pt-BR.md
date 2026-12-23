@@ -9,7 +9,7 @@
 [![CI](https://github.com/LeoPR/TCF/actions/workflows/ci.yml/badge.svg)](https://github.com/LeoPR/TCF/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.8.5%20(pré--1.0)-orange)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Format](https://img.shields.io/badge/format-%23TCF.8%20default-blue)
 
 **Codificação sem perdas de dados tabulares e aninhados em texto inspecionável, com uma
@@ -71,10 +71,10 @@ uma coluna; um dicionário de colunas vira tabela; uma lista de registros planos
 essa mesma tabela, com a forma da entrada anotada no cabeçalho para `decode` devolver
 a lista. O decodificador identifica a representação pela assinatura do formato.
 
-O pacote está na versão **0.8.5**, com o formato `#TCF.8`. É **pré-1.0**: não há garantia
-de compatibilidade entre versões menores. Fixe a versão ao persistir dados e mantenha
-acesso ao leitor correspondente ao atualizar. Veja a
-[política de versões](docs/adr/0024-pre-1.0-versioning-git-as-compat.md).
+O pacote **1.0.0** lê e escreve `#TCF.8`. Arquivos válidos da 0.8.5 dispensam
+conversão. O [contrato da série 1.x](docs/adr/0052-contrato-publico-1.0.md)
+preserva a API pública e a leitura de dados da 1.0. Mantenha o cabeçalho
+padrão em arquivos independentes.
 
 Strings estruturadas (CPF, CNPJ, IP) têm filtros opcionais, chamados *natures*, que podem reduzir o tamanho:
 ver [Filtros por natureza](#filtros-por-natureza-opt-in).
@@ -448,18 +448,15 @@ Isso vem dos candidatos de fallback e do header inline mínimo. A coluna `cpf` c
 (`!cpf`) em vez de inflar, os tamanhos são hexadecimais e a última coluna não leva tamanho.
 Em entradas pequenas, o cabeçalho pode representar uma parcela relevante do tamanho total.
 
-Pré-1.0, o encoder só escreve o formato mais novo. Blobs antigos são reproduzidos via
-`git checkout`: [ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md).
+Para entradas de terceiros, isole a decodificação com limites de tempo e
+memória. `max_length` limita elementos por coluna. O consumo total depende
+também do número de colunas, do tamanho das strings e dos fragmentos intermediários.
 
 O dicionário low-card (V2-B) e o split estrutural já estão no default. A compressão lossy fica no
 [roadmap](docs/adr/0018-v2-format-roadmap.md).
 
-## Estado (pré-1.0)
+## Estado
 
-- **Pré-1.0** ([ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md)).
-  O minor atual do formato (`#TCF.8`) é uma iteração de desenvolvimento rumo a um **1.0 sólido**.
-  Não há compat rígida entre minors, já que o git reproduz versões antigas.
-  v2.0 fica pra depois.
 - Implementação canônica em [`src/tcf/`](src/tcf/).
   O contrato padrão de round-trip é `decode(encode(x)) == x` para entradas suportadas.
 - Default **0.8 / `#TCF.8M`**: fallback, dicionário, split estrutural, meta hexadecimal inline,

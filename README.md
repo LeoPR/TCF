@@ -6,7 +6,7 @@
 [![CI](https://github.com/LeoPR/TCF/actions/workflows/ci.yml/badge.svg)](https://github.com/LeoPR/TCF/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Version](https://img.shields.io/badge/version-0.8.5%20(pre--1.0)-orange)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Format](https://img.shields.io/badge/format-%23TCF.8%20default-blue)
 
 **Lossless encoding of tabular and nested data into inspectable text, with a Python API
@@ -66,9 +66,9 @@ column, a dict of columns becomes a table, and a list of flat records becomes th
 table, with the record form noted in the header so `decode` hands the list back. `decode`
 itself routes by the format signature.
 
-The package is **0.8.5**, using format `#TCF.8`. It is **pre-1.0**: minor versions do not
-promise backward compatibility. Pin the package version for persisted data and retain the
-matching reader when upgrading. See [versioning](docs/adr/0024-pre-1.0-versioning-git-as-compat.md).
+**1.0.0** reads and writes `#TCF.8`. Valid 0.8.5 files need no conversion.
+The [1.x contract](docs/adr/0052-contrato-publico-1.0.md) covers the public
+API and reading data written by 1.0. Keep the default header for standalone files.
 
 Structured strings (CPF, CNPJ, IP) have optional filters, called *natures*, that may reduce size:
 see [Nature filters](#nature-filters-opt-in).
@@ -452,17 +452,15 @@ no size.
 
 On small payloads, header overhead can account for a substantial part of the total.
 
-Pre-1.0, the encoder only writes the newest format. Older blobs are reproduced via `git checkout`,
-see [ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md).
+For untrusted input, isolate decoding with time and memory limits.
+`max_length` bounds elements per column. Total memory also depends on the
+number of columns, string lengths and intermediate fragments.
 
 The low-card dictionary (V2-B) and the structural split are already in the default. Lossy
 compression stays on the [roadmap](docs/adr/0018-v2-format-roadmap.md).
 
-## Status (pre-1.0)
+## Status
 
-- **Pre-1.0** ([ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md)).
-  The current format minor (`#TCF.8`) is a development iteration toward a **solid 1.0**, with no
-  rigid compat between minors: git reproduces older versions. v2.0 comes later.
 - Canonical implementation in [`src/tcf/`](src/tcf/).
   The default round-trip contract is `decode(encode(x)) == x` for supported inputs.
 - Default **0.8 / `#TCF.8M`**: fallback, dictionary, structural split, hexadecimal inline meta,

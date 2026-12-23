@@ -72,23 +72,14 @@ class TestPublicAPISurface:
         for name in tcf.__all__:
             assert hasattr(tcf, name), f"tcf.__all__ lista '{name}' mas nao existe"
 
-    def test_version_pre_1_0(self):
-        # Pré-1.0 (ADR-0024): pacote em 0.x, minor acompanha o formato
-        # (#TCF.8 -> 0.8.x, ADR-0032/0028); patch e' livre pra fixes sem
-        # mudanca de emissao. PyPI publica no go do owner.
-        #
-        # 0.8.5: patch de correcao (BUG-SEQRLE-DIGITO-UNICODE). O wire so' muda para a
-        # entrada que antes voltava corrompida, que deixa de ir ao seq-RLE e sai literal;
-        # a gramatica e' a mesma, entao o minor fica. Os gates byte-canonicos (D1-D9,
-        # D17a, real-world) nao re-pinaram.
-        assert tcf.__version__ == "0.8.5"
+    def test_release_version_and_format(self):
+        from tcf.wire import ERA_ATUAL
 
-    # CONGELAMENTO DO .8 ("terminar o .8 com as formalidades e
-    # congelar parametros, header e corpo"). Este pin e' o "congelar PARAMETROS"
-    # como artefato executavel — nome, ordem, kind e default de cada parametro
-    # das duas portas. Header e corpo ja' estao pinados pelos gates
-    # byte-canonicos (D1-D9/D17a/real-world) + spec docs/algorithms/TCF-format.
-    # Mudar assinatura = re-pin DELIBERADO aqui + registro (ADR/vigencia).
+        # Package and on-disk format have independent version numbers.
+        assert tcf.__version__ == "1.0.0"
+        assert ERA_ATUAL.base == "#TCF.8"
+        assert encode(["abc", "abcd"]) == "#TCF.8\nabc\n1d\n"
+
     ENCODE_SIGNATURE_FROZEN = [
         ("data", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty),
         ("schema", "KEYWORD_ONLY", None),  # ADR-0047 (parametro unico de spec)

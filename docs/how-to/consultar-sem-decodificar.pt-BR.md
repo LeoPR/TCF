@@ -263,8 +263,7 @@ completo, com o que foi **refutado**, está nos labs de 2026-08-24.
 
 Os caminhos óbvios já fechados na superfície atual são introspecção pelo header, contagem
 estrutural de linhas, `distinct`/`n_unique`/`group_count` por dicionário, extremos de filtro
-sem-casa/todos-casam e pruning de colunas. Em `0.8.x`, o trabalho óbvio restante é de
-correção, como a contagem de uma única string vazia, não um novo planejador de consultas.
+sem-casa/todos-casam e pruning de colunas.
 
 | oportunidade | como | evidência | classificação |
 |---|---|---|---|

@@ -9,19 +9,19 @@ no [`CHANGELOG.md`](CHANGELOG.md), nos [ADRs](docs/adr/README.md) e no diário
 
 | | |
 |---|---|
-| **publicado** | `tcf-format 0.8.5` no PyPI (07/11, via Trusted Publishing) · tag `v0.8.5` |
+| **versão do pacote** | [`tcf-format` no PyPI](https://pypi.org/project/tcf-format/) · [versão do checkout](pyproject.toml) |
 | **formato** | `#TCF.8` default: `.8M` multi-col · `.8R` registros (ADR-0049) · `.8H` hierárquico · rota tipada · single-col |
-| **ciclo aberto** | **`.9`**: otimização **e** integração com armazenamento |
+| **contrato** | [série 1.x](docs/adr/0052-contrato-publico-1.0.md) |
 | **números vivos** | nos TESTES, não aqui: `pytest -q` |
 | **gates** | `test_regression_v1_baseline.py` (D1-D9, D17a) + `test_real_world_snapshots.py`, os dois obrigatórios (§4) |
 
 A superfície pública está **congelada por teste**: assinaturas de `encode`/`decode` e a lista
 de exports em `tests/test_regression_v1_baseline.py`. Mudar exige re-pin deliberado.
 
-## Em curso: o `.9`
+## Em curso
 
-O ciclo está descrito em [`ROADMAP.md`](ROADMAP.md) (três eixos: desempenho e bordas, armazenamento e ecossistema, limpeza). Fila de tickets em
-[`tickets/README.md`](tickets/README.md).
+O [roadmap](ROADMAP.md) separa melhorias compatíveis, experimentos de
+desempenho e pesquisa de formatos. A fila está em [tickets](tickets/ESTADO.md).
 
 ## Onde achar o quê
 
@@ -58,11 +58,6 @@ inspecionável**: o que se repete vira referência, o que é único fica cru (se
 com camadas que competem num `min()` **nunca-pior** por coluna: fallback raw, dicionário, split
 estrutural, polaridade, bN de domínio, seq-RLE. Round-trip é o contrato: **ou preserva byte a
 byte, ou falha alto**. Sem dependências de runtime.
-
-Formato vigente `#TCF.8` ([ADR-0032](docs/adr/0032-tcf8-default-format.md)); pacote
-`tcf-format` na `0.8.5`, publicada. Pré-1.0 ([ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md)): os
-minors são iterações de desenvolvimento, **sem compatibilidade rígida entre eles**: versão
-antiga se recupera pelo git. O congelamento definitivo é ato do 1.0.
 
 Detalhe do formato: [`docs/algorithms/TCF-format.en.md`](docs/algorithms/TCF-format.en.md).
 

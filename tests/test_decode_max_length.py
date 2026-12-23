@@ -179,3 +179,28 @@ def test_projecao_recusa_coluna_curta_ou_longa(extra):
         assert v.count() == 3
     with pytest.raises(ValueError, match="n_rows divergentes"):
         v.select("b")
+
+
+def test_element_limit_counts_columns_separately_from_character_volume():
+    # Same element budget, different widths and intermediate fragment sizes.
+    table = {f"c{i}": ["x" * 2048, "y"] for i in range(20)}
+    wire = encode(table)
+    assert decode(wire, max_length=2) == table
+    assert view(wire).select("c0") == [{"c0": value} for value in table["c0"]]
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=1)
+    # Each composition makes a new fragment. The budget counts output rows.
+    assert decode("x\n1~1\n2~2\n", max_length=3) == ["x", "xx", "xxxx"]
+
+
+@pytest.mark.parametrize("prefix", ["!", "@", "%"])
+def test_escaped_mode_marker_only_at_start(prefix):
+    data = {f"{prefix}a{prefix}": ["abc", "def"]}
+    wire = encode(data)
+    assert decode(wire) == data
+    assert view(wire).columns == list(data)
+    damaged = wire.replace(f"a{prefix}", f"a\\{prefix}", 1)
+    assert damaged != wire
+    for reader in (decode, view):
+        with pytest.raises(ValueError, match="escape de prefixo"):
+            reader(damaged)

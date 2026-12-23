@@ -87,14 +87,16 @@ passar pelo `min()`. As demais uniões escalares (`int+str`, `bool+int`, …) se
 
 **NaN/±Inf ficam fora** (RFC 8259) nas duas pontas: o encoder recusa e o decode também.
 
-**Contrato pré-1.0**: `encode([])`/`encode({})` são **representáveis**; `encode([1,2,3])`
-**preserva o tipo** (volta `int`, não `"1","2","3"`); coluna com `None`/int não é
-stringificada; `tuple`/`bytes` no lugar de lista dão **fail-loud** de tipo.
+**Contrato da série 1.x**
+
+`encode([])`/`encode({})` são **representáveis**. `encode([1,2,3])`
+**preserva o tipo** (volta `int`, não `"1","2","3"`). coluna com `None`/int não é
+stringificada. `tuple`/`bytes` no lugar de lista dão **fail-loud** de tipo.
 
 | entrada | wire real | rota |
 |---|---|---|
 | `encode([])` | `'#TCF.8\n'` (7 B) | single-col flat, **não** `.8H`, **não** `#D0` |
-| `encode({})` | `'#TCF.8H#E\n'` (10 B) | `.8H`, **a única das três que estava certa** |
+| `encode({})` | `'#TCF.8H#E\n'` (10 B) | `.8H` |
 | `encode([1,2,3])` | `'#TCF.8n…'` | single-col **tipada** (tag `n`), não `.8H` |
 | `encode([1, None])` | `'#TCF.8n…'` | single-col tipada |
 | `encode([True, None])` | `'#TCF.8b…'` | single-col tipada |

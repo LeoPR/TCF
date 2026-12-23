@@ -1,10 +1,10 @@
 ---
 title: T-FMT-META-STRICT, integridade de metadados e limites de expansão
-status: open
+status: closed
 priority: P3
 created: 2026-07-10
 updated: 2026-12-23
-gate: pre-1.0
+gate: 1.0
 blocked-by: []
 related:
   - tickets/T-QA-8-material-comprobatorio.md
@@ -30,13 +30,13 @@ TCF. O registro O-FMT-20 trata do transporte e do armazenamento.
   juntas antes de expandir o marcador que excede o teto.
   Ver [test_decode_max_length.py](../tests/test_decode_max_length.py).
 
-## Pendências para a 1.0
+## Limites e projeções
 
 - [x] Em `view.select()`, comparar o comprimento da projeção com a contagem
   estrutural quando não há índice e limitar a alocação mesmo sem colunas.
   A contagem isolada continua lazy e avisa sobre divergências.
-- [ ] Avaliar custo acumulado entre colunas, fragmentos e strings longas.
-  Incluir casos com poucas linhas e alto custo de materialização e conferir
-  o comportamento de consultas parciais em `view`.
-- [ ] Decidir se escapes de prefixo fora da posição inicial devem ser recusados.
-  Exigir contraprova de que o encoder nunca emite cada forma recusada.
+- [x] Verificar largura e composição de fragmentos com limite baixo de
+  elementos em [test_decode_max_length.py](../tests/test_decode_max_length.py).
+  Os limites da garantia constam no [ADR-0052](../docs/adr/0052-contrato-publico-1.0.md).
+- [x] Recusar escapes de prefixo fora da posição inicial, onde o encoder
+  emite o caractere literal. Os três prefixos têm contraprova no mesmo teste.

@@ -28,27 +28,12 @@ Formato projetado para:
 - Tabelas multi-coluna onde cada coluna se beneficia de pipeline
   próprio (encoder per-column independente)
 
-## Versionamento (pré-1.0)
+## Versionamento
 
-> **Três eixos** ([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md),
-> [ADR-0028](../adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)), distinga:
-> - **(A) Versão de FORMATO**: a **assinatura de formato / magic number** `#TCF.N` (termo canônico;
->   **não** "shebang", que é `#!`, análogo a `%PDF-1.7`; ver [vocabulary.md](../vocabulary.md)).
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
->   Contrato on-disk; só muda com mudança de formato. Hoje `#TCF.8` (default, ADR-0032); `#TCF.6/.7`
->   cortados de `src/tcf` (git-as-compat: recupere a era pra ler/comparar).
-> - **(B) Geração do encoder**: marco interno do desenvolvimento (o `M10` que aparece no pipeline
->   e na [ADR-0011](../adr/0011-pacote1-weld-canonical.md)). NÃO é versão pública, não viaja no wire.
-> - **(C) Versão do pacote** (PyPI), pré-1.0 = `0.<formato>.<release>`: minor = nº do formato
->   (`0.N` ↔ `#TCF.N`); release/patch = entrega DENTRO do formato.
->
-> **Regra de bump**: mudança de FORMATO move o minor (`0.(N+1).0`); entrega sem mudar formato move o
-> release (`0.N.x+1`). Ex.: `#TCF.8` default ([ADR-0032](../adr/0032-tcf8-default-format.md)) =
-> pacote `0.8.x`. `1.0` só quando o formato final congelar → aí semver estrito.
-> Termos: [`../vocabulary.md`](../vocabulary.md) §Versionamento.
-
-TCF distingue **versão de FORMATO** (assinatura `#TCF.N`, eixo A) de **versão de PACOTE**
-(semver `0.N.x`, eixo C), não confundir os dois (ADR-0028).
+A assinatura `#TCF.8` identifica o formato usado pela série 1.x de `tcf-format`.
+A versão do pacote segue versionamento semântico. A geração interna do encoder
+pode evoluir sem alterar a gramática. As garantias da API, as convenções de
+omissão e os limites estão no [ADR-0052](../adr/0052-contrato-publico-1.0.md).
 
 ### Format version (assinatura)
 
@@ -58,10 +43,6 @@ TCF distingue **versão de FORMATO** (assinatura `#TCF.N`, eixo A) de **versão 
 <!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
 | `#TCF.7` / `#TCF.6` | **erro nomeado** de legado, com dica de `git checkout` da era pra ler/comparar (git-as-compat, [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)) |
 | qualquer outro `#TCF.<N>` | erro de versao desconhecida |
-
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-Verificavel: `decode('#TCF.6M ...')` levanta *"formato legado ... nao suportado no 0.8"*;
-`decode('#TCF.5M ...')` levanta *"blob #TCF.5: versao desconhecida deste decoder"*.
 
 **`#TCF.8` e' o formato DEFAULT** ([ADR-0032](../adr/0032-tcf8-default-format.md)): todo multi-col
 emite `#TCF.8M`, e a `list[dict]` retangular e plana emite `#TCF.8R`, o mesmo wire com o
@@ -239,11 +220,8 @@ comprimida como uma coluna comum.
 
 ### Superficie publica
 
-Pre-1.0 e ADITIVA ([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)): nomes novos entram,
-os que ja' existem nao mudam de assinatura sem re-pin deliberado. A lista de exports esta'
-**congelada por teste** em
-[`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py)
-(`EXPECTED_PUBLIC_API`): esse teste e' a fonte, nao esta prosa.
+Os [testes de contrato](../../tests/test_regression_v1_baseline.py) fixam
+os nomes exportados e as assinaturas de `encode` e `decode`.
 
 ```python
 from tcf import (
@@ -263,12 +241,9 @@ Semver estrito vale a partir do `1.0`, quando o formato final congelar.
 
 ### Suite regressao formal
 
-[`tests/test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py)
-captura bytes-canonical de D1-D9 (**1545 B** total) e D17a (**300 B**, `#TCF.8M` default).
-Falha em CI = regressao. O snapshot so' se move por re-pin deliberado, registrado em ADR e no
-[`CHANGELOG.md`](../../CHANGELOG.md)
-([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md),
-[ADR-0028](../adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)).
+[Regressão sintética](../../tests/test_regression_v1_baseline.py) e
+[amostras de referência](../../tests/test_real_world_snapshots.py) verificam
+ida e volta, tamanho e conteúdo UTF-8.
 
 ## Pipeline completo
 

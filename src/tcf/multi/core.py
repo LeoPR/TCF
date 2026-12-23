@@ -171,6 +171,11 @@ def _unesc_name_strict(s: str) -> str:
                     f"{s!r} — o encoder nunca emite isso (nome '' sai como '\\z')"
                 )
             nxt = s[i + 1]
+            if i and nxt in "!@%":
+                # _esc_name protects a mode marker only at the start of a name.
+                raise ValueError(
+                    f"meta corrompido: escape de prefixo fora do início em {s!r}"
+                )
             if nxt not in _ESC_OK:
                 raise ValueError(
                     f"meta corrompido: escape de char nao-estrutural '\\{nxt}' no "

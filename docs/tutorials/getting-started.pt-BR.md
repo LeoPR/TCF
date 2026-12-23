@@ -114,7 +114,7 @@ Decoded:  ['abc', 'abcd', 'abcde']
 Iguais?   True
 ```
 
-A propriedade de **round-trip lossless** é garantida por TCF: qualquer dado codificado pode ser recuperado exatamente (ver [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md), projeto pré-1.0).
+Para entradas suportadas com as opções padrão, `decode(encode(x)) == x`. Veja o [contrato da série 1.x](../adr/0052-contrato-publico-1.0.md).
 
 <!-- doctest: skip -->
 ```python

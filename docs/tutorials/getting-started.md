@@ -111,7 +111,7 @@ Decoded:  ['abc', 'abcd', 'abcde']
 Equal?    True
 ```
 
-The **lossless round-trip** property is guaranteed by TCF: any encoded data can be recovered exactly (see [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md), pre-1.0 project).
+For supported inputs with default options, `decode(encode(x)) == x`. See the [1.x contract](../adr/0052-contrato-publico-1.0.md).
 
 <!-- doctest: skip -->
 ```python

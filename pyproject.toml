@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tcf-format"
-version = "0.8.5"
+version = "1.0.0"
 description = "TCF (Tabular Compact Format): lossless compression of tabular text, built on OBAT (Online Bidirectional Affix Tokenizer) and HCC (Hierarchical Compositional Coding)"
 # README dedicado: o do repo tem 58 links RELATIVOS + 1 imagem local, que no PyPI
 # (pagina unica, sem arvore) quebram todos. Ver docs/how-to ou o repo pro completo.
@@ -23,7 +23,7 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 keywords = ["tabular", "compression", "encoding", "affix-tokenizer", "compositional-coding", "string-compression"]
 classifiers = [
-    "Development Status :: 4 - Beta",          # pre-1.0 (ADR-0024)
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
@@ -95,7 +95,7 @@ select = ["E4", "E7", "E9", "F"]
 "experiments/**" = ["E402", "E741", "E702", "E701", "F841", "E731"]
 
 [tool.pytest.ini_options]
-cache_dir = "Z:\\caches\\pytest"
+pythonpath = ["."]
 testpaths = ["tests"]
 norecursedirs = ["fixtures"]
 markers = [
@@ -117,6 +117,7 @@ include = [
     "/hatch_build.py",
     "/pyproject.toml",
     "/README.md",
+    "/README.pypi.md",
     "/LICENSE",
     "/CHANGELOG.md",
     "/CITATION.cff",

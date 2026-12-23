@@ -1,6 +1,6 @@
 # TCF · Tabular Compact Format
 
-![Version](https://img.shields.io/badge/version-0.8.5%20(pre--1.0)-orange)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![Format](https://img.shields.io/badge/format-%23TCF.8%20default-blue)
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -143,10 +143,14 @@ request produces new data. For comparisons and their experimental scope, see the
 
 ## Compatibility
 
-Version **0.8.5** uses format `#TCF.8`. The project is **pre-1.0**: compatibility between
-minor versions is not guaranteed. Pin the package version when persisting encoded data,
-and retain access to the matching reader when upgrading. Published packages and git tags
-provide access to older readers; the current decoder is not a universal legacy reader.
+Version **1.0.0** reads and writes `#TCF.8`. Valid files from 0.8.5 need no
+conversion. The 1.x line preserves the public API and reads data written by
+1.0. Keep the default header for standalone files. Older formats require their
+matching reader.
+
+Use trusted inputs. The `max_length` argument to `decode` limits elements per
+column. It cannot bound the total memory consumed by strings and columns.
+Isolate untrusted workloads with external time and memory limits.
 
 ## Documentation
 

@@ -110,11 +110,7 @@ def decode(
         else:
             nature_per_col = _resolved
     line1 = tcf_text.split("\n", 1)[0]
-    # BUG-04 (T-QA-8 F0 lote 2): a VERSAO e' deduzivel do proprio magic —
-    # '#TCF.' + run de digitos DECLARA a versao. Le o run COMPLETO (senao
-    # '#TCF.85M' viraria .8 + disc '5'). Subversoes pre-1.0 sao controle de
-    # dev (ADR-0024); compat real so' no 1.0 (visao owner: um
-    # '#TCF1M' final fecha tudo — sem 'if .7'/'if .6').
+    # A versão pertence ao formato. Leia todos os dígitos antes do discriminador.
     _ver = ""
     if line1.startswith("#TCF."):
         for _ch in line1[5:]:
@@ -122,19 +118,15 @@ def decode(
                 _ver += _ch
             else:
                 break
-    # Legado #TCF.6/#TCF.7 CORTADO (ADR-0032): nao decodavel no 0.8.
-    # git-as-compat (ADR-0024) — recupere a era pra ler/comparar.
     if _ver in ("6", "7"):
         raise ValueError(
-            f"formato legado {line1[:8]!r} nao suportado no 0.8 (ADR-0032: #TCF.6/.7 "
-            f"cortados). git checkout <commit pre-0.8> pra ler, ou re-encode com o 0.8."
+            f"formato legado {line1[:8]!r} (ADR-0032). Use o pacote que gravou "
+            "os dados ou git checkout <tag> para recuperá-los. Recodifique com o pacote atual."
         )
     if _ver and _ver != "8":
-        # Fail-loud claro (antes caia no decode orfao -> KeyError criptico do HCC).
         raise ValueError(
-            f"blob #TCF.{_ver}: versao desconhecida deste decoder (formato atual = "
-            f"#TCF.8, ADR-0032). Versoes de dev vivem no git (ADR-0024); "
-            f"compatibilidade real so' a partir do 1.0."
+            f"blob #TCF.{_ver}: versao desconhecida deste decoder "
+            f"(formato atual = {_V8_MAGIC}, ADR-0032)."
         )
     # POLARIDADE: camada de BORDA, a PRIMEIRA coisa do decode. Desfaz o
     # delimitador e devolve o corpo CANONICO — dai' pra baixo todo o dispatch e o parser sao

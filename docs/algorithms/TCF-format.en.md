@@ -25,27 +25,12 @@ Format designed for:
 - Multi-column tables where each column benefits from its own
   pipeline (independent per-column encoder)
 
-## Versioning (pre-1.0)
+## Versioning
 
-> **Three axes** ([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md),
-> [ADR-0028](../adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)), distinguish:
-> - **(A) FORMAT version**: the **format signature / magic number** `#TCF.N` (canonical term;
->   **not** "shebang", which is `#!`, analogous to `%PDF-1.7`; see [vocabulary.md](../vocabulary.md)).
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
->   On-disk contract; only changes with a format change. Today `#TCF.8` (default, ADR-0032); `#TCF.6/.7`
->   cut from `src/tcf` (git-as-compat: recover the era to read/compare).
-> - **(B) Encoder generation**: internal development milestone (the `M10` that shows up in the pipeline
->   and in [ADR-0011](../adr/0011-pacote1-weld-canonical.md)). NOT a public version, never travels on the wire.
-> - **(C) Package version** (PyPI), pre-1.0 = `0.<format>.<release>`: minor = format number
->   (`0.N` ↔ `#TCF.N`); release/patch = a delivery WITHIN the format.
->
-> **Bump rule**: a FORMAT change moves the minor (`0.(N+1).0`); a delivery that leaves the format alone
-> moves the release (`0.N.x+1`). E.g.: `#TCF.8` default ([ADR-0032](../adr/0032-tcf8-default-format.md)) =
-> package `0.8.x`. `1.0` only once the final format freezes, and strict semver starts there.
-> Terms: [`../vocabulary.md`](../vocabulary.md) §Versionamento.
-
-TCF distinguishes the **FORMAT version** (signature `#TCF.N`, axis A) from the **PACKAGE version**
-(semver `0.N.x`, axis C); do not confuse the two (ADR-0028).
+The 1.x line of `tcf-format` uses the `#TCF.8` signature. The package follows
+semantic versioning. Internal encoder revisions may change independently of
+the grammar. See [ADR-0052](../adr/0052-contrato-publico-1.0.md) for API guarantees,
+field omission rules and limits.
 
 ### Format version (signature)
 
@@ -55,11 +40,6 @@ TCF distinguishes the **FORMAT version** (signature `#TCF.N`, axis A) from the *
 <!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
 | `#TCF.7` / `#TCF.6` | **named legacy error**, carrying the `git checkout` hint for reading/comparing that era (git-as-compat, [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)) |
 | any other `#TCF.<N>` | unknown-version error |
-
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-Verifiable (the messages come from the code, in Portuguese): `decode('#TCF.6M ...')` raises
-*"formato legado ... nao suportado no 0.8"*; `decode('#TCF.5M ...')` raises
-*"blob #TCF.5: versao desconhecida deste decoder"*.
 
 **`#TCF.8` is the DEFAULT format** ([ADR-0032](../adr/0032-tcf8-default-format.md)): every multi-col
 emits `#TCF.8M`, except a flat rectangular `list[dict]`, which emits the same wire with the
@@ -233,10 +213,8 @@ Each leaf is compressed like an ordinary column.
 
 ### Public surface
 
-Pre-1.0 is ADDITIVE ([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)): new names come in,
-existing ones do not change signature without a deliberate re-pin. The export list is **frozen by
-test** in [`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py)
-(`EXPECTED_PUBLIC_API`): that test is the source, not this prose.
+[Contract tests](../../tests/test_regression_v1_baseline.py) pin the public
+exports and the signatures of `encode` and `decode`.
 
 ```python
 from tcf import (
@@ -256,12 +234,9 @@ Strict semver applies from `1.0` on, once the final format freezes.
 
 ### Formal regression suite
 
-[`tests/test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py)
-captures byte-canonical for D1-D9 (**1545 B** total) and D17a (**300 B**, `#TCF.8M` default).
-A failure in CI = regression. The snapshot only moves through a deliberate re-pin, recorded in an ADR
-and in [`CHANGELOG.md`](../../CHANGELOG.md)
-([ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md),
-[ADR-0028](../adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)).
+[Synthetic regression](../../tests/test_regression_v1_baseline.py) and
+[reference samples](../../tests/test_real_world_snapshots.py) verify round trips,
+size and UTF-8 content.
 
 ## Full pipeline
 

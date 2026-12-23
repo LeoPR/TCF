@@ -10,69 +10,12 @@
 > obrigatório pra qualquer mudança em HCC / pre-pass / prune; nada de weld de natureza/lossy
 > sem medir o **incremento** em ≥2 datasets reais (anti-incidente 2026-05-21).
 
-## Estado
+## Série 1.x
 
-Formato `#TCF.8` default ([ADR-0032](docs/adr/0032-tcf8-default-format.md)); pacote
-`0.8.5` publicado no PyPI (`tcf-format`), tag `v0.8.5`, com o roteamento que tirou a
-tabela retangular da família hierárquica ([ADR-0049](docs/adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md))
-e o `sort_by` virando candidato ([ADR-0050](docs/adr/0050-sort-by-vira-candidato-o-floor-decide.md)).
-
-Os números byte-canônicos vivem nos testes que os medem
-([`test_regression_v1_baseline.py`](tests/test_regression_v1_baseline.py) e
-[`test_real_world_snapshots.py`](tests/test_real_world_snapshots.py)), não nesta página.
-O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md).
-
-### Cauda do `0.8.x`: o que fechou, e o que ficou
-
-A auditoria de consistência das três famílias de wire (2026-08-27) soldou quatro ondas, e
-com elas fecharam os dois P1 do tema *vazio não é ausente*:
-
-- [`BUG-VIEW-UMA-STRING-VAZIA`](tickets/BUG-VIEW-UMA-STRING-VAZIA.md): uma única string
-  vazia era contada como zero e o `select()` truncava a linha. A correção é a ordem de três
-  linhas em `_n_somado`;
-- [`BUG-ENCODE-VAZIO-EM-COLUNA-TIPADA`](tickets/BUG-ENCODE-VAZIO-EM-COLUNA-TIPADA.md):
-  coluna mista perdia valor no `encode`/`decode` e, em dois casos, colapsava dois valores
-  num só. O `.8M` passou a usar o mesmo juiz de homogeneidade do `.8H`, e as três famílias
-  recusam, que é o que `api.md` já publicava. A política coerciva foi **retirada**: medida
-  caso a caso, ela cobre sete dos nove defeitos e mente nos outros dois.
-
-Em 2026-08-28 fecharam os quatro da camada read-only, todos com o `decode` já correto:
-[`BUG-VIEW-NULO-NO-HIERARQUICO`](tickets/BUG-VIEW-NULO-NO-HIERARQUICO.md) (a única solda que
-muda wire: `?0:` para coluna densa-com-nulos no `.8H`),
-[`BUG-VIEW-OBJETO-NAO-RETANGULAR`](tickets/BUG-VIEW-OBJETO-NAO-RETANGULAR.md),
-[`BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA`](tickets/BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA.md) e
-[`BUG-VIEW-ORFAO-SEM-MAGIC`](tickets/BUG-VIEW-ORFAO-SEM-MAGIC.md), mais três divergências sem
-ticket (#12 aviso sobre wire morto, #14b chave não-str, #15 telemetria do `.8H`). Nenhum
-bug da auditoria de consistência continua aberto sem decisão de dono.
-
-Eram **seis decisões**, não restos de bug, cada uma colidindo com um contrato ratificado
-(`evidência`).
-Cinco fecharam: união bool+str ([ADR-0048](docs/adr/0048-uniao-bool-str-e-capacidade-da-familia-single.md)),
-LF/CR, `decode(schema=)` ignorado, spec em coluna tipada, e metade dos kwargs engolidos
-(`sort_by` e `name` passaram a levantar, [ADR-0050](docs/adr/0050-sort-by-vira-candidato-o-floor-decide.md)).
-
-A quinta fechou em 2026-09-01: `fallback`, `min_header`, `drop_names` e `parallel`
-passaram a levantar na rota `list[str]`, juntando-se ao `sort_by` e ao `name`. A própria
-docstring do `encode` já os declarava multi-col, e a medição confirmou: nenhum deles mexe um
-byte ali, em seis corpora. O `min_len` **não** entrou na recusa, e essa é a parte que corrige
-o registro anterior: ele nunca foi no-op, é o único da lista que funciona no single-col, e
-recusá-lo tiraria capacidade real (46 B para 23 B numa coluna de IDs).
-
-A sexta e última fechou no mesmo dia, e o veredito foi diferente do esperado: das três
-contabilidades do **FLOOR do spec**, só uma era defeito. O single compara contra um baseline
-polarizado e com bN e está **certo**, porque a gramática torna polaridade e `:spec`
-mutuamente exclusivos e o candidato não pode receber esse arsenal; comparar o melhor emitível
-de cada lado é o que um FLOOR deve fazer. O multi já era a conta justa. O hier cobrava 11 B
-de um header que não emite, e passou a cobrar `:<size>:<id>`, o pior caso real.
-
-**Nenhuma decisão de dono da cauda do `.8` continua aberta.** `src/tcf` segue sob aprovação
-explícita.
-
-## Ciclo `.9`: aberto 2026-08-23, com base medida
-
-O `.8` está **publicado e funcionando** (`tcf-format 0.8.5` no PyPI). O `.9` não é só
-performance: são **três eixos**, e o que os une é que agora há **medição de onde partir**,
-não intuição.
+A [política de compatibilidade](docs/adr/0052-contrato-publico-1.0.md)
+protege a API pública e a leitura do formato. A avaliação de perfis de busca,
+a redução de alocações e os testes de confiabilidade continuam no
+[ticket de desempenho](tickets/T-PERF-BORDAS-E-MODOS-09.md).
 
 ### O que a medição já estabeleceu
 
@@ -104,7 +47,7 @@ revisar ou substituir o caminho atual. Comparar memória, velocidade, CPU, latê
 compressão; preferir ganhos no conjunto ou oferecer perfis para trocas medidas. Direção,
 critérios e limites de incorporação estão no ticket-mestre; nenhum backend está escolhido.
 
-- [**Revisão pré-1.0 dos algoritmos e testes**](tickets/T-PERF-BORDAS-E-MODOS-09.md#revisao-pre-10).
+- [**Revisão dos algoritmos e testes**](tickets/T-PERF-BORDAS-E-MODOS-09.md#revisao-pre-10).
   Partir da coluna literal e do RLE adjacente para medir o custo de cada transformação.
 - Comparar uma codificação para N leituras e uma codificação por requisição.
 - **tabela de bordas por eixo**, com cardinalidade separada
@@ -138,7 +81,7 @@ novas rotas de sub-TCF vão para lab/`.9`. Owners:
 [`DECISAO-GROUPING-SEMANTICA`](tickets/DECISAO-GROUPING-SEMANTICA.md) e
 [`T-CODE-VIEW-SUBTCF-RECORTE`](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md).
 
-### Eixo 3: revisão geral antes da 1.0
+### Eixo 3: manutenção
 
 Revisar por funcionalidade, do ponto de entrada até a evidência que a sustenta.
 Aplicar [I1 do guia do projeto](AGENTS.md)
@@ -200,23 +143,23 @@ depende de validar as duas pontas com os mesmos dados e garantias do pacote.
 Os controles avançados são candidatos. [T-CODE-PARALLEL-BUDGET](tickets/T-CODE-PARALLEL-BUDGET.md)
 rege os limites de CPU e o [ADR-0018](docs/adr/0018-v2-format-roadmap.md) rege as frentes de I/O.
 
-**Critérios de saída propostos para a 1.0**
+**Decisão de lançamento**
 
-- [x] Aplicar o [limite por coluna](docs/reference/api.md) em todas as rotas de
-  `decode`, com [testes de fronteira](tests/test_decode_max_length.py).
-- [ ] Avaliar a [expansão acumulada](tickets/T-FMT-META-STRICT.md) entre colunas e
-  fragmentos. Conferir término e equivalência de `view` também em entradas truncadas.
-- [ ] Registrar a decisão sobre `quick`, o custo das alternativas e os regimes em que
-  cada uma é indicada. Uma hipótese refutada também encerra a avaliação.
-- [ ] Conferir a especificação contra vetores de leitura e escrita, inclusive tipos,
-  nulos, escapes, omissões e ordem de dicionários. Fechar o [contrato de omissão](tickets/T-FMT-OMIT-OR-DECLARE.md).
-- [ ] Rodar os dois gates, a suíte e a equivalência dos backends. Congelar juntos
-  formato, API e regras implícitas observáveis na virada para 1.0.
+A série 1.x mantém o encoder padrão. A [análise de quick](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick)
+identifica ganhos em agrupamentos longos e custos variáveis na detecção e na
+leitura. O ensaio depende de implementação compilada. Faltam evidências para
+oferecer essa opção com a mesma garantia no pacote universal.
+
+A [especificação](docs/algorithms/TCF-format.pt-BR.md) e o
+[contrato de omissões](docs/adr/0052-contrato-publico-1.0.md) regem os gates.
+A [avaliação de limites](tests/test_decode_max_length.py) separa o teto por coluna
+do consumo agregado. Um orçamento global e validação integral optativa na
+`view` são propostas de extensão.
 
 O port completo para Rust depende desse contrato estável. Experimentos com
 trechos compilados podem antecipar a análise de custos.
 
-## Tier 1: PRÉ-1.0 (organizável agora)
+## Tier 1: melhorias candidatas à série 1.x
 
 Tudo opt-in / gadget / knob; impacto no núcleo nenhum/leve (ou atrás de GATE).
 

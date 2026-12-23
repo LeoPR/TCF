@@ -2,12 +2,9 @@
 
 History of TCF condensed into logical versions. For commit-level detail see `git log`.
 
-The project is **pre-1.0**. The package version is `0.<format>.<release>`: the minor tracks
-the format number (`#TCF.8` today), and there is **no compatibility guarantee between
-pre-1.0 versions**: an older format is reproduced by checking out the tag that emitted it,
-not by carrying compatibility code ([ADR-0024](docs/adr/0024-pre-1.0-versioning-git-as-compat.md),
-[ADR-0028](docs/adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)).
-Semver starts when the format freezes at 1.0.
+The package follows semantic versioning from 1.0.0. The format signature
+`#TCF.8` is independent of the package version. See
+[ADR-0052](docs/adr/0052-contrato-publico-1.0.md).
 
 Entries below are dated and append-only: this is where the chronology lives, so the reference
 documentation does not have to carry it. Headings that read "STABLE" or "frozen format" are
@@ -21,7 +18,13 @@ compositional cycle in
 
 ---
 
-## Unreleased
+## 1.0.0 (2026-12-23)
+
+- Stabilize the public Python API and the existing `#TCF.8` format. No data
+  migration is needed for valid files written by 0.8.5. Earlier formats require
+  their matching readers. Embedded bodies without a stamp require an external
+  format agreement. Preserve the standard header for persisted data.
+- Treat input as trusted. Element limits do not bound total decoded memory.
 
 - Check structural row counts and bound empty projections in `view.select()`.
 - Replace obsolete SQL generation runners with a standalone catalog selector

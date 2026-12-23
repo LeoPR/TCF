@@ -80,46 +80,10 @@ que motivou o cross-dict/H-REF-02).
 
 ## Versionamento (3 eixos)
 
-> Single source of truth dos termos de versao. Tres eixos distintos e ortogonais
-> (ADR-0024 refinado por ADR-0028). Nao confundir formato (`#TCF.N`) com versao
-> de pacote (`0.N.x`).
-
-- **Assinatura de formato / magic number**: `#TCF.N` no início do blob. **Termo canônico**
-  (2026-07-01): o `#TCF.N` **NÃO é shebang** (shebang é `#!`, diretiva de interpretador Unix). É uma
-  **assinatura de formato textual** que codifica formato+versão, análoga a **`%PDF-1.7`** (também
-  `<?xml`, ou binárias `GZ`=`1F 8B`, `MZ`, `PK`). É o que `file`/libmagic usam pra inferir o
-  **mimetype** (`application/x-tcf`). "shebang" na prosa antiga = uso histórico impreciso (ADR-0001).
-- **Versao de FORMATO**: a versão codificada na assinatura `#TCF.N` (acima). Contrato on-disk; so'
-  muda com mudanca de formato. Hoje: **`#TCF.8`** (default, ADR-0032). Formatos anteriores
-  sairam do codigo vivo; ler um blob antigo passa pelo release que o escreveu. Eixo A.
-- **Geracao do encoder**: marco interno do algoritmo (`M8A` -> `M9` -> `M10`).
-  Bytes diferentes DENTRO da mesma familia de formato. NAO e' versao publica; nota
-  historica. Eixo B.
-- **Versao do pacote**: pre-1.0 = `0.<formato>.<release>`. O minor = numero do
-  formato (`0.N` <-> `#TCF.N`); o release/patch = contador de entregas dentro
-  daquele formato. PyPI `tcf-format`. Eixo C.
-- **Release**: contador de entregas (acessorio/fix/poda/perf) DENTRO de um mesmo
-  formato. Avanca o patch sem mover o minor.
-
-**Regra de bump (pre-1.0)**:
-- mudanca de FORMATO (`#TCF.N` -> `#TCF.N+1`) move o **minor**: `0.(N+1).0`;
-- entrega com formato inalterado move so' o **release**: `0.N.x -> 0.N.(x+1)`;
-- `1.0` so' quando o formato final congelar -> ai semver estrito.
-
-Exemplo (ADR-0032, 2026-07-09): `#TCF.8` vira o formato DEFAULT = minor `0.8.0`; o ciclo lazy+poda foi
-**absorvido** no 0.8.0 (sem release `0.7.2` separado). O rotulo "cross-dict = 0.8.0" esta' SUPERADO (o
-gate geral do cross-dict falhou 2026-06-27; o payload do bump e' o `.8`-default, nao o cross-dict).
-
-| Use | Nao use |
-|---|---|
-| "versao de formato `#TCF.N`" | "versao 0.N" pra falar do formato on-disk |
-<!-- legado-ok: esta tabela E' a lista de formas a NAO usar; nomear a forma morta e' a funcao dela -->
-| "`#TCF.8` = formato default (0.8.0)" | "#TCF.7 default" / "0.7.2 separado" (absorvido no 0.8.0) |
-| "minor 0.8.0 = #TCF.8 (default, ADR-0032)" | "0.8.0 = cross-dict" (gate falhou; payload = .8-default) |
-| "geracao do encoder M9/M10 (interno)" | "versao M10" como se fosse versao publica |
-
-Cross-link: [`algorithms/TCF-format.md`](algorithms/TCF-format.md) secao Versionamento;
-[ADR-0024](adr/0024-pre-1.0-versioning-git-as-compat.md) + [ADR-0028](adr/0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md).
+- A **assinatura do formato** `#TCF.8` identifica a gramática do texto.
+- A **geração do encoder** identifica o algoritmo de busca interno. Não viaja no arquivo.
+- A **versão do pacote** segue versionamento semântico. O [ADR-0052](adr/0052-contrato-publico-1.0.md)
+  define a compatibilidade da série 1.x e as regras de omissão de campos.
 
 ## Pre-tx (pre-transformation)
 

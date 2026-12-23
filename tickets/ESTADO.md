@@ -19,7 +19,7 @@
 | [T-STUDY-DATASETH-COMPLETE-SEMANTICS](T-STUDY-DATASETH-COMPLETE-SEMANTICS.md) | `P1` in-progress | 2026-09-01 | fechar semântica hierárquica antes do wire |
 | [T-STUDY-HIERARCHY-LINK-ALGEBRA](T-STUDY-HIERARCHY-LINK-ALGEBRA.md) | `P1` in-progress | 2026-09-01 | equivalência dos portadores de vínculo |
 
-## Abertos (31)
+## Abertos (29)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
@@ -32,7 +32,6 @@
 | [T-DOC-RELEASE-083-SUPERFICIE](T-DOC-RELEASE-083-SUPERFICIE.md) | `P2` open | 2026-09-01 | reconciliar changelog, status e roadmap com a publicação |
 | [T-FLOW-ENCODE-STRATEGIES-TELEMETRY](T-FLOW-ENCODE-STRATEGIES-TELEMETRY.md) | `P2` open | 2026-09-01 | Estratégias de encode (speed/mem) + telemetria sugestiva de ordem |
 | [T-FMT-CONTRACT-SIGNATURE](T-FMT-CONTRACT-SIGNATURE.md) | `P2` open | 2026-09-01 | assinatura de contrato para os knobs que não reconstroem a entrada (drop_names, sort_by) |
-| [T-FMT-OMIT-OR-DECLARE](T-FMT-OMIT-OR-DECLARE.md) | `P2` open | 2026-07-08 | Contrato de omissão (deduzível / convenção-default / declaração-obrigatória), AVALIAR pré-1.0 |
 | [T-HTTP-QUERY-E-VIEW](T-HTTP-QUERY-E-VIEW.md) | `P2` open | 2026-09-01 | o método HTTP QUERY (RFC 10008) como transporte natural do view()/lazy |
 | [T-LAB-DIDATICO-PONTA-A-PONTA](T-LAB-DIDATICO-PONTA-A-PONTA.md) | `P2` open | 2026-09-01 | micro-lab do fluxo real (coleta → dataset → schema → encode → cliente/servidor → disponibilizar) |
 | [T-OPT-INFERENCE](T-OPT-INFERENCE.md) | `P2` open | 2026-09-19 | base HEX dos sizes |
@@ -45,7 +44,6 @@
 | [T-DOC-L10N-REFERENCE](T-DOC-L10N-REFERENCE.md) | `P3` open | 2026-09-01 | os 5 documentos restantes de docs/reference/ em dois idiomas |
 | [T-DOC-TIPOS-MISTOS](T-DOC-TIPOS-MISTOS.md) | `P3` open | 2026-09-01 | elaborar a documentação do comportamento de tipos mistos (hoje em post-it) |
 | [T-FMT-ESCAPE-COMBINATORIAL-STUDY](T-FMT-ESCAPE-COMBINATORIAL-STUDY.md) | `P3` open | 2026-07-15 | reestudar o escape (combinatório + estratégias de outros mecanismos) |
-| [T-FMT-META-STRICT](T-FMT-META-STRICT.md) | `P3` open | 2026-12-23 | integridade de metadados e limites de expansão |
 | [T-FMT-QUOTING-STUDY](T-FMT-QUOTING-STUDY.md) | `P3` open | 2026-07-10 | estudo de quoting/escaping de nomes além do backslash interim (filho de T-FMT-NAME-ESCAPING) |
 | [T-RECOVER-LLM-SCHEMA-MODE](T-RECOVER-LLM-SCHEMA-MODE.md) | `P3` open | 2026-12-23 | contexto mínimo e suficiência de modelos |
 | [T-SHAPER-NESTED-OUTPUT](T-SHAPER-NESTED-OUTPUT.md) | `P3` open | 2026-09-02 | saída HIERÁRQUICA nativa no Shaper (aninhar via FK, inverso do flat) |
@@ -55,7 +53,7 @@
 | [T-BN-LOTE](T-BN-LOTE.md) | open | 2026-09-16 | opt-in de emissão do modo `C` do bN de domínio |
 | [T-DENSO-PADDING](T-DENSO-PADDING.md) | open | 2026-09-16 | o padding `=` do base64 nos densos `b1` e `b2` |
 
-## Fechados (67)
+## Fechados (69)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
@@ -108,6 +106,7 @@
 | [T-EXP-H-PERF-05d](T-EXP-H-PERF-05d.md) | `P2` closed | 2026-05-23 | Counter incremental em HCC _detect_compositions |
 | [T-EXP-PACOTE5-T03-ENUMERATED](T-EXP-PACOTE5-T03-ENUMERATED.md) | `P2` closed | 2026-05-23 | enumerated nature canonical |
 | [T-FMT-HEADER-BASE-HEX](T-FMT-HEADER-BASE-HEX.md) | `P2` closed-welded | 2026-07-10 | Base HEX implícita dos byte-sizes do header (decimal só como comando de inspeção/IO) |
+| [T-FMT-OMIT-OR-DECLARE](T-FMT-OMIT-OR-DECLARE.md) | `P2` closed | 2026-12-23 | contrato de omissões |
 | [T-FMT-TCF8H-HEADER](T-FMT-TCF8H-HEADER.md) | `P2` closed-decided (slot H reservado no .8, ADR-0031; codec -> trilho .9 via T-STUDY-HIERARCHICAL-TCF) | 2026-07-10 | Decisões de formato do cabeçalho TCF.8H (hierárquico) |
 | [T-RECOVER-SCHEMA-MULTI-TABLE](T-RECOVER-SCHEMA-MULTI-TABLE.md) | `P2` closed-done | 2026-06-08 (Fases 1-4 FEITAS: fk_detect + date_check + sideouts_quality + CLI; ~40 testes; gadget funcional end-to-end) | Gadget auxiliar de schema multi-tabela (alertas, NAO conserta) |
 | [T-REVAL-H-DA-07](T-REVAL-H-DA-07.md) | `P2` closed | 2026-05-22 | Revalidacao H-DA-07 (OBAT shape-preserve) em real-world |
@@ -125,6 +124,7 @@
 | [T-DOC-2-diataxis-naming](T-DOC-2-diataxis-naming.md) | `P3` closed | 2026-05-23 | T-DOC-2, Explicitar mapeamento docs/algorithms,theory → Diataxis (reference,explanation) |
 | [T-EXP-H-DA-09c-d-e](T-EXP-H-DA-09c-d-e.md) | `P3` closed | 2026-05-23 | Refinos detect_cadence (threshold/multivariada/adaptativo) |
 | [T-EXP-NATUREZAS-RARAS-EXPLORACAO](T-EXP-NATUREZAS-RARAS-EXPLORACAO.md) | `P3` closed | 2026-05-23 | Naturezas #5 (range) e #8 (arredondamento) |
+| [T-FMT-META-STRICT](T-FMT-META-STRICT.md) | `P3` closed | 2026-12-23 | integridade de metadados e limites de expansão |
 | [T-FIX-SHAPER-STRATIFY-TEST](T-FIX-SHAPER-STRATIFY-TEST.md) | `P4` closed-done | 2026-05-27 | Corrigir expectativa do test_stratify_proportional |
 
 ## Parados (1)

@@ -263,8 +263,7 @@ record, including what was **refuted**, lives in the labs of 2026-08-24.
 
 The obvious paths already closed in the current surface are header introspection, structural
 row count, dictionary `distinct`/`n_unique`/`group_count`, no-match/all-match filter
-extremes, and column pruning. In `0.8.x`, the remaining obvious work is correctness such as
-the single-empty-string count, not a new query planner.
+extremes, and column pruning.
 
 | opportunity | how | evidence | classification |
 |---|---|---|---|
