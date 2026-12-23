@@ -18,7 +18,7 @@ Como funciona, e por que assim:
   levantar, e ele falha se rodar limpo.
 
 Cobre a superfície didática (tutoriais, receitas, referência e os READMEs). Não cobre
-`docs/theory/`, `docs/adr/` nem `docs/archive/`: lá o código é ilustração de argumento, e
+`docs/theory/` nem `docs/adr/`: lá o código é ilustração de argumento, e
 vários trechos descrevem código que não existe mais, de propósito.
 """
 

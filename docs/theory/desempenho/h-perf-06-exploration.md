@@ -224,7 +224,6 @@ HCC, lcp/lcs ja' otimizadas seriam bonus +0.5%.
 
 - [ADR-0018](../../adr/0018-v2-format-roadmap.md) V2-J streaming naturalmente
   bypassa HCC bottleneck, alternativa estrutural a otimizar batch atual.
-- [docs/theory/strategies/strategies-map.md](../strategies/strategies-map.md): mapa completo das
-  estrategias (HCC detector e' subsistema 3).
+- [Mapa das estratégias de compressão](../strategies/INDEX.md)
 - [docs/theory/estrutura/patricia-trie-exploration.md](../estrutura/patricia-trie-exploration.md):
   outro estudo, ortogonal (indice OBAT, nao HCC).

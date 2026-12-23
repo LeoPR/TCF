@@ -79,14 +79,10 @@ restored*/
 !experiments/lab/clean/EXP-017-data-alvos-mensais/outputs/**/*.tcf
 !experiments/lab/clean/EXP-018-int-pad-e-rota-tipada/outputs/**/*.tcf
 
-# Archive (legacy materials kept locally for history, not for public repo)
-archive/legacy_results/
-archive/old_tokenizer/
-archive/rascunhos/
-archive/tickets_v01/
-archive/v01/src/
-archive/v01/tests/
-# Note: archive/v01/experiments/ and archive/misc/ are tracked (referenced by docs)
+# O caderno de trabalho local fica fora da distribuição pública.
+# Não publicar resíduos locais dos diretórios de arquivo.
+/docs/archive/
+/tests/_archive_v05/
 
 # === Datasets storage (Phase 1+) ===
 # Config local with user-specific paths

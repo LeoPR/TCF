@@ -4,9 +4,7 @@ Esta pasta contem **metadados, amostras pequenas e documentacao** dos
 datasets canonicos usados no projeto TCF.
 
 **Os dados reais nao vivem aqui.** Eles ficam em `<data_root>/` (ou onde
-voce configurar em `config/storage.json`). Ver
-[docs/archive/theory_architecture_v05/storage.md](../docs/archive/theory_architecture_v05/storage.md) para a
-estrategia de 3 camadas.
+voce configurar em `config/storage.json`).
 
 ## Como experimentos consomem estes datasets
 
@@ -34,9 +32,6 @@ Fluxo:
 - `canonical:*` → `src/shaper/` (com `fk_preserving` strategy) →
   `scripts/dataset_reader.py` → `<data_root>/interim/*.db`
 - `synthetic:*` → `tests/fixtures/synthetic_v2.py` ou `synthetic_domains.py`
-
-Detalhes completos em
-[docs/archive/theory_architecture_v05/data-pipeline.md](../docs/archive/theory_architecture_v05/data-pipeline.md).
 
 ## Estrutura
 
@@ -110,18 +105,8 @@ python scripts/setup_adult.py # ~5MB para <data_root>/external\adult-census\
   com nomes minimalistas (Ana, Bruno, Caneta). Mantido para comparacao
   com papers que usam dados similares.
 
-### Backlog documentado
-
-Outros ~18 datasets foram considerados mas nao entraram na Fase 1.
-Ver [docs/archive/workbench/research-notes/_archive/2026-04-10-canonical-datasets.md](../docs/archive/workbench/research-notes/_archive/2026-04-10-canonical-datasets.md)
-para a lista completa com origem, tamanhos e criterios de escolha.
-
 ## Por que esta separacao
 
-Ver [docs/archive/theory_architecture_v05/storage.md](../docs/archive/theory_architecture_v05/storage.md)
-para explicacao detalhada da estrategia de 3 camadas.
-
-**TL;DR:**
 - **Git** e para scripts e metadados pequenos
 - **Disco externo** e para dados brutos e derivacoes
 - **Amostras pequenas** em git permitem demos sem precisar baixar gigas

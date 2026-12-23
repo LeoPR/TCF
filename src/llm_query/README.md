@@ -30,15 +30,10 @@ schema/pergunta de negócio + payload TCF, a LLM **produz uma query executável*
 (SQL principalmente; também polars/pandas em `run_m5_intermediate`), o runner
 **executa** contra SQLite/DataFrame e **pontua** comparando valores.
 
-Distinto da "Linha A" (jogar dados na LLM para ela *deduzir* a resposta) —
-refutada na literatura e arquivada em [`docs/archive/old/llm-benchmark/`](../../docs/archive/old/llm-benchmark/).
-
 ## Estado
 
-**v0.6-QUEBRADO hoje.** Os runners foram escritos contra a API v0.5 do TCF
-(importam `EncodeConfig`, que não existe em `tcf` v0.6 — só em `docs/archive/old/tcf/`).
-Revivê-los para rodar = port de API v0.6 (ticket `T-RECOVER-LLM-SCHEMA-MODE`,
-follow-up .9). O move de 2026-07-19 apenas **relocou** o produto; não portou.
+Os runners dependem de `EncodeConfig`, ausente da API pública atual.
+O escopo da adaptação está em [T-RECOVER-LLM-SCHEMA-MODE](../../tickets/T-RECOVER-LLM-SCHEMA-MODE.md).
 
 Dependências ao rodar: `tcf` (encode), `scripts/dataset_reader`, `tests/fixtures`,
 `pydantic` (só os runners comerciais), Ollama/APIs comerciais.

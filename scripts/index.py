@@ -1,4 +1,4 @@
-"""Auto-gera INDEX.md walking tree + lendo YAML frontmatter dos READMEs.
+"""Gera INDEX.md a partir dos READMEs públicos rastreados no Git.
 
 Uso:
     python scripts/index.py            # gera INDEX.md na raiz
@@ -7,7 +7,7 @@ Uso:
 Frontmatter esperado (opcional, mas recomendado em READMEs ativos):
     ---
     title: <titulo>
-    type: clean-experiment | dirty-lab | sub-experiment | report
+    type: clean-experiment | sub-experiment | report
     status: active | closed | superseded | archived | empirical-coverage-complete
     tags: [tcf, delta-aware, ...]
     created: YYYY-MM-DD
@@ -21,21 +21,12 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Onde procurar READMEs
-SCAN_PATHS = [
-    ROOT / "experiments" / "lab" / "clean",
-    ROOT / "experiments" / "lab" / "dirty",
-    ROOT / "docs",
-    ROOT / "scripts",
-    ROOT / "src",           # gadgets auxiliares consolidados sob src/ (shaper, ...) — 2026-07-19
-]
-
-# Skip these (historic / archived)
-SKIP_PARTS = {"old", "_archive", "archive", "__pycache__"}
+SCAN_PATHS = ("experiments/lab/clean", "docs", "scripts", "src")
 
 
 def parse_frontmatter(text: str) -> dict | None:
@@ -83,24 +74,20 @@ def parse_frontmatter(text: str) -> dict | None:
 
 
 def scan_readmes() -> list[dict]:
-    """Walk SCAN_PATHS, retorna lista de entries com frontmatter."""
-    entries: list[dict] = []
-    for scan_path in SCAN_PATHS:
-        if not scan_path.exists():
+    """Limita a publicação à árvore versionada, inclusive em clones com labs locais."""
+    files = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", *SCAN_PATHS], cwd=ROOT,
+    )
+    entries = []
+    for rel in files.decode("utf-8").split("\0"):
+        readme = ROOT / rel
+        if readme.name != "README.md" or not readme.is_file():
             continue
-        for readme in scan_path.rglob("README.md"):
-            parts = set(readme.parts)
-            if parts & SKIP_PARTS:
-                continue
-            text = readme.read_text(encoding="utf-8", errors="ignore")
-            fm = parse_frontmatter(text)
-            rel = readme.relative_to(ROOT).as_posix()
-            entry = {
-                "path": rel,
-                "dir": str(Path(rel).parent),
-                "frontmatter": fm,
-            }
-            entries.append(entry)
+        entries.append({
+            "path": rel,
+            "dir": Path(rel).parent.as_posix(),
+            "frontmatter": parse_frontmatter(readme.read_text(encoding="utf-8")),
+        })
     return entries
 
 
@@ -152,10 +139,8 @@ def render_index(entries: list[dict]) -> str:
     if no_fm:
         out.append("## READMEs sem frontmatter (candidatos a adicionar)")
         out.append("")
-        for e in sorted(no_fm, key=lambda x: x["path"])[:50]:
-            out.append(f"- `{e['path']}`")
-        if len(no_fm) > 50:
-            out.append(f"- ... (+{len(no_fm) - 50} mais)")
+        for e in sorted(no_fm, key=lambda x: x["path"]):
+            out.append(f"- [{e['dir']}](./{e['path']})")
         out.append("")
 
     out.append("---")

@@ -164,7 +164,6 @@ similar. Nao priorizar agora (welding pro src/ vem antes).
 
 ## Conexoes
 
-- [[roadmap-hipoteses.md]]: item 6 (slot variavel em wrapper)
 - [[../2026-05-17-M9-stress-adversarial/notas/conclusoes_M9.md]]:
   observacao original do limite D9
 - [[../2026-05-17-M10-datasets-elevation/]]: onde a observacao

@@ -82,10 +82,6 @@ jobs:
 
       - name: Run tests (skip requires_data)
         run: pytest tests/ -m "not requires_data" -v --tb=short
-        # NOTA (T-CI-2 2026-05-23):
-        # - tests v0.5 broken movidos pra tests/_archive_v05/ (norecursedirs)
-        # - tests/test_shaper.py marker requires_data (precisa SQLite Z:/tcf-data)
-        # - tests/test_core_rt.py: 31 RT tests sem deps externos (CI-friendly)
         # NOTA: este job roda accel=FALSE (editable install nao compila o .pyd).
         # O caminho Cython COMPILADO (accel=True) e' coberto pelo job `accel` abaixo.
 

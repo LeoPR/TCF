@@ -553,8 +553,6 @@ para LLMs lerem tabelas (Sui 2024 review).
 **Comparação**:
 - O TCF comprime **estrutura de coluna**, não legibilidade por LLM: as duas
   coisas se cruzam, mas o critério de projeto aqui é byte e roundtrip.
-- O estudo de leitura por LLM que o projeto conduziu está em
-  [`docs/archive/findings/`](../archive/findings/) (Q01-Q38) e é **acessório** ao core.
 
 ## Diferenciais agregados
 

@@ -602,14 +602,6 @@ na página do projeto.
 
 ---
 
-## Contexto de pesquisa
-
-O [benchmark LLM arquivado](docs/archive/old/llm-benchmark/) e seus
-[achados](docs/archive/findings/) documentam uma linha de pesquisa separada. São material
-histórico, não evidência sobre o desempenho ou a API da biblioteca atual.
-
----
-
 ## Por onde seguir
 
 - **Quero usar TCF no pipeline** → API v0.8: `from tcf import encode, decode` ([src/tcf/](src/tcf/)); veja o [tutorial](docs/tutorials/getting-started.pt-BR.md) e os [guias](docs/how-to/).
@@ -617,8 +609,7 @@ histórico, não evidência sobre o desempenho ou a API da biblioteca atual.
 - **Quero ver o trabalho planejado** → [ROADMAP.md](ROADMAP.md) e [STATUS.md](STATUS.md)
 - **Quero caminhos de consulta SQL-like sem materializar tudo** → [`tcf.view`](docs/reference/lazy-view.md) (`count`/`sum`/`where`/group-by, quando o modo da coluna permite)
 - **Quero divulgar / apresentar o TCF** → [docs/divulgacao/](docs/divulgacao/) (fonte de notícia datada + uma pasta por canal; regras editoriais no README da pasta)
-- **Quero ver como evoluiu** → [CHANGELOG.md](CHANGELOG.md) +
-  [docs/archive/workbench/](docs/archive/workbench/)
+- **Quero ver como evoluiu** → [CHANGELOG.md](CHANGELOG.md)
 - **Quero mexer no próprio TCF** → [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md): setup de
   desenvolvimento, layout do repositório e as ferramentas que vêm no repo
 

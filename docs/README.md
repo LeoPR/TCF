@@ -44,35 +44,11 @@ v = view(text)              # consulta sem descomprimir
 | [`adr/`](adr/) | *quem decidiu, e com que argumento*: as decisões arquiteturais |
 | [`vocabulary.md`](vocabulary.md) | *que palavra usar*: o vocabulário controlado |
 
-## Para entender a evolução do projeto
+## Desenvolvimento
 
-→ [`historia-dirty-lab.md`](../experiments/lab/dirty/notas/2026-05/historia-dirty-lab.md):
-a narrativa canônica M0-M14 do desenvolvimento.
-
-→ [`roadmap-hipoteses.md`](../experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md):
-as direções futuras registradas.
-
-→ [`../tickets/`](../tickets/): os tickets ativos e fechados, com o estado em
-[`../tickets/ESTADO.md`](../tickets/ESTADO.md).
-
-→ [`../CHANGELOG.md`](../CHANGELOG.md): as releases.
-
-→ [`../CONTRIBUTING.md`](../CONTRIBUTING.md): para quem vai mexer no TCF, e não usá-lo.
-
-## O que veio antes
-
-Tudo o que é anterior ao formato vigente mora num lugar só, [`archive/`](archive/), e sai da
-busca do dia a dia. Ele guarda o motor antigo, o harness do benchmark de LLM, o catálogo de
-achados daquele ciclo, as research-notes e o material congelado:
-- `manual_v05/`: manual de uso v0.5 (`encode_rows`, `level=2`, etc.)
-- `article_v05/`: drafts de paper v0.5
-- `theory_components_v05/`: componentes v0.4 (TCF Core, LLM Interface, DB Extractor)
-- `theory_architecture_v05/`: arquitetura v0.4 (boundaries, data-pipeline, storage)
-- `theory_research_lines_v05/`: Linha A contra Linha B (LLM benchmark)
-- `theory_methodology_v05/`: F-findings, llm-research-rigor, model-ranking
-- `article_v01/`, `tickets_v01/`, `legacy_results/`: material legado
-
-**Nenhum conteúdo de `archive/` conta como evidência viva para o 0.8 sem re-validação.**
+Consulte o [estado atual](../STATUS.md), o [plano de trabalho](../ROADMAP.md)
+e o [guia de contribuição](../CONTRIBUTING.pt-BR.md). As notas de versão
+ficam no [changelog](../CHANGELOG.md).
 
 ## Mapeamento Diataxis (nomes locais → quadrantes canônicos)
 
@@ -86,7 +62,7 @@ O TCF usa nomes de pasta próprios em vez dos rótulos canônicos da
 | [`how-to/`](how-to/) | **How-to** |
 | [`reference/`](reference/) e [`algorithms/`](algorithms/) | **Reference** |
 | [`theory/`](theory/) | **Explanation** (não existe `explanation/`, e isso é deliberado) |
-| [`adr/`](adr/), [`findings/`](archive/findings/), [`vocabulary.md`](vocabulary.md) | (extra) |
+| [`adr/`](adr/), [`vocabulary.md`](vocabulary.md) | (extra) |
 
 A convenção local será preservada: renomear quebraria muitos links em ADRs, READMEs e
 notas. Para entrar, use a tabela dos capítulos acima.

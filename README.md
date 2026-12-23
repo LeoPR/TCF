@@ -604,14 +604,6 @@ repository" badge on the repo page automatically.
 
 ---
 
-## Research background
-
-The [archived LLM benchmark](docs/archive/old/llm-benchmark/) and
-[findings](docs/archive/findings/) document a separate research track. They are historical
-material, not evidence for the current library's performance or supported API.
-
----
-
 ## Where to go next
 
 - **I want to use TCF in my pipeline** → `from tcf import encode, decode`; the public
@@ -624,8 +616,7 @@ material, not evidence for the current library's performance or supported API.
   only what is needed, where the column mode permits
 - **I want to share / pitch TCF** → [docs/divulgacao/](docs/divulgacao/) (dated news source + one folder per channel; editorial rules in its README)
   *(Portuguese)*: outreach material, post style
-- **I want to see how it evolved** → [CHANGELOG.md](CHANGELOG.md) +
-  [docs/archive/workbench/](docs/archive/workbench/)
+- **I want to see how it evolved** → [CHANGELOG.md](CHANGELOG.md)
 - **I want to work on TCF itself** → [CONTRIBUTING.md](CONTRIBUTING.md): dev setup,
   repository layout and the tools that ship with the repo
 

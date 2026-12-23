@@ -1,47 +1,35 @@
----
-title: Strategies map (segmented index)
-type: reference
----
+# Estratégias de compressão
 
-# Strategies map: indice
+Para entender o custo de uma coluna, siga as alternativas que o encoder avalia.
+O modo gravado no arquivo identifica apenas a escolhida. Uma coluna literal
+pode ter passado por busca de afixos e composição antes da emissão.
 
-> Mapa de estrategias TCF v1.0 segmentado por subsistema pra facilitar
-> analise/codificacao/compilacao independente. Origem unificada (1
-> arquivo): [strategies-map.md](strategies-map.md) (preservado).
+## Caminho de uma coluna
 
-## Camadas do pipeline
+| Pergunta | Onde conferir |
+|---|---|
+| Como a entrada chega ao codec tabular ou hierárquico? | [API pública](../../reference/api.md), [roteamento](../../../src/tcf/encoder.py) e [hierarquia](../../../src/tcf/hierarchical.py) |
+| O que o pré-pass observa? | [Características da coluna](../../../src/tcf/column_features.py), [cadência](../../../src/tcf/auto_cadence.py) e [comprimento mínimo](../../../src/tcf/auto_min_len.py) |
+| Como os valores distintos compartilham prefixos e sufixos? | [OBAT](../../algorithms/OBAT.md), [busca](../../../src/tcf/core/online.py) e [preservação de forma](../../../src/tcf/obat_shape.py) |
+| Como o corpo representa repetições, referências e sequências? | [HCC](../../algorithms/HCC.md), [composição e RLE adjacente](../../../src/tcf/composicional/syntax.py) e [seq-RLE](../../../src/tcf/composicional/hcc_seqrle.py) |
+| Onde a estrutura dos dados influencia a escolha? | [Naturezas](../../../src/tcf/natures/), [dicionário](../../../src/tcf/multi/dict_v2b.py) e [split](../../../src/tcf/multi/split.py) |
+| Qual modo foi emitido? | [Seleção por coluna](../../../src/tcf/multi/core.py), [SideOutputs](../../reference/side-outputs.md) e [formato](../../algorithms/TCF-format.md) |
+| Quanto o leitor precisa materializar? | [Decoder](../../../src/tcf/decoder.py), [view](../../reference/lazy-view.md) e [custo de consulta](../conceitos/custo-da-consulta.md) |
 
-| Arquivo | Subsistema | Estrategias |
-|---|---|---|
-| [00-prepass-filtros.md](00-prepass-filtros.md) | CAMADA 0. Pre-pass (filtros, heuristicas) | 14 |
-| [01-obat.md](01-obat.md) | CAMADA 1, OBAT (tokenizacao bidir LCP+LCS) | 20 |
-| [02-hcc-core.md](02-hcc-core.md) | CAMADA 2. HCC core (M8.A composicional) | 24 |
-| [03-hcc-seqrle.md](03-hcc-seqrle.md) | CAMADA 2b. HCC seq-RLE + multi-delta | 14 |
-| [04-naturezas.md](04-naturezas.md) | CAMADA 0-pre. Naturezas (CPF/CNPJ/IP) | 19 |
-| [05-dispatch-formato.md](05-dispatch-formato.md) | Dispatch + multi-col + formato + PipelineConfig | 27 |
-| [99-cross-cutting.md](99-cross-cutting.md) | Tabelas cruzadas (knobs + extension points) | n/a |
+## Como interpretar uma comparação
 
-**Total**: 118 estrategias mapeadas (auditoria workflow 2026-05-27).
+Na rota tabular, o dicionário codifica a lista de valores únicos pelo próprio
+pipeline. O split aplica o encoder tabular aos campos extraídos. Por isso,
+contar apenas as chamadas externas subestima o trabalho.
 
-## Para que esta segmentacao serve
+O [controle de camadas](../../../src/tcf/pipeline.py) atua em
+`_encode_column`. Com `pre_pass=False`, a análise de características continua
+ativa e as decisões automáticas de cadência e comprimento mínimo ficam desligadas.
+`obat_shape_preserve=False` mantém a busca básica do OBAT.
+`hcc_seq_rle=False` mantém a composição e o RLE de valores adjacentes.
+Na tabela, `fallback=False` dispensa a competição com os outros modos.
+Colunas sem linhas têm representação própria para distingui-las de uma linha vazia.
 
-- **Analise independente** por subsistema (cada camada pode ser estudada/
-  refatorada/compilada em separado)
-- **Codificacao guiada** por arquivo: quando atacar uma camada, leia apenas
-  o arquivo correspondente (10-30KB cada vs 153KB monolitico)
-- **Preparacao pra compilacao**: cada subsistema tem extension points
-  proprios, compilacao Cython/Rust pode ser por camada
-- **Preparacao pra HCC binarizacao futura** (post-disk/streaming work):
-  CAMADA 2 (HCC core + seq-RLE) e' candidata natural pra binarizacao
-  como otimizacao de IO/transport, **sem alterar a semantica textual
-  observavel** do formato
-
-## Filosofia de design (registrada em AGENTS.md)
-
-- **Texto + explicabilidade** enquanto comprimido (RLE `*N|linha` mostra
-  N items sem expansao, agrupamento natural)
-- **Speed-first** dentro do espaco textual, NAO competir com compressores
-  binarios (zstd/brotli), eles ocupam areas cinzas, TCF ocupa areas
-  explicaveis
-- HCC binarizacao planejada (futuro) e' **transport optimization** pra
-  IO/disco/web, NAO um competidor de compressao binaria
+Consulte os [parâmetros públicos](../../reference/encode-knobs.md) para configurar
+a biblioteca e a [revisão pré-1.0](../../../tickets/T-PERF-BORDAS-E-MODOS-09.md#revisao-pre-10)
+para os caminhos em estudo.

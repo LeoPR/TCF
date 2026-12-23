@@ -221,20 +221,3 @@ class TestEndToEndIPSubnetWithoutNature:
         # RT obrigatorio
         decoded = decode(text)
         assert decoded == ips, "RT FAIL no D-IP-subnet 1000"
-
-    def test_d17a_invariant_preserved(self):
-        """Regression: D17a baseline preservado pos-fix (0.7 default = 302B)."""
-        from pathlib import Path
-        import csv
-
-        ds = (Path(__file__).resolve().parent.parent /
-              "datasets/synthetic/D17a-multi-column-mixed.csv")
-        with ds.open(encoding="utf-8") as f:
-            r = csv.reader(f)
-            header = next(r)
-            cols = {h: [] for h in header}
-            for row in r:
-                for h, v in zip(header, row):
-                    cols[h].append(v)
-        text = encode(cols)
-        assert len(text.encode("utf-8")) == 300  # D17a 0.7 (V2-B: era 307; ADR-0024/0025)

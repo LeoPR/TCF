@@ -8,7 +8,6 @@ blocked-by: []
 related:
   - tickets/T-RECOVER-SCHEMA-MULTI-TABLE.md  (gadget irmao, coleta schema/stats)
   - src/tcf/side_outputs.py  (framework efeito colateral consumido em paralelo)
-  - docs/archive/findings/  (Phase 1 LLM Q01-Q38 historic v0.5: infra reutilizavel)
 ---
 
 # T-RECOVER-LLM-SCHEMA-MODE: Gadget LLM auxiliar
@@ -92,8 +91,7 @@ pra extrair stats sem custo adicional. Especialmente uteis pro prompt LLM:
 
 ## Estado atual
 
-- **Existe (em docs/archive/old/tcf/ + docs/archive/findings/)**: Phase 1 LLM benchmark Q01-Q38,
-  qualified models, Ollama client. Marcado historic, funcional.
+- O [gadget de consultas](../src/llm_query/README.md) requer adaptação à API vigente.
 - **Existe**: `pip install -e ".[eval]"` (requests pra Ollama, extra
   opcional)
 - **NAO existe**: nem coleta unificada de schema/stats em "LLM-binary",
@@ -132,8 +130,6 @@ pra extrair stats sem custo adicional. Especialmente uteis pro prompt LLM:
 - **NAO toca** src/tcf/
 - **Paralelo** ao schema gadget (T-RECOVER-SCHEMA-MULTI-TABLE): pode
   consumir output dele OU fazer propria coleta
-- Reuso de infra v0.5 (old/tcf + docs/archive/findings) respeitando: NUNCA
-  importar de old/tcf em src/tcf
 - TCF e' agnostico de origem: recebe qualquer dict[str, list[str]]
 
 ## Filosofia

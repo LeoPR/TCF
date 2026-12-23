@@ -9,6 +9,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -54,14 +56,11 @@ class TestRunnerContract:
                        {"stamp": True}, n=1, warmup=0)
         assert rec["rt_ok"] and rec["bytes"]["header"] == len("#TCF.8\n")
 
-    def test_rt_gate_no_numbers_without_rt(self):
-        # registro de RT quebrado NAO pode carregar bytes/timing — o gate é o
-        # contrato central (§2.1). Forçamos via monkeypatch do decode? Não:
-        # basta conferir a forma do registro de erro construído pelo caminho
-        # normal com um caso IMPOSSÍVEL de quebrar — então validamos o schema
-        # do sucesso e confiamos no branch de erro por inspeção + pins.
+    def test_rt_gate_no_numbers_without_rt(self, monkeypatch):
+        monkeypatch.setattr("bench_evidencia.decode", lambda blob: ["a"])
         rec = run_case("single", ["a", "b", "a"], n=1, warmup=0)
-        assert rec["rt_ok"] and "error" not in rec
+        assert rec["rt_ok"] is False and rec["error"]
+        assert {"bytes", "timing", "memory"}.isdisjoint(rec)
 
     def test_d17a_pin_fast(self):
         cols = load_csv_multi(ROOT / "datasets" / "synthetic"
@@ -93,8 +92,24 @@ class TestProbesPortable:
 
 
 class TestPinsFull:
-    def test_validate_pins_full(self):
-        # F1-4 completo (D1-D9 + D17a + real-world 2k×3). Custo ~segundos;
-        # é o gate que autoriza o runner a produzir material.
+    def test_pin_rejects_divergent_wire(self, monkeypatch):
+        import bench_evidencia as be
+
+        encode = be.encode
+
+        def divergent(data, **kwargs):
+            wire = encode(data, **kwargs)
+            return wire if "side_outputs" in kwargs else wire + "x"
+
+        monkeypatch.setattr(be, "encode", divergent)
+        with pytest.raises(AssertionError, match="determinístico"):
+            validate_pins(verbose=False)
+
+    def test_validate_pins_full(self, monkeypatch):
+        def unexpected_probe(*args, **kwargs):
+            raise AssertionError("Validar pinos não exige sondas de desempenho")
+
+        for probe in ("measure_repeat", "peak_heap_bytes", "peak_rss_bytes"):
+            monkeypatch.setattr(f"bench_evidencia.{probe}", unexpected_probe)
         assert validate_pins(verbose=False), (
             "runner divergiu da régua (D1-D9/D17a/real-world) — bug do RUNNER")

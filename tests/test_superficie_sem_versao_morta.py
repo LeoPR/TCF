@@ -23,8 +23,8 @@ escolhendo o default do `GODEBUG` pela linha de versão do artefato. Sem isso, u
 promete preservar a história poluiria a história.
 
 **O que NÃO é varrido**, e por quê:
-  - `docs/adr/`: ADR aceito nunca é editado (AGENTS §"o que não se apaga");
-  - `docs/archive/`, `docs/findings/`, `docs/workbench/`, `experiments/`, `old/`: traço,
+  - `docs/adr/`: ADR aceito nunca é editado (AGENTS I1);
+  - `experiments/`: traço,
     append-only, e é onde a versão antiga é o assunto;
   - `CHANGELOG.md`: registrar a história é a função dele;
   - `src/`: o decoder precisa nomear o que ele recusa, e I5 proíbe mexer sem aprovação;
@@ -63,7 +63,7 @@ SUPERFICIE = [
     "ROADMAP.md", "STATUS.md", "CONTRIBUTING.md", "CONTRIBUTING.pt-BR.md",
     "docs", "datasets",
 ]
-FORA = {"adr", "archive", "findings", "workbench", "_archive"}
+FORA = {"adr"}
 
 
 def _hoje() -> _dt.date:

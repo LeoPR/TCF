@@ -140,31 +140,8 @@ def _input_bytes(data) -> int:
     return len("\n".join(data).encode("utf-8"))
 
 
-def run_case(dataset_id: str, data, encode_kwargs: dict | None = None, *,
-             n: int = 9, warmup: int = 2, source: str | None = None,
-             seed: int | None = None, include_traces: bool = False) -> dict:
-    """Mede UM caso (dataset × kwargs) e retorna o registro JSONL.
-
-    Ordem do protocolo: RT primeiro (sem RT válido, sem bytes); determinismo;
-    tempos (encode E decode, mediana de n com warmup); memória em runs
-    SEPARADAS (heap com sonda tem overhead — não contamina o tempo)."""
-    kw = dict(encode_kwargs or {})
-    base = {
-        "schema": SCHEMA_ID,
-        "dataset": {
-            "id": dataset_id,
-            "source": source,
-            "n_rows": (len(next(iter(data.values()))) if isinstance(data, dict)
-                       else len(data)),
-            "n_cols": len(data) if isinstance(data, dict) else 1,
-            "kind": "multi" if isinstance(data, dict) else "single",
-        },
-        "encode_kwargs": kw,
-        "seed": seed,
-        "run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "env": env_fingerprint(),
-    }
-
+def _check_wire(data, kw: dict) -> tuple[dict, str, SideOutputs]:
+    """Valida a representação usada tanto pelos pinos como pela medição."""
     # 1) RT obrigatório (regra §2.1) — falhou: registro de erro SEM números.
     # Contrato de entrada do runner: valores JÁ como str (carga via load_csv_*).
     side = SideOutputs()
@@ -196,13 +173,13 @@ def run_case(dataset_id: str, data, encode_kwargs: dict | None = None, *,
         # (Sem isto, o combo drop_names+sort_by crashava com "coluna inexistente".)
         reenc_kw = {k: v for k, v in kw.items() if not (anon_t and k == "sort_by")}
         rt_ok = content_ok and decode(encode(decoded, **reenc_kw)) == decoded
-        base["rt_mode"] = "conteudo-sob-transformacao + idempotencia-2a-geracao"
+        rt_mode = "conteudo-sob-transformacao + idempotencia-2a-geracao"
     else:
         rt_ok = decoded == data
-        base["rt_mode"] = "identidade"
+        rt_mode = "identidade"
     if not rt_ok:
-        return {**base, "rt_ok": False,
-                "error": "RT quebrado — bytes NAO reportados (T-QA-8 §2.1)"}
+        return {"rt_mode": rt_mode, "rt_ok": False,
+                "error": "RT quebrado — bytes NAO reportados (T-QA-8 §2.1)"}, blob, side
 
     # 2) determinismo byte-a-byte (mesmo processo)
     deterministic = encode(data, **kw) == blob
@@ -220,6 +197,39 @@ def run_case(dataset_id: str, data, encode_kwargs: dict | None = None, *,
         "body": len(raw) - (nl1 + 1) if has_magic else len(raw),
         "input_join_lf": _input_bytes(data),
     }
+
+    return {"rt_mode": rt_mode, "rt_ok": True, "deterministic": deterministic,
+            "bytes": rec_bytes}, blob, side
+
+
+def run_case(dataset_id: str, data, encode_kwargs: dict | None = None, *,
+             n: int = 9, warmup: int = 2, source: str | None = None,
+             seed: int | None = None, include_traces: bool = False) -> dict:
+    """Mede UM caso (dataset × kwargs) e retorna o registro JSONL.
+
+    Ordem do protocolo: RT primeiro (sem RT válido, sem bytes); determinismo;
+    tempos (encode E decode, mediana de n com warmup); memória em runs
+    SEPARADAS (heap com sonda tem overhead — não contamina o tempo)."""
+    kw = dict(encode_kwargs or {})
+    base = {
+        "schema": SCHEMA_ID,
+        "dataset": {
+            "id": dataset_id,
+            "source": source,
+            "n_rows": (len(next(iter(data.values()))) if isinstance(data, dict)
+                       else len(data)),
+            "n_cols": len(data) if isinstance(data, dict) else 1,
+            "kind": "multi" if isinstance(data, dict) else "single",
+        },
+        "encode_kwargs": kw,
+        "seed": seed,
+        "run_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "env": env_fingerprint(),
+    }
+
+    check, blob, side = _check_wire(data, kw)
+    if not check["rt_ok"]:
+        return {**base, **check}
 
     # 4) tempo (mediana de n, warmup; encode e decode separados)
     timing = {
@@ -239,8 +249,7 @@ def run_case(dataset_id: str, data, encode_kwargs: dict | None = None, *,
     if rss is not None:
         memory["process_peak_rss_bytes"] = rss
 
-    return {**base, "rt_ok": True, "deterministic": deterministic,
-            "bytes": rec_bytes, "timing": timing, "memory": memory,
+    return {**base, **check, "timing": timing, "memory": memory,
             "side": serialize_side(side, include_traces=include_traces)}
 
 
@@ -268,6 +277,16 @@ def write_jsonl(records, out_path: Path) -> Path:
 # F1-4 — validação do runner contra a régua (os pinos da suíte)
 # ---------------------------------------------------------------------------
 
+def _pin_size(name: str, data) -> int:
+    """Os pinos dependem do wire validado. Tempo e memória são sondas independentes."""
+    check, _, _ = _check_wire(data, {})
+    if not check["rt_ok"]:
+        raise AssertionError(f"RT quebrado em {name}")
+    if not check["deterministic"]:
+        raise AssertionError(f"Wire não determinístico em {name}")
+    return check["bytes"]["total"]
+
+
 def validate_pins(verbose: bool = True) -> bool:
     """Runner DEVE medir o que os testes medem. Divergiu -> bug do runner, PARE."""
     ok = True
@@ -276,27 +295,22 @@ def validate_pins(verbose: bool = True) -> bool:
     total = 0
     for name in _D1_D9:
         values = load_csv_single(ROOT / "datasets" / "synthetic" / f"{name}.csv")
-        rec = run_case(name, values, n=1, warmup=0)
-        assert rec["rt_ok"], f"RT quebrado em {name}"
-        total += rec["bytes"]["total"]
+        total += _pin_size(name, values)
     ok &= total == PIN_D1_D9_TOTAL
     lines.append(f"D1-D9 total: {total}B (pino {PIN_D1_D9_TOTAL}) "
                  f"{'OK' if total == PIN_D1_D9_TOTAL else 'DIVERGIU'}")
 
     cols = load_csv_multi(ROOT / "datasets" / "synthetic" / "D17a-multi-column-mixed.csv")
-    rec = run_case("D17a", cols, n=1, warmup=0)
-    ok &= rec["rt_ok"] and rec["bytes"]["total"] == PIN_D17A
-    lines.append(f"D17a: {rec['bytes']['total']}B (pino {PIN_D17A}) "
-                 f"{'OK' if rec['bytes']['total'] == PIN_D17A else 'DIVERGIU'}")
+    d17a = _pin_size("D17a", cols)
+    ok &= d17a == PIN_D17A
+    lines.append(f"D17a: {d17a}B (pino {PIN_D17A}) "
+                 f"{'OK' if d17a == PIN_D17A else 'DIVERGIU'}")
 
     rw_total = 0
     for rel in _REAL_WORLD:
         path = ROOT / "datasets" / "samples" / rel
         values = load_csv_single(path)
-        rec = run_case(rel, values, n=1, warmup=0,
-                       source=path.relative_to(ROOT).as_posix())
-        assert rec["rt_ok"], f"RT quebrado em {rel}"
-        rw_total += rec["bytes"]["total"]
+        rw_total += _pin_size(rel, values)
     ok &= rw_total == PIN_REAL_WORLD_TOTAL
     lines.append(f"real-world total: {rw_total}B (pino {PIN_REAL_WORLD_TOTAL}) "
                  f"{'OK' if rw_total == PIN_REAL_WORLD_TOTAL else 'DIVERGIU'}")

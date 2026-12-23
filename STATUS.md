@@ -5,11 +5,6 @@
 no [`CHANGELOG.md`](CHANGELOG.md), nos [ADRs](docs/adr/README.md) e no diário
 (`experiments/lab/dirty/notas/diario/`).
 
-> Até 2026-08-23 este arquivo acumulava um bloco `⚑ SOLDADO <data>` por sessão, e nada saía:
-> 1083 das 1541 linhas eram histórico empilhado antes da primeira seção, o erro que a própria
-> I1 nomeia (*append-only* aplicado à superfície). Nada se perdeu: cada bloco corresponde a
-> commits, ADR e diário.
-
 ## Agora
 
 | | |
@@ -27,19 +22,6 @@ de exports em `tests/test_regression_v1_baseline.py`. Mudar exige re-pin deliber
 
 O ciclo está descrito em [`ROADMAP.md`](ROADMAP.md) (três eixos: desempenho e bordas, armazenamento e ecossistema, limpeza). Fila de tickets em
 [`tickets/README.md`](tickets/README.md).
-
-### Cauda do `.8`: fechada
-
-A auditoria de consistência das três famílias (2026-08-27/28) mediu `#TCF.8`, `#TCF.8M` e
-`#TCF.8H` em cinco eixos, soldou sete ondas e deixou **seis decisões de dono**. As seis
-fecharam, a última em 2026-09-01. Nenhum item da cauda continua aberto.
-
-Onde cada coisa vive, porque não é aqui: a narrativa por versão está no
-[`CHANGELOG.md`](CHANGELOG.md), o porquê de cada decisão nos [ADRs](docs/adr/README.md)
-(0048 a 0050 são os desta cauda), e os defeitos em [`tickets/`](tickets/README.md), todos
-fechados. Este arquivo carrega o presente, e o presente é que não há dívida da cauda do `.8`.
-
-`src/tcf` continua sob aprovação explícita.
 
 ## Onde achar o quê
 

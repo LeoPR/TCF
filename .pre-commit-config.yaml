@@ -6,9 +6,9 @@
 # suite) ficam fora — rodados manualmente ou em CI futuro.
 
 # EXCLUDE GLOBAL: registro probatorio e imutavel fica FORA de qualquer hook.
-# Fixture byte-canonica, lab, ADR e archive NAO sao 'higienizaveis' — mudar
+# Fixture byte-canonica, lab e ADR NAO sao 'higienizaveis' — mudar
 # 1 byte neles muda o que os gates medem ou corrompe o traco (Strata §3).
-exclude: '^(datasets/|experiments/|docs/adr/|docs/archive/|docs/findings/|old/|legacy-snapshots/|llm-benchmark/)'
+exclude: '^(datasets/|experiments/|docs/adr/)'
 
 repos:
   # Hooks basicos (pre-commit oficial)

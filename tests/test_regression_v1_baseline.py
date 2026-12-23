@@ -1,13 +1,7 @@
 """Suite de regressao byte-canonical pra v1.0 baseline.
 
-Snapshot byte-count + RT pra datasets-chave. Qualquer mudanca em
-src/tcf/ que mude um byte aqui = regressao. Bytes documentados em:
-
-    experiments/lab/dirty/2026-05/2026-05-27/2026-05-27-baseline-consolidado/METRICS.md
-
-Estrategia (Beizer 1995 — characteristic outputs):
-- D1-D9: 9 datasets sinteticos single-col (M10 baseline + header = 1545B total)
-- D17a: 1 dataset sintetico multi-col (300B INVARIANT, #TCF.8M hex — ADR-0032 default)
+Os snapshots verificam tamanho UTF-8 e round-trip por dataset.
+O cabeçalho de D17a também protege o layout multi-coluna (ADR-0032).
 
 Regressao byte-canonical REAL-WORLD (colunas free-text, regime
 n_tam_est>=3) vive em test_real_world_snapshots.py — fixtures committadas
@@ -145,15 +139,8 @@ D1_D9_BYTES_FROZEN = {
     "D9-frequencia-alta":    73,
 }
 
-D1_D9_TOTAL = 1545  # sum acima. 1523 -> 1586 (+63 = 9 x 7 B de header, ADR-0034)
-                    # -> 1545 (-41 em D5/D6, delimitador de POLARIDADE 2026-07-26:
-                    # 1 byte por TRANSICAO em vez de 1 por LITERAL; FLOOR nunca-pior,
-                    # por isso os outros 7 nao mexeram). Re-pinavel (ADR-0024).
-
-D17A_INVARIANT = 300  # #TCF.8M default (ADR-0032): era 307 (sem V2-B) -> 303 (V2-B
-                      # decimal) -> 302 (V2-B hex #TCF.7) -> 300 (#TCF.8M hex inline,
-                      # header -2B vs #TCF.7). Re-pinavel (ADR-0024/0025). Legado
-                      # #TCF.6/.7 CORTADO (git-as-compat).
+D1_D9_TOTAL = 1545
+D17A_INVARIANT = 300
 
 
 def _load_single_col(name: str) -> list[str]:
@@ -181,45 +168,36 @@ class TestD1D9ByteCanonical:
     def test_byte_count_matches_snapshot(self, name, expected_bytes):
         values = _load_single_col(name)
         text = encode(values)
+        assert decode(text) == values, f"RT broken em {name}"
         actual = len(text.encode("utf-8"))
         assert actual == expected_bytes, (
             f"{name}: esperado {expected_bytes}B, obteve {actual}B "
             f"(regressao byte-canonical — atualizar snapshot OU investigar src/tcf)"
         )
 
-    @pytest.mark.parametrize("name", list(D1_D9_BYTES_FROZEN.keys()))
-    def test_round_trip(self, name):
-        values = _load_single_col(name)
-        text = encode(values)
-        assert decode(text) == values, f"RT broken em {name}"
-
     def test_d1_d9_total_invariant(self):
-        """Total D1-D9 = 1545B (ADR-0034)."""
-        total = 0
-        for name in D1_D9_BYTES_FROZEN:
-            values = _load_single_col(name)
-            text = encode(values)
-            total += len(text.encode("utf-8"))
-        assert total == D1_D9_TOTAL, (
-            f"D1-D9 total mudou: esperado {D1_D9_TOTAL}B, obteve {total}B"
-        )
+        # Cada tamanho é verificado no wire do próprio caso.
+        assert sum(D1_D9_BYTES_FROZEN.values()) == D1_D9_TOTAL
 
 
 class TestD17AInvariant:
-    """D17a multi-col baseline: #TCF.8M default = 300B (V2-B na coluna `categoria`,
-    hex, ADR-0032). Baseline = guarda de regressao re-pinavel em mudanca INTENCIONAL
-    (ADR-0024/0025), nao contrato eterno."""
-
     def test_d17a_exact_baseline(self):
         cols = _load_multi_col("D17a-multi-column-mixed")
         text = encode(cols)
+        assert decode(text) == cols
         actual = len(text.encode("utf-8"))
         assert actual == D17A_INVARIANT, (
             f"D17a baseline (300B, #TCF.8M) mudou: obteve {actual}B. Re-pina so' se a "
             f"mudanca de formato for INTENCIONAL (ADR-0024/0025)."
         )
 
-    def test_d17a_round_trip(self):
-        cols = _load_multi_col("D17a-multi-column-mixed")
-        text = encode(cols)
-        assert decode(text) == cols
+        magic = "#TCF.8M"
+        line0 = text.split("\n", 1)[0]
+        assert line0.startswith(magic), f"shebang invalido: {line0[:12]!r}"
+        # #TCF.8M: meta INLINE (sem prefixo '# '); ultima coluna bare (sem '=')
+        meta = line0[len(magic):]
+        assert not meta.startswith("# ")
+        pairs = meta.split(",")
+        assert len(pairs) == 4
+        assert all("=" in p for p in pairs[:-1])
+        assert "=" not in pairs[-1]

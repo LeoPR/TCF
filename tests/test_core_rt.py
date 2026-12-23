@@ -14,37 +14,11 @@ Conexao:
 
 from __future__ import annotations
 
-import csv
-from pathlib import Path
-
 import pytest
 
 from tcf import encode, decode
 from tcf.auto_min_len import detect_min_len, detect_min_len_from_features
 from tcf.column_features import analyze_column, _is_numeric_string
-
-
-ROOT = Path(__file__).resolve().parent.parent
-DATASETS_DIR = ROOT / "datasets" / "synthetic"
-
-D1_D9 = [
-    "D1-emails-simples",
-    "D2-emails-quote-id",
-    "D3-stress-substring",
-    "D4-caos-mix",
-    "D5-padroes-multiplos",
-    "D6-poucos-em-ruido",
-    "D7-aninhamento",
-    "D8-cabeca-cauda",
-    "D9-frequencia-alta",
-]
-
-
-def _ler_csv(name: str) -> list[str]:
-    with (DATASETS_DIR / f"{name}.csv").open(encoding="utf-8") as f:
-        r = csv.reader(f)
-        next(r)
-        return [row[0] for row in r if row]
 
 
 # ---------------------------------------------------------------------------
@@ -211,39 +185,6 @@ class TestMinLenOverride:
     @pytest.mark.parametrize("ml", [2, 3, 4, 8, 50])
     def test_round_trip_various_min_len(self, ml):
         assert decode(encode(self.EMAILS, min_len=ml)) == self.EMAILS
-
-
-# ---------------------------------------------------------------------------
-# M10 baseline D1-D9 (INVARIANT 1523B)
-# ---------------------------------------------------------------------------
-
-
-class TestM10Baseline:
-    """D1-D9 single-col baseline M10 = 1523B (ADR-0011)."""
-
-    @pytest.mark.parametrize("ds", D1_D9)
-    def test_d1_d9_rt(self, ds):
-        values = _ler_csv(ds)
-        text = encode(values)
-        assert decode(text) == values
-
-    def test_m10_baseline_invariant(self):
-        """Total bytes D1-D9 = 1545B.
-
-        1523 -> 1586 em 2026-07-24 (+63 = 9 x 7 B do header `#TCF.8` que virou DEFAULT,
-        ADR-0034; o core nao mudou 1 byte). 1586 -> 1545 em 2026-07-26 (-41): delimitador
-        de POLARIDADE, camada de borda que troca `1 escape por LITERAL` por `1 byte por
-        TRANSICAO`. FLOOR nunca-pior -> so' D5 e D6 mexeram.
-        """
-        total = 0
-        for ds in D1_D9:
-            values = _ler_csv(ds)
-            text = encode(values)
-            total += len(text.encode("utf-8"))
-        assert total == 1545, (
-            f"M10 baseline mudou: {total}B (esperado 1545B). "
-            "Welding nao-zero-risk pode ter alterado pipeline canonical."
-        )
 
 
 # ---------------------------------------------------------------------------

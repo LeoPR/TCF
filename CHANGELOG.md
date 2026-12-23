@@ -15,7 +15,7 @@ internal milestones of their moment, not contracts. Date in parentheses = when t
 was consolidated.
 
 Lab narratives, kept outside the package: v0.5 per-experiment timeline in
-[`docs/archive/workbench/_archive/DEVELOPMENT.md`](docs/archive/workbench/_archive/DEVELOPMENT.md); the
+[`docs/archive/workbench/_archive/DEVELOPMENT.md`](https://github.com/LeoPR/TCF/blob/68cb7fb560517dbcbf6ada6d1630b286710a97ef/docs/archive/workbench/_archive/DEVELOPMENT.md); the
 compositional cycle in
 [`experiments/lab/dirty/notas/2026-05/historia-dirty-lab.md`](experiments/lab/dirty/notas/2026-05/historia-dirty-lab.md).
 

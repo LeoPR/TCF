@@ -3,7 +3,6 @@
 Tests SEM dependencias externas — rodam em CI sem precisar de
 Z:/tcf-data SQLite. Validam:
 - encode(dict) / decode(text) round-trip (API unificada, ADR-0014)
-- D17a baseline 300 bytes (#TCF.8M default, ADR-0032)
 - Edge cases: tabela vazia, lengths diferentes, nomes invalidos
 - Self-describing format (decoder dispatcha pelo shebang #TCF.8M)
 
@@ -17,9 +16,6 @@ Conexao:
 
 from __future__ import annotations
 
-import csv
-from pathlib import Path
-
 import pytest
 
 from tcf import encode, decode, view
@@ -27,9 +23,6 @@ from tcf.side_outputs import SideOutputs
 
 # #TCF.8M e' o UNICO multi-col vivo (ADR-0032). Legado #TCF.6/.7 cortado de src/tcf
 # (git-as-compat pra comparacao historica). Meta INLINE apos o magic '#TCF.8M'.
-
-ROOT = Path(__file__).resolve().parent.parent
-DATASETS_DIR = ROOT / "datasets" / "synthetic"
 
 _MAGIC = "#TCF.8M"
 
@@ -39,18 +32,6 @@ def _meta8(text: str) -> str:
     line0 = text.split("\n", 1)[0]
     assert line0.startswith(_MAGIC), f"esperado {_MAGIC!r}: {line0[:12]!r}"
     return line0[len(_MAGIC):]
-
-
-def _ler_csv_multi(name: str) -> dict[str, list[str]]:
-    """Le CSV multi-column. Retorna dict[col_name, list[str]]."""
-    with (DATASETS_DIR / f"{name}.csv").open(encoding="utf-8") as f:
-        r = csv.reader(f)
-        header = next(r)
-        cols = {h: [] for h in header}
-        for row in r:
-            for h, v in zip(header, row):
-                cols[h].append(v)
-    return cols
 
 
 # ---------------------------------------------------------------------------
@@ -127,42 +108,6 @@ class TestUnifiedDispatch:
     def test_round_trip_identity_dict(self):
         data = {"a": ["1", "2"], "b": ["x", "y"]}
         assert decode(encode(data)) == data
-
-
-# ---------------------------------------------------------------------------
-# D17a INVARIANT baseline
-# ---------------------------------------------------------------------------
-
-class TestD17aBaseline:
-    """D17a baseline. #TCF.8M default (ADR-0032): D17a = 300B (V2-B na coluna
-    `categoria`, hex). Baselines = guardas de regressao re-pinaveis em mudanca
-    intencional (ADR-0024/0025), nao contrato eterno.
-    """
-
-    def test_d17a_total_bytes_baseline(self):
-        table = _ler_csv_multi("D17a-multi-column-mixed")
-        n_bytes = len(encode(table).encode("utf-8"))
-        assert n_bytes == 300, (
-            f"D17a baseline (#TCF.8M, 300B) mudou: got {n_bytes}. Re-pina so' se a "
-            f"mudanca de formato for INTENCIONAL (ADR-0024/0025)."
-        )
-
-    def test_d17a_round_trip(self):
-        table = _ler_csv_multi("D17a-multi-column-mixed")
-        assert decode(encode(table)) == table
-
-    def test_d17a_header_format(self):
-        table = _ler_csv_multi("D17a-multi-column-mixed")
-        text = encode(table)
-        line0 = text.split("\n", 1)[0]
-        assert line0.startswith(_MAGIC), f"shebang invalido: {line0[:12]!r}"
-        # #TCF.8M: meta INLINE (sem prefixo '# '); ultima coluna bare (sem '=')
-        meta = line0[len(_MAGIC):]
-        assert not meta.startswith("# ")
-        pairs = meta.split(",")
-        assert len(pairs) == 4
-        assert all("=" in p for p in pairs[:-1])
-        assert "=" not in pairs[-1]
 
 
 # ---------------------------------------------------------------------------

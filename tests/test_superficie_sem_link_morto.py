@@ -1,39 +1,14 @@
-"""A superfície não promete clique no que ninguém consegue abrir.
+"""Verifica os links relativos da documentação pública.
 
-O dirty lab é **evidência local e não versionada** (`.gitignore`: `experiments/lab/dirty/*`,
-com poucas exceções nominais). Isso é decisão do projeto e está certo: o lab é volumoso,
-regenerável e carrega dado real. O que não pode é a documentação **linkar** para lá, porque o
-link funciona na máquina de quem escreveu e está morto para todo mundo que clona.
-
-Foi assim que o `README.md` passou a citar
-`[2026-06-16-staged-and-ordering-brotli/](experiments/lab/dirty/old/refuted/...)` como fonte de
-uma afirmação sobre brotli: o caminho existe em disco aqui, o `.gitignore` o cobre, e o
-diretório ainda por cima se chama `refuted`. Quarenta e quatro links assim, achados de uma vez
-em 2026-09-01.
-
-**A regra**: a superfície cita a TEORIA, que é versionada, não a EVIDÊNCIA, que é local. Quando
-só existe a evidência, o número entra no texto e a menção vira nome, sem link. O `docs/theory/`,
-os ADRs, o `CHANGELOG` e os labs `clean/` estão todos em git e podem ser linkados à vontade.
-
-**A pergunta que o gate faz** é *"quem clonar consegue abrir?"*, e não *"está rastreado?"*. A
-diferença importa: um arquivo recém-criado e ainda não commitado passa, porque ele vai para o
-git; um dentro de `experiments/lab/dirty/` não passa nunca, mesmo existindo no disco de quem
-escreveu. A primeira versão deste teste perguntava pelo índice e reprovou a primeira página
-nova que eu escrevi depois dele.
-
-Duas exclusões, ambas declaradas:
-
-- **`docs/adr/`**: ADR aceito não se edita (regra do projeto), então uma reprovação aqui não
-  teria conserto legítimo. Os links antigos deles ficam como registro do que era verdade quando
-  a decisão foi tomada. O segundo teste mede quanto isso esconde, para a exceção não virar
-  tapete.
-- **`docs/archive/`**: o commit `6338ba0c` moveu o material em bloco e declarou o trade-off por
-  escrito. Não está no caminho de quem lê para usar.
+O Git ignora os laboratórios locais, com exceções nominais para notas de
+referência. Um diretório só chega ao clone se contiver algum arquivo publicável.
+ADRs aceitos são imutáveis e têm uma verificação separada.
 """
 from __future__ import annotations
 
 import re
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -63,19 +38,35 @@ def _ignorados(alvos: list[str]) -> set[str]:
     return {x.replace("\\", "/") for x in r.stdout.split(_NUL) if x}
 
 
+@lru_cache(maxsize=1)
+def _diretorios_publicaveis() -> set[str]:
+    """Inclui arquivos novos da revisão e descarta diretórios vazios ou só locais."""
+    arquivos = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=RAIZ,
+    )
+    return {
+        pai.as_posix()
+        for nome in arquivos.decode("utf-8").split(_NUL)
+        if nome and (RAIZ / nome).is_file()
+        for pai in Path(nome).parents
+    }
+
+
 def _inalcancavel(alvo: str, ignorados: set[str]) -> bool:
     """Quem clonar o repositório não consegue abrir isto."""
     a = alvo.rstrip("/")
     if a in ignorados:
         return True                    # o `.gitignore` cobre: nunca chega no clone
-    return not (RAIZ / a).exists()     # nem existe: link quebrado comum
+    if (RAIZ / a).is_dir():
+        return a not in _diretorios_publicaveis()
+    return not (RAIZ / a).is_file()
 
 
 def _paginas() -> list[Path]:
-    fora = ("docs/archive/", "docs/adr/")
     todas = [RAIZ / n for n in ("README.md", "README.pt-BR.md", "README.pypi.md",
                                 "CONTRIBUTING.md", "CONTRIBUTING.pt-BR.md",
-                                "STATUS.md", "ROADMAP.md", "MAP.md", "AGENTS.md",
+                                "STATUS.md", "ROADMAP.md", "MAP.md", "AGENTS.md", "INDEX.md",
                                 "CHANGELOG.md")]
     todas += sorted((RAIZ / "docs").rglob("*.md"))
     vistas, saida = set(), []
@@ -83,7 +74,7 @@ def _paginas() -> list[Path]:
         if not p.is_file():
             continue
         rel = str(p.relative_to(RAIZ)).replace("\\", "/")
-        if rel in vistas or any(rel.startswith(x) for x in fora):
+        if rel in vistas or rel.startswith("docs/adr/"):
             continue
         vistas.add(rel)
         saida.append(p)

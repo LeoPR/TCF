@@ -3,7 +3,7 @@ title: T-PERF-BORDAS-E-MODOS-09, otimização multicamada, bordas e perfis; o al
 status: open
 priority: P1
 created: 2026-08-23
-updated: 2026-09-20
+updated: 2026-12-23
 gate: ".9 (desempenho e limpeza) (triagem 2026-09-01)"
 target: ".9 (otimização), este é o ticket-mestre do ciclo"
 blocked-by: []
@@ -74,9 +74,9 @@ Mudanças caras de contrato, formato ou infraestrutura não entram automaticamen
 ciclo por serem objetivos desejáveis: encaminhar à avaliação para 2.0, sem implementá-las
 nem ampliar a rodada atual. Otimizações simples pertinentes à `.9` permanecem elegíveis.
 
-Diagnóstico exploratório do instrumento: [controle de chamadas aninhadas](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/01-instrumento/README.md)
+Diagnóstico exploratório do instrumento: controle de chamadas aninhadas (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/01-instrumento/README.md`)
 (registro local). A cópia testada dos wrappers de `bench_perf.layers` não separou
-profundidades no controle. O [`07-aninhamento`](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/07-aninhamento/result.md)
+profundidades no controle. O `07-aninhamento` (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/07-aninhamento/result.md`)
 (registro local, 2026-09-16) mostrou que isso não faz a soma contar tempo em dobro: no encode
 serial da `0.8.4`, nenhum dos sete pontos cronometrados roda dentro de outro, em 49 execuções de
 caso de 20 estruturas de chamada distintas, e a leitura estática dos imports não acha caminho para
@@ -86,7 +86,7 @@ comparar regimes exige registrar quais candidatos rodaram, porque o V2-B só rod
 até 8.192 valores distintos. O docstring do `layers.py` passou a dizer isso.
 
 **O passo 0 respondeu onde o tempo está na `0.8.4`**, no
-[`08-perfil-0.8.4`](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/08-perfil-0.8.4/result.md)
+`08-perfil-0.8.4` (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/08-perfil-0.8.4/result.md`)
 (registro local, 2026-09-18). Nas amostras de 1.000 e 5.000 linhas de `lineitem` e `empresas`,
 o HCC fica com 52% a 77% das camadas e o OBAT com o resto; o pré-pass não passa de 1,5%. Dentro
 das duas camadas o custo é busca: o detector de composições é o maior item do HCC, com 48% a 63%
@@ -100,7 +100,7 @@ Duas consequências valem para o ciclo. A fila começa pela busca. E as células
 emissão, então uma otimização da busca precisa de gate em amostra real, não só nelas.
 
 **O tempo gasto em candidatos está medido, e ele não escolhe entre as duas primeiras frentes da
-fila**, no [`09-tempo-dos-candidatos`](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/09-tempo-dos-candidatos/result.md) (registro local, 2026-09-19). Cronometrando as
+fila**, no `09-tempo-dos-candidatos` (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/09-tempo-dos-candidatos/result.md`) (registro local, 2026-09-19). Cronometrando as
 camadas com o caminho de candidato como rótulo, em 16 casos e 44 subprocessos, com wire
 byte-idêntico ao do 08 e contagens cruzadas exatas com o rastreador dele: de 64% a 98% do encode
 acontece em candidatos que perdem o `min()` por coluna, e o maior bloco, de 40% a 93%, é a busca
@@ -114,7 +114,7 @@ do encode montando um corpo `tcf` que sai descartado, porque a coluna é emitida
 A escolha que resta não é de frente, é de técnica, e o critério é o contrato.
 
 **A técnica mais barata que preservaria o wire está refutada**, no
-[`10-limite-exato`](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/10-limite-exato/result.md) (registro local, 2026-09-19). Simulando a decisão do `min()`
+`10-limite-exato` (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/10-limite-exato/result.md`) (registro local, 2026-09-19). Simulando a decisão do `min()`
 sobre o encode real, com o vencedor reconstruído igual ao emitido em toda coluna: o limite
 inferior estrutural do slot do dicionário, calculado de `N` e `K`, dispensa de 0% a 0,03% do
 encode e custa de 0,4% a 12,9%. A refutação não depende do custo, e vale para a família
@@ -123,7 +123,7 @@ vence e 0,27 nas em que perde, porque o fluxo de índices só domina o slot quan
 é baixa, que é quando o candidato ganha.
 
 **A peça que faltava não existe em forma barata, e o caminho que preserva o wire por construção
-está fechado.** O [estudo de 2026-09-19](../experiments/lab/dirty/notas/2026-09/2026-09-19-limite-do-corpo-tcf/README.md) (registro local) testou as duas famílias
+está fechado.** O estudo de 2026-09-19 (`experiments/lab/dirty/notas/2026-09/2026-09-19-limite-do-corpo-tcf/README.md`) (registro local) testou as duas famílias
 possíveis de limite inferior do corpo `tcf`. A das estatísticas que ignoram a ordem cai por
 construção: duas colunas com o mesmo `n`, o mesmo `k` e o mesmo conjunto de valores dão corpos de
 18 e de 59.998 bytes conforme a ordem, então qualquer limite dessas estatísticas fica preso ao
@@ -153,7 +153,7 @@ desenho. Controles de backend podem entrar cedo para distinguir trabalho algorí
 custo de implementação e política de busca; isso não seleciona uma linguagem para o produto.
 
 Propostas preliminares, tentativas, erros, descarte e reformulação ficam no
-[caderno dirty de diagnóstico](../experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/README.md)
+caderno dirty de diagnóstico (`experiments/lab/dirty/2026-09/2026-09-07/2026-09-07-0208-perf-diagnostico/README.md`)
 (reservado no disco, fora do git). Sua sonda estrutural não é benchmark nem ganho validado.
 Clean recebe apenas um candidato promissor sustentado por hipótese forte, contra-provas
 e testes representativos, adaptado às conclusões e sujeito à regressão rigorosa.
@@ -206,24 +206,60 @@ rede comum. O break-even é **linear no custo de CPU**: encode 10× mais rápido
 
 ## O que o `.9` precisa produzir
 
-### 1. Modos de compressão (o eixo nunca testado)
+<a id="revisao-pre-10"></a>
+### 1. Revisão pré-1.0 dos algoritmos e testes
 
-O owner: *"vamos testar versões de compressão rápida e maior"*. Hoje há **um** modo. Propostas
-a caracterizar, cada uma com byte E tempo, sobre os mesmos casos:
+O objetivo de H-PROFILE-01 é escolher quanto trabalho investir na escrita e na
+leitura conforme a aplicação. Antes de congelar a API, separar três decisões
+por coluna: transformações permitidas, orçamento de busca e modo de execução.
+Rápido, normal e máximo são pontos de comparação. A escala de esforço de busca
+sozinha não determina pico de memória, latência ou custo de leitura.
 
-| modo | ideia | hipótese |
+**Experimento inicial.** Medir nos mesmos dados, em ordem original, com o
+decoder vigente e sem mudança do default:
+
+| Caminho | Pergunta | Contraprova |
 |---|---|---|
-| **rápido** | "praticamente só busca e repetição", sem a busca composicional cara do HCC | o grosso do ganho a uma fração do custo |
-| **normal** | o de hoje | referência |
-| **máximo** | busca exaustiva, sem os cortes atuais (`budget` de 99, top-K) | teto do formato |
+| Coluna literal | Quanto custam forma, tipos, validação e emissão? | Distinguir zero linhas, vazio e nulo. Marcar raw inelegível quando necessário. |
+| Literal com RLE adjacente | Quanto se obtém guardando apenas valor corrente e contador? | Alternar os mesmos valores, encurtar os grupos e incluir literais que exigem escape. |
+| Referência a valor inteiro ou dicionário simples | Quanto vale reter o vocabulário? | Variar distintos com e sem repetição distante. |
+| Pipeline vigente | Quanto a busca adicional compra? | Separar candidatos tentados, descartados e emitidos, inclusive dentro de dict e split. |
 
-O único teto da busca composicional do HCC é um contador **fixo de 99 iterações**
-(`src/tcf/composicional/syntax.py:524`, repetido no acelerador `src/tcf/_core/detect.pyx:151`),
-que o registro de 2026-08-13 deu como já saturado em texto livre: é o parâmetro natural do modo
-rápido. O teto está anotado no H-PERF-05f do
-[registry de hipóteses](../experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md). A
-superfície de API (`fast=true`, perfis macro) é a hipótese H-PROFILE-01 do mesmo registry, e o
-`T-API-SCHEMA-PRESCRITIVO` é onde ela deve morar.
+Para isolar o RLE, comparar também literais escapados na mesma gramática,
+sem agrupar. Separar o estado do contador da memória da entrada, das colunas,
+dos buffers de saída e do decoder. Com retorno integral de encode, registrar
+tempo para conclusão. Só atribuir latência incremental a uma interface que
+entregue dados observáveis antes do fim (O-FMT-08).
+
+Testar em seguida delta, split, naturezas declaradas, OBAT e composição
+limitada (H-PERF-05f). Acrescentar cada recurso ao caminho simples e retirá-lo
+do completo. Medir interações quando o efeito mudar. Para cada variante,
+verificar por rastreamento que as etapas dispensadas não rodam em subchamadas.
+Comparar seleção direta, heurística e busca completa incluindo o custo de
+decidir. Reservar amostras independentes para validar limiares.
+
+**Regime e critérios.** Priorizar transmissões e sincronização de 1 a 1.000
+registros, incluindo vocabulário entre transmissores. Usar Shaper na massa.
+Comparar vazão com e sem teto de memória, menor pico, primeiro resultado útil
+e menor tamanho entre as alternativas testadas. Para cada perfil, declarar
+a restrição, a métrica principal, a tolerância e o custo de decode e consulta.
+Distinguir processo frio e quente, CPU total e tempo de parede, wire cru e
+com compressor externo. Só medir tamanho após round-trip com tipos e ordem.
+
+**Algoritmo e implementação.** Variar separadamente linhas, cardinalidade,
+comprimento e concentração de prefixos. Contar passagens, candidatos,
+comparações, caracteres examinados e cópias em rodada separada do cronômetro.
+Cruzar algoritmo vigente e candidato no mesmo backend, depois o mesmo algoritmo
+em backends diferentes quando disponíveis. Exigir saída idêntica entre
+implementações equivalentes. A comparação entre perfis admite representações
+diferentes com a mesma semântica e operações verificadas contra os dados originais.
+
+**Testes.** Consolidar verificações com a mesma entrada, configuração e
+propriedade. Preservar casos de fronteira, defeitos reproduzidos, implementações
+independentes, variações de processo e caminhos de consulta. Manter os dois
+gates autônomos. Tamanho e round-trip não comprovam identidade de conteúdo.
+Medir duração por caso e verificar a cobertura das propriedades antes de
+retirar testes. Repetições de benchmark ficam no instrumento de desempenho.
 
 ### 2. Bench com a topologia REAL (1 encode : N decodes)
 
@@ -250,10 +286,12 @@ caber em tempo praticável.
 - [ ] Implementação, compiladores/runtime e backends avaliados onde o custo justificar, sem linguagem escolhida por antecipação
 - [ ] Comparação reproduzível de memória, velocidade, CPU, latência e compressão; ganhos, perdas, ruído e limites declarados por regime
 - [ ] Caminho dominante identificado ou perfis não dominados caracterizados, com seleção explícita e custo do eventual roteamento
-- [ ] Modo rápido caracterizado: byte e tempo vs o modo atual, nos mesmos casos
+- [ ] Coluna literal, RLE adjacente e pipeline vigente comparados no regime alvo, com custos de decisão, encode, decode e consulta separados
+- [ ] Modularidade confirmada por etapas efetivamente executadas, inclusive em candidatos aninhados
+- [ ] Suíte revisada por propriedade e custo, com os dois gates e contraprovas de correção preservados
 - [ ] Bench multi-cliente (1:N) com N ∈ {1, 10, 100, 1000}. **Parcial**: o lab `01-decode` entregou a conta no tamanho alvo, com o limite de que ela não cruza a régua em CPU para nenhum N; falta a mesma conta nas escalas da matriz
 - [ ] Tabela de bordas por eixo, com o eixo cardinalidade separado
-- [x] Break-even recalculado, **pré-otimização**, por topologia e por vida de processo ([lab](../experiments/lab/dirty/2026-09/2026-09-21/2026-09-21-0500-break-even/result.md), 2026-09-21). A fórmula ganhou o `import` dos dois lados e o N da topologia; o envelope HTTP não entra, porque o lab 05 provou com resíduo zero que ele soma igual dos dois lados. O número pós-otimização fica pendente, mas a referência contra a qual ele vai ser lido existe
+- [x] Break-even recalculado, **pré-otimização**, por topologia e por vida de processo (lab (`experiments/lab/dirty/2026-09/2026-09-21/2026-09-21-0500-break-even/result.md`), 2026-09-21). A fórmula ganhou o `import` dos dois lados e o N da topologia; o envelope HTTP não entra, porque o lab 05 provou com resíduo zero que ele soma igual dos dois lados. O número pós-otimização fica pendente, mas a referência contra a qual ele vai ser lido existe
 - [ ] Baseline de desempenho repetida depois das otimizações, condição do owner registrada em [`perf-baseline/README.md`](../experiments/results/evidencia-0.8/perf-baseline/README.md): a `0.8.4` e o candidato medidos na mesma máquina e na mesma sessão térmica, com a decisão do instrumento, registrada na seção do `.8H`, tomada antes da rodada (**a decisão foi tomada e implementada em 2026-09-21; este critério deixou de estar bloqueado por ela**)
 - [ ] F3-3 (paralelismo + combos) fechado no [T-CODE-PARALLEL-BUDGET](T-CODE-PARALLEL-BUDGET.md), que recebeu o item do T-QA-8
 - [ ] Nada de `src/tcf` sem aprovação; gates byte-canônicos verdes em toda mudança
@@ -430,7 +468,7 @@ publicada da `0.8.4` ou por sonda direta, com round-trip conferido:
 | piso por chamada do decode, um registro, quente | 0,16 ms a 0,33 ms (a sonda anterior dizia 0,50 ms a 0,52 ms, e era do encode) | lab `01-decode`, execução 2 |
 | primeira chamada de decode contra regime quente | **refutado**: razão de 0,65 a 1,48, mediana perto de 1, em dois instrumentos independentes. A sonda anterior dizia de 4,9 a 5,2 | lab `01-decode` e revisão independente |
 
-A leitura dura, **corrigida pela medição no regime alvo** ([`01-decode`](../experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/01-decode/result.md), registro local,
+A leitura dura, **corrigida pela medição no regime alvo** (`01-decode` (`experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/01-decode/result.md`), registro local,
 2026-09-20, execução 2 com o instrumento emendado): a conta 1:N converge mesmo para a razão de
 decode, mas a **velocidade** dessa convergência é o que decide, e ela é lenta. O encode manda no
 total até N passar da assimetria interna, que na forma de registro com dado real vale 3 em um
@@ -451,7 +489,7 @@ amostras de 200 linhas rodaram como smoke, com voto desligado antes da medição
 `bench_perf` vai de entrada materializada a saída wire, com aquecimento descartado, o que apaga por
 contrato os três custos que mandam no alvo: import, primeira chamada e piso por chamada.
 
-**O piso de payload, medido no regime alvo** ([`02-piso-de-payload`](../experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/02-piso-de-payload/result.md),
+**O piso de payload, medido no regime alvo** (`02-piso-de-payload` (`experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/02-piso-de-payload/result.md`),
 registro local, 2026-09-20, execução 3 de 3). Seis projeções de duas fontes reais, dez tamanhos de
 1 a 1.000 registros, sete compressores, contra o concorrente **comprimido**, que é o que trafega
 de fato num fio HTTP. A execução 3 reproduziu a 2 byte a byte, em 1.320 células, com round-trip
@@ -480,7 +518,7 @@ conferido dos dois lados em todo caso. Quatro coisas saem dali, e três delas ap
    premissa de que ele é uma saída que só o TCF tem: qualquer payload ganha dicionário treinado, e
    o que decide é quanto vocabulário se repete entre transmissões, não o formato.
 
-**O custo de partida, medido** ([`03-custo-de-partida`](../experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/03-custo-de-partida/result.md),
+**O custo de partida, medido** (`03-custo-de-partida` (`experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/03-custo-de-partida/result.md`),
 registro local, 2026-09-20, execução 2 de 3). Oito células, quinze processos frios cada, com o
 round-trip (I4) rodando dentro de cada processo. Ruído de 1,1% a 2,8%, e os dois instrumentos,
 relógio de processo e `-X importtime`, concordando em 2,3%.
@@ -511,7 +549,7 @@ O lab mede e para: ele **não** diz que esses 211 ms são cortáveis. Módulo ar
 inútil, e descobrir quanto disso é carregável sob demanda mexe em `src/tcf`, o que depende de
 aprovação (I5).
 
-**Quanto da partida é adiável, medido sem tocar no pacote** ([`04-import-adiavel`](../experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/04-import-adiavel/result.md),
+**Quanto da partida é adiável, medido sem tocar no pacote** (`04-import-adiavel` (`experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/04-import-adiavel/result.md`),
 registro local, 2026-09-20, execução 2 de 3). Três instrumentos: um leitor de AST que classifica
 o uso de cada import externo do pacote, na carga ou só na chamada; o conjunto exclusivo de cada
 import direto, que é o que sairia da partida se só ele fosse adiado; e um contrafactual que
@@ -539,7 +577,7 @@ O lab **não mede a primeira chamada com `parallel` ligado**, que é para onde o
 não prova nada sobre `pickle` dos workers nem sobre a suíte. Ele não propõe a mudança: mexer em
 `src/tcf` é I5, e a decisão é do owner.
 
-**O envelope HTTP, medido** ([`05-framing-http`](../experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/05-framing-http/result.md),
+**O envelope HTTP, medido** (`05-framing-http` (`experiments/lab/dirty/2026-09/2026-09-20/2026-09-20-0100-regime-alvo/05-framing-http/result.md`),
 registro local, 2026-09-20, execução 1 de 3). Servidor da biblioteca padrão e cliente de socket
 cru dos dois lados, contando o que trafega na camada de aplicação. 24 células, round-trip (I4)
 verde em todas, tamanho determinístico em todas.
@@ -560,7 +598,7 @@ Limite que desfavorece esta leitura, e por isso precisa vir junto: é **HTTP/1.1
 cabeçalho comprimido o envelope encolhe e a economia do corpo pesa relativamente mais. O que foi
 medido é o caso mais favorável à tese de que o framing domina.
 
-**O break-even, medido, e o que ele faz com a fila de otimização** ([lab](../experiments/lab/dirty/2026-09/2026-09-21/2026-09-21-0500-break-even/result.md),
+**O break-even, medido, e o que ele faz com a fila de otimização** (lab (`experiments/lab/dirty/2026-09/2026-09-21/2026-09-21-0500-break-even/result.md`),
 2026-09-21, execução 1 de 3). Modelo por payload, com o `import` dos dois lados e o N da
 topologia: `custo(F) = import/Pe + encode/N + bytes/B + import/Pd + decode`. Round-trip verde
 em todo caso, wire determinístico, e o `import` herdado do lab 03, declarado.
@@ -596,17 +634,14 @@ deste ciclo mira o encode, que são 6% dessa conta.** Isso não fecha o formato 
 alvo, fecha contra este recorte: um processo por requisição, um payload por processo, e uma
 régua escolhida pelo concorrente.
 
-**Consequência para o aceite.** Nenhum dos onze critérios exige medição no regime alvo, e nenhum
-nomeia piso de payload, custo fixo por chamada, latência ponta a ponta ou decode contra o
-concorrente. A tabela da base medida, de 1.500 a 100.000 linhas, é fotografia de borda. Os itens de
-massa do ciclo passam a ser rotulados como verificação, pelo protocolo que já existe, e não como
-entrega de objetivo.
+A tabela de massa caracteriza as bordas. O aceite dos perfis depende das
+medições no regime alvo descritas na [revisão pré-1.0](#revisao-pre-10).
 
 ---
 
 ## O `.8H` não regrediu: a suspeita de 2026-09-01 está resolvida
 
-O lab [`2026-09-01-1937-perf-8h-dois-lados-mesmo-pino`](../experiments/lab/dirty/2026-09/2026-09-01/2026-09-01-1937-perf-8h-dois-lados-mesmo-pino/result.md)
+O lab `2026-09-01-1937-perf-8h-dois-lados-mesmo-pino` (`experiments/lab/dirty/2026-09/2026-09-01/2026-09-01-1937-perf-8h-dois-lados-mesmo-pino/result.md`)
 mediu os dois lados no mesmo pino, mesma máquina e mesma sessão térmica. A suspeita ampla
 não se confirma.
 

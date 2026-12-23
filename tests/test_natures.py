@@ -4,15 +4,12 @@ Valida:
 - SPEC_CPF e SPEC_CNPJ encode/decode round-trip
 - Fallback marker pra valores nao-compressible
 - Integration com tcf.encode/decode (single + multi-col)
-- D17a INVARIANT preservado (sem nature param = sem mudanca; pin vivo em test_regression_v1_baseline)
 - Classify taxonomy (Kim 2003)
 """
 
 from __future__ import annotations
 
-import csv
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
@@ -29,9 +26,6 @@ from tcf.natures import (
     _resolve_nature_id,
 )
 from tcf.side_outputs import SideOutputs
-
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 # ===========================================================================
@@ -137,22 +131,6 @@ class TestCNPJ:
 
 
 class TestEncodeIntegration:
-    def test_d17a_invariant_without_nature(self):
-        """D17a INVARIANT preservado quando nature NAO eh fornecido."""
-        with (ROOT / "datasets/synthetic/D17a-multi-column-mixed.csv").open(
-            encoding="utf-8"
-        ) as f:
-            r = csv.reader(f)
-            header = next(r)
-            cols = {h: [] for h in header}
-            for row in r:
-                for h, v in zip(header, row):
-                    cols[h].append(v)
-        text = encode(cols)
-        assert (
-            len(text.encode("utf-8")) == 300
-        )  # D17a 0.7 (V2-B: era 307; ADR-0024/0025)
-
     def test_single_col_with_nature(self):
         cpfs = ["529.982.247-25", "111.444.777-35"]
         text = encode(cpfs, schema=SPEC_CPF)

@@ -29,51 +29,16 @@ Configured hooks (see [`.pre-commit-config.yaml`](.pre-commit-config.yaml)):
 - basics: trailing-whitespace, end-of-file-fixer, check-merge-conflict, check-added-large-files
 - custom: blocks cache dirs (`__pycache__/`, `.pytest_cache/`, etc.) accidentally staged
 
-## Repository layout
+## Running tests
 
-```
-TCF/
-├── src/tcf/                 ← CANONICAL v0.8 API (OBAT+HCC, encode/decode/view, #TCF.8)
-├── docs/archive/old/tcf/                 ← v0.5 engine (levels L0–L3), frozen-historical (see LEVELS-REVIEW.md)
-├── scripts/                 ← Shaper (stratified sampling), CSV→SQLite, setup_* datasets
-├── experiments/lab/         ← v0.8 labs (dirty + clean): compositional compression
-├── docs/archive/old/llm-benchmark/       ← LLM benchmark v0.5 (harness: runners + llm_eval), accessory
-├── tests/                   ← pytest suite (v0.8)
-├── datasets/                ← canonical metadata + samples (real data outside the repo)
-├── tickets/                 ← markdown planning (YAML frontmatter)
-├── docs/
-│   ├── algorithms/          ← canonical v0.8 specs (OBAT, HCC, TCF-format) [reference]
-│   ├── adr/                 ← numbered, immutable decisions
-│   ├── theory/              ← theoretical foundations [explanation]
-│   ├── how-to/, tutorials/  ← Diataxis
-│   ├── findings/            ← v0.5 LLM scientific catalog (F-Q01..Q38) [historical]
-│   ├── workbench/           ← dev timeline, research notes (parts in _archive/)
-│   └── archive/             ← frozen v0.5/v0.1 material (manual_v05, article_v05, etc.)
-├── config/                  ← storage.json (points to the data root), api_keys (gitignored)
-├── README.md                ← you are here
-└── CHANGELOG.md             ← release history
+The portable suite uses the datasets in Git. To include local SQLite hubs,
+run `python -m pytest -q`. See [dataset setup](datasets/README.md).
+
+```bash
+python -m pytest -q -m "not requires_data"
+python -m pytest -q tests/test_regression_v1_baseline.py tests/test_real_world_snapshots.py
 ```
 
-> For the detailed map, see [MAP.md](MAP.md). The `docs/manual/`
-> and `docs/article/` directories do NOT exist; the corresponding v0.5 material is in
-> `docs/archive/manual_v05/` and `docs/archive/article_v05/`.
-
----
-
-## Tools shipped (v0.8)
-
-The encoder is the main tool; support helpers (NOT TCF-core):
-
-- **Shaper** (`src/shaper/`): stratified, FK-preserving sampling framework.
-  Standalone-able as a separate library; see
-  [shaper-as-standalone-tool note](docs/archive/workbench/research-notes/_archive/2026-04-25-shaper-as-standalone-tool.md)
-- **DatasetReader** (`scripts/dataset_reader.py`): uniform interface
-  over SQLite hubs (rows, columns, query, column_stats)
-- **setup_\*.py** (`scripts/`): download/generation of the canonical datasets
-  (Adult, TPC-H, IBGE, CNPJ, etc.); see [datasets/README.md](datasets/README.md)
-
-> Pre-1.0: **library-only** (no CLI; see `pyproject.toml`).
-> The LLM benchmark v0.5 (CommercialClient, M-series runners) lives in
-> [`docs/archive/old/llm-benchmark/`](docs/archive/old/llm-benchmark/), with reproduction instructions in its own README.
-
----
+The second command runs both regression gates required for core changes.
+The [repository map](MAP.md) covers the library in `src/tcf/`, the Shaper
+in `src/shaper/` and the supporting tools in `scripts/`.

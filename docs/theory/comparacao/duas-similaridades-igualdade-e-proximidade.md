@@ -9,8 +9,6 @@ núcleo que pega os pedaços sem julgar a semântica, só olha string (…) essa
 oportunidade de apenas olhar a estrutura pra ver se tem algum encaixe melhor nesse fluxo"*
 **Evidência**: lab `2026-08-09-1943-fluxo-igualdade-x-proximidade`
 **Conecta com**: [`comparacao-modular-camadas.md`](comparacao-modular-camadas.md) ·
-[`2026-05-11-comparacoes-nao-literais.md`](2026-05-11-comparacoes-nao-literais.md)
-(delta/aproximação, a intuição original) ·
 [`patricia-trie-exploration.md`](../estrutura/patricia-trie-exploration.md) (H-TH-02) ·
 [`tipos-o-caminho-do-dado-ate-o-tcf.md`](../tipos-e-naturezas/tipos-o-caminho-do-dado-ate-o-tcf.md)
 **Status**: análise estrutural registrada. **Não acionável sem decisão do owner**, todo

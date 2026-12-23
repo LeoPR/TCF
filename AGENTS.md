@@ -31,17 +31,14 @@ Vale para **código, documentação e índices**, sem exceção:
 - **Ponteiro ≠ narrativa**: citar `ADR-NNNN` como autoridade vigente fica; contar a
   novela de como se chegou lá, não.
 
-**O que NÃO se apaga** (é traço, não superfície): `docs/adr/` (ADR aceito nunca é editado;
-vigência vai no Status do índice), `docs/archive/` (que desde 2026-08-31 concentra TODO o
-material anterior ao formato vigente), labs em `experiments/`, `CHANGELOG.md`, e o histórico
-do git.
+**Limpeza pré-1.0.** Manter o que explica, executa ou verifica um contrato vigente,
+uma decisão ou uma hipótese aberta. Para cada candidato à remoção, conferir consumidores,
+testes, links e proveniência. Consolidar duplicatas na fonte responsável. Excluir da árvore
+o material versionado superado e corrigir os ponteiros vivos. O histórico fica no Git.
+Para localizar um caminho removido, usar `git log --all -- caminho`.
 
-**Não se apaga, mas se ARQUIVA por era** (owner, 2026-08-31): material de uma era fechada
-vai para `docs/archive/` por `git mv`, com os ponteiros da superfície reescritos. O destino
-final do próprio `archive/` está declarado e ainda não executado: sumir, deixando a memória
-nos ADRs (a parte teórica) mais o apontamento para a versão histórica no git.
-Não é perda, é dar um lugar único e datado, que é o que faz a busca ficar rápida sem
-quebrar os ponteiros que vivem dentro de ADR imutável. Ver **I8**.
+Preservar ADRs aceitos, `CHANGELOG.md`, labs fechados, evidência de resultados publicados
+e dados locais fora do Git. Para o prazo do formato em disco, ver **I8**.
 
 > Strata §3: o traço é *append-only*; a **superfície decai ativamente**. Aplicar
 > *append-only* à superfície é o erro que faz a leitura apodrecer sob o peso do que já não
@@ -166,12 +163,11 @@ que o repo inteiro já satisfaz são bloqueantes (`.github/workflows/ci.yml`).
 | `src/shaper/`, `src/llm_query/` | **Gadgets auxiliares** (não-core): sob `src/` mas **fora do wheel/sdist**. Importam helpers que ficam em `scripts/`. |
 | `scripts/` | Tooling de suporte: `dataset_reader`, `_paths`, `setup_*`, `benchmark_*` (formato/compressão), `schema_gadget/`, `index.py`. Não é TCF-core. |
 | `<data_root>/` | Dados grandes via `config/storage.json`; hubs SQLite em `interim/`. **Nunca baixar externo se já existe aqui.** |
-| `docs/archive/old/` | **Congelado-histórico**: `docs/archive/old/tcf` (motor v0.5) · `docs/archive/old/llm-benchmark` (Linha-A refutada). Não modificar, não importar. |
-| `docs/adr/` | Decisões numeradas. `docs/archive/findings/` = catálogo v0.5 (**histórico**; findings novos vão em `docs/theory/` ou ADR). |
-| `experiments/lab/{dirty,clean}/` | Labs. `dirty/` aninha macros por `<YYYY-MM>/<YYYY-MM-DD>/` (§6); `dirty/notas/` = diário, checkpoints, registries (`roadmap-hipoteses.md`) + notas por mês. ⚠️ **`dirty/` e `archive/` NÃO são versionados** (desde 2026-08-22): existem no disco, fora do git. Ver a fronteira abaixo. |
+| `docs/adr/` | Decisões numeradas. Estudos conceituais ficam em `docs/theory/`. |
+| `experiments/lab/{dirty,clean}/` | Organização por data e evidência em §6. A fronteira de publicação está abaixo. |
 | `datasets/` | `synthetic/` = CSVs D1-D17 no repo. `canonical/` = só metadata+README (dado real fora do repo). |
 
-### Fronteira do que é publicado (owner, 2026-08-22)
+### Fronteira do que é publicado
 
 O repositório é **público**. O que ele publica é a **lógica** e a **evidência que sustenta as
 afirmações**; o **caderno de trabalho** fica reservado.
@@ -183,14 +179,13 @@ afirmações**; o **caderno de trabalho** fica reservado.
 | `experiments/results/evidencia-0.8/`: as medições do release | `.claude/` |
 | `experiments/lab/framework/`: harness dos clean | |
 
-Mecanismo: `git rm --cached` + `.gitignore`, some da versão atual, permanece no histórico (I1). Consequência prática: **a doc pública cita
-caminhos de `dirty/` como ponteiro de evidência** (368 ocorrências, 112 só nos ADRs, que são
-imutáveis). Esses ponteiros continuam válidos *localmente* e no histórico; para quem só vê o
-GitHub de hoje, apontam para fora da árvore. É trade-off aceito: a alternativa seria reescrever
-ADR imutável.
+O Git publica três notas de referência de `dirty/notas/2026-05/` pelas exceções
+nominais do [gitignore](.gitignore). Os demais apontamentos locais do caderno
+servem à investigação na máquina de trabalho. Para referências públicas, usar
+os experimentos publicados, as decisões ou os documentos de leitura.
 
-⚠️ Existem **4 `schema.py`** no repo (`src/tcf` core · `docs/archive/old/tcf` · `src/shaper/strategies` ·
-`docs/archive`). **Nunca editar "todos os schema.py" por basename.**
+Identificar módulos pelo caminho completo. `src/tcf/schema.py` e
+`src/shaper/strategies/schema.py` têm responsabilidades distintas.
 
 ## 3. Antes de agir: checklist obrigatório
 
@@ -314,7 +309,7 @@ diz que a evidência do dirty é versionada, vale o `.gitignore`. Inegociável:
 **Labs dirty**: nome `YYYY-MM-DD-HHMM-descricao/` (dia+hora; só o dia não ordena),
 **aninhados por data** (nesting 2026-07-22, evita a `dirty/` flat com 60+ macros):
 `experiments/lab/dirty/<YYYY-MM>/<YYYY-MM-DD>/<YYYY-MM-DD-HHMM-descricao>/`. Sub-exps
-`NN-descricao/` dentro. `docs/archive/old/` tem layout próprio (welded/refuted/…), **não** aninhado por data.
+`NN-descricao/` dentro.
 **Notas** (`dirty/notas/`): agrupadas por **mês do 1º commit** (`<YYYY-MM>/`); `diario/` e
 `checkpoints/` ficam fora do agrupamento. Duas naturezas de nota:
 *registry/referência vivo* = **nome-nu estável** (ex. `roadmap-hipoteses.md`,

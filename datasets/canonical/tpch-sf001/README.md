@@ -84,10 +84,7 @@ wordings (F-Q33-F-Q38):
 - `l_extendedprice` (lineitem): line-item value
 - `o_totalprice` (orders): order total
 
-For wordings like *"the most expensive item"*, **N0 (schema-aware,
-mentioning `ps_supplycost`) is mandatory**. N2/N3 wordings drop to
-0% accuracy across all commercial top models. See
-[../../../docs/archive/findings/05-schema-scope-Q37-Q38.md](../../../docs/archive/findings/05-schema-scope-Q37-Q38.md).
+Specify the column when asking about price or cost.
 
 ## Memorization caveat
 

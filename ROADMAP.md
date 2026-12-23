@@ -104,11 +104,9 @@ revisar ou substituir o caminho atual. Comparar memória, velocidade, CPU, latê
 compressão; preferir ganhos no conjunto ou oferecer perfis para trocas medidas. Direção,
 critérios e limites de incorporação estão no ticket-mestre; nenhum backend está escolhido.
 
-- **modos de compressão** (o eixo nunca testado): rápido (*"praticamente só busca e
-  repetição"*) · normal · máximo. Pista concreta: o único teto da busca do HCC é um contador
-  **fixo de 99, já saturado** em texto livre (H-PERF-05f do
-  [registry](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md); detalhe no ticket-mestre).
-- **bench na topologia real** 1 encode : N decodes (o 1:1 subestima)
+- [**Revisão pré-1.0 dos algoritmos e testes**](tickets/T-PERF-BORDAS-E-MODOS-09.md#revisao-pre-10).
+  Partir da coluna literal e do RLE adjacente para medir o custo de cada transformação.
+- Comparar uma codificação para N leituras e uma codificação por requisição.
 - **tabela de bordas por eixo**, com cardinalidade separada
 - fechar o **F3-3** (paralelismo byte-idêntico + combos) que a janela de massa não alcançou, no
   [`T-CODE-PARALLEL-BUDGET`](tickets/T-CODE-PARALLEL-BUDGET.md)
@@ -140,7 +138,18 @@ novas rotas de sub-TCF vão para lab/`.9`. Owners:
 [`DECISAO-GROUPING-SEMANTICA`](tickets/DECISAO-GROUPING-SEMANTICA.md) e
 [`T-CODE-VIEW-SUBTCF-RECORTE`](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md).
 
-### Eixo 3: limpeza e simplificação (o `.9` clássico)
+### Eixo 3: revisão geral antes da 1.0
+
+Revisar por funcionalidade, do ponto de entrada até a evidência que a sustenta.
+Aplicar [I1 do guia do projeto](AGENTS.md)
+e verificar a árvore que um novo colaborador recebe ao clonar.
+
+| Superfície | Critério de revisão |
+|---|---|
+| Código e configuração | Conferir chamadas, API pública, imports dinâmicos, build e CI antes de retirar um caminho sem uso. |
+| Testes | Identificar a falha que cada caso detecta. Consolidar duplicatas preservando entradas de fronteira e implementações independentes. |
+| Teoria e documentação | Manter explicações vigentes e hipóteses com pergunta aberta. Conferir exemplos e referências contra o código. |
+| Mapa e índices | Regenerar o índice público, validar links e conferir que os caminhos publicados estão no Git. |
 
 | item | onde |
 |---|---|
@@ -153,26 +162,6 @@ novas rotas de sub-TCF vão para lab/`.9`. Owners:
 | dívida de lint declarada: os `per-file-ignores` de `src/llm_query/` no `pyproject.toml`; `src`, `tests` e `scripts` passam no `ruff check` | - |
 
 ### Decisões do owner ainda abertas
-
-- ~~**Tag de tipo por coluna no `.8M`**~~ **FECHADA** em duas etapas, e nada resta dela. A
-  premissa era que uma coluna tipada (`int`, `bool`, `float`) ou um `None` tirava a tabela
-  retangular do `.8M` e a mandava para o `.8H`, onde a competição `min(tcf, raw, dict, split)`
-  não roda. Custava **+43,6%** no adult-census e **+55,6%** num sintético de 500 linhas.
-
-  O lado `dict` caiu em 2026-08-26: o tipo passou a viajar como tag de 1 byte no meta
-  (`!8N=valor`) e o nulo pelo slot 0 do core, então coluna tipada deixou de tirar a tabela do
-  `.8M`. O lado `list[dict]` caiu com o **ADR-0049**: a tabela retangular escrita como lista de
-  registros roteia para o `#TCF.8R`, que é o corpo do `.8M`. Com os dois, não sobra entrada
-  retangular que a tipagem empurre para o `.8H`, e o `schema=` funciona nas duas grafias.
-  O que continua no `.8H` é o que de fato é hierárquico: ragged, aninhado e array na célula.
-  A `view` já lê as duas rotas (`BUG-VIEW-RECUSA-COLUNA-TIPADA`, fechado), então o que
-  faltava era o **byte**, que já viaja no meta (`!3N=v`, `!aB=v`), e o `schema=`, que funciona nas duas
-  grafias. O desenho registrado pedia ADR e implicava reservar
-  um id por tipo. Sobre a POSIÇÃO da tag: o que colide depois do size é o alfabeto
-  **hex** (`@1b=age` vira size 27, e `@1B=age` também, porque o parser aceita
-  maiúscula), não a posição em si. Com símbolo fora do hex ela é utilizável. O
-  espaço globalmente livre são as maiúsculas fora de `A-F`, `H` e `M`. Atenção:
-  `B` e `C` já são discriminadores (bN de domínio, ADR-0036).
 
 - **bN-dense no FLOOR, COMO entrar** (o `T-BN-MULTICOL` citado no ADR-0036; hipótese H-TYPE-04
   do registry): (a) ligado por padrão, com re-pin de D17a e

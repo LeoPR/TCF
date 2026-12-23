@@ -7,9 +7,7 @@ e busca de padroes. User levantou que comparacao "menos binaria"
 poderia ser modular em multiplas camadas. Tambem pediu nome formal
 para o alg16 ("ele parece ter ficado muito resistente e bem
 consolidado").
-**Conecta com**: [`2026-05-11-comparacoes-nao-literais.md`](2026-05-11-comparacoes-nao-literais.md)
-(delta/aproximacao), [`2026-05-11-tipos-com-estrutura.md`](../tipos-e-naturezas/2026-05-11-tipos-com-estrutura.md)
-(estruturais), [`quebra-de-linha-como-marcador.md`](../marcadores/quebra-de-linha-como-marcador.md)
+**Conecta com**: [`quebra-de-linha-como-marcador.md`](../marcadores/quebra-de-linha-como-marcador.md)
 (marcadores como dimensao opcional).
 **Status**: registrada como direcao arquitetural. **Nao acionavel
 imediatamente**, fica como guia pra protótipo e macros futuros.
@@ -136,10 +134,6 @@ ser feito em `data_extra/` se valer.
 
 ## Conexoes
 
-- [[2026-05-11-comparacoes-nao-literais.md]]: registra delta como
-  pre-tx (origem da ideia)
-- [[2026-05-11-tipos-com-estrutura.md]]: registra estrutural como
-  pre-tx (origem da ideia)
 - [[quebra-de-linha-como-marcador.md]]: marcadores tambem
   modulares
 - [[../2026-05-13-M4-desfragmentacao-arvore/notas/buffer-e-refragmentacao.md]]:

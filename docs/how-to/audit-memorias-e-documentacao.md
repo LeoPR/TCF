@@ -92,10 +92,8 @@ Abrir `~/.claude/projects/*/memory/MEMORY.md`:
 
 ## Passo 9: Diretorios obsoletos
 
-Verificar:
-- `docs/archive/`: v0.5; marcacao "NAO USAR" presente?
-- `experiments/lab/dirty/old/`: historicos; marcacao presente?
-- `docs/archive/old/tcf/` (se existir): motor v0.5 obsoleto; marcacao?
+Conferir se código, testes e documentos atendem a um uso atual. Aplicar
+[a regra de limpeza](../../AGENTS.md) e verificar os links após as remoções.
 
 ## Passo 10: Sintese da auditoria
 

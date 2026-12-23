@@ -1,8 +1,5 @@
 # Adult Census Income: UCI ML Repository
 
-Single-table canonical dataset used in TCF M-series experiments
-(F-Q25..F-Q32 in [docs/archive/findings/](../../../docs/archive/findings/)).
-
 ## Source
 
 - **Name**: Adult, also known as "Census Income"
@@ -50,8 +47,7 @@ $TCF_DATA_ROOT/external/adult-census/adult.csv
 ```
 
 `$TCF_DATA_ROOT` defaults to `<data_root>/` on Windows; configurable via
-`config/storage.json`. See
-[../../../docs/archive/theory_architecture_v05/storage.md](../../../docs/archive/theory_architecture_v05/storage.md).
+`config/storage.json`. See [dataset setup](../../README.md).
 
 ## Build SQLite
 
@@ -80,7 +76,6 @@ tables, meta = load_dataset(
 - **`?` values** are textual nulls: code that uses `distinct_workclass`
   must explicitly exclude them (`WHERE workclass != '?'`)
 - **`hours-per-week`, `marital-status`, etc.** require double-quoting
-  in SQLite. Some local models (qwen2.5-coder:7b) consistently fail
-  this, see manual [07-troubleshooting](../../../docs/archive/manual_v05/07-troubleshooting.md).
+  in SQLite.
 - **Train + test merged**: we treat the full 48,842 as our population.
   Use `stratify_by="class"` for fair sampling.
