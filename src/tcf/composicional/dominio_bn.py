@@ -47,6 +47,7 @@ Referencias: labs `experiments/lab/dirty/2026-07/2026-07-27/` — `1608` (a esca
 (dominio comprimido + alinhamento), `2211` (o eixo de streaming), `2231` (marcador por
 escape), `2247` (o espaco completo de delimitacao).
 """
+
 from __future__ import annotations
 
 import base64
@@ -57,6 +58,7 @@ from tcf.bitpack import pack_w, unpack_w
 from tcf.composicional.syntax import check_max_length
 
 from tcf.wire import MAGIC_BASE
+
 MAGIC = MAGIC_BASE
 BS = chr(92)
 
@@ -113,7 +115,7 @@ def dominio(valores: "list[str | None]") -> "list[str | None]":
             tem_nulo = True
         elif v not in vistos:
             vistos[v] = True
-    return ([None] if tem_nulo else []) + list(vistos.keys())    # type: ignore[list-item]
+    return ([None] if tem_nulo else []) + list(vistos.keys())  # type: ignore[list-item]
 
 
 def candidatos(valores, encode_col, decode_col):
@@ -128,7 +130,11 @@ def candidatos(valores, encode_col, decode_col):
     if w == 0 or w > MAX_W:
         return []
     idx = {v: i for i, v in enumerate(dom)}
-    b64 = base64.b64encode(pack_w([idx[v] for v in valores], w)).decode("ascii").rstrip("=")
+    b64 = (
+        base64.b64encode(pack_w([idx[v] for v in valores], w))
+        .decode("ascii")
+        .rstrip("=")
+    )
     # `[:-1]` e NAO `rstrip("\n")`: o corpo
     # canonico termina em EXATAMENTE um `\n`, mas `rstrip` come TODOS — e um dominio cujo
     # ULTIMO valor e' a string vazia acaba em `\n\n`. `['a','b','']` perdia o 3o valor, e o
@@ -137,16 +143,18 @@ def candidatos(valores, encode_col, decode_col):
     _bl = encode_col([_grafa(v) for v in dom])
     bloco = _bl[:-1] if _bl.endswith("\n") else _bl
     n = len(valores)
-    escapado = "\n".join(BS + ln if ln.startswith(MARCADOR) else ln
-                         for ln in bloco.split("\n"))
+    escapado = "\n".join(
+        BS + ln if ln.startswith(MARCADOR) else ln for ln in bloco.split("\n")
+    )
     return [
         f"{MAGIC}{DISC_STREAM}{w}{n:x}\n{escapado}\n{MARCADOR}{b64}",
         f"{MAGIC}{DISC_LOTE}{w}{n:x}\n{b64}\n{bloco}",
     ]
 
 
-def valida_payload_b64(b64: str, n: int, w: int, rotulo: str,
-                       padded: bool = False) -> bytes:
+def valida_payload_b64(
+    b64: str, n: int, w: int, rotulo: str, padded: bool = False
+) -> bytes:
     """Payload base64 -> bytes. TRES checagens, nenhuma redundante (T-BN-B64-VALIDATE).
 
     Fonte unica de validacao de payload denso do formato — o `decode_bn` (bN `B`/`C`) e o
@@ -181,7 +189,7 @@ def valida_payload_b64(b64: str, n: int, w: int, rotulo: str,
             f"{volta[:20]!r}… (duas grafias para os mesmos bytes)"
         )
 
-    esperado = -(-n * w // 8)                    # ceil(n*w/8) — a mesma conta do _decode_denso
+    esperado = -(-n * w // 8)  # ceil(n*w/8) — a mesma conta do _decode_denso
     if len(raw) != esperado:
         raise ValueError(
             f"{rotulo}: payload = {len(raw)} bytes, esperado {esperado} p/ n={n} w={w} "
@@ -195,8 +203,14 @@ def _b64_len(n: int, w: int) -> int:
     return (((n * w + 7) // 8) * 8 + 5) // 6
 
 
-def decode_bn(tcf_text: str, disc: str, decode_col,
-              rotulo: "str | None" = None, *, max_length: int | None = None) -> "list[str | None]":
+def decode_bn(
+    tcf_text: str,
+    disc: str,
+    decode_col,
+    rotulo: "str | None" = None,
+    *,
+    max_length: int | None = None,
+) -> "list[str | None]":
     """Le um wire `#TCF.8B…`/`#TCF.8C…`. Fail-loud em cabecalho ou fronteira nao-canonicos.
 
     `rotulo` nomeia o wire NAS MENSAGENS DE ERRO. Default = `#TCF.8<disc>`. Quem delega pra
@@ -206,7 +220,7 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
     cab, sep, resto = tcf_text.partition("\n")
     if not sep:
         raise ValueError(f"wire bN sem corpo: {cab[:24]!r}")
-    campos = cab[len(MAGIC) + 1:]
+    campos = cab[len(MAGIC) + 1 :]
     # CANONICIDADE DO CABECALHO —.
     # A 1a versao usava `campos[0].isdigit()` e `int(campos[1:], 16)` CRUS. `str.isdigit()`
     # aceita digito Unicode (`٢`), e `int(x, 16)` aceita zero a esquerda, maiuscula,
@@ -223,7 +237,7 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
     if any(c not in "0123456789abcdef" for c in nhex):
         raise ValueError(f"contagem bN nao-hexadecimal-canonica: {nhex!r}")
     n = int(nhex, 16)
-    if f"{n:x}" != nhex:                      # grafia MINIMA: sem zero a esquerda
+    if f"{n:x}" != nhex:  # grafia MINIMA: sem zero a esquerda
         raise ValueError(
             f"contagem bN nao-canonica: {nhex!r} (canonico: {n:x}) — duas grafias para o "
             f"mesmo valor violariam a canonicidade do wire"
@@ -232,7 +246,7 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
     check_max_length(n, max_length)
     if disc == DISC_LOTE:
         nb = _b64_len(n, w)
-        b64, bloco = resto[:nb], resto[nb + 1:]
+        b64, bloco = resto[:nb], resto[nb + 1 :]
     else:
         linhas = resto.split("\n")
         alvo = next((j for j, ln in enumerate(linhas) if ln.startswith(MARCADOR)), None)
@@ -244,14 +258,15 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
         # Nada pode vir DEPOIS do bloco de bits: linha extra era
         # ignorada CALADA, enquanto o irmao no mesmo indice 7 (modo denso) falha alto na
         # mesma sonda. Silencio aqui esconde wire truncado, concatenado ou editado a mao.
-        if any(ln for ln in linhas[alvo + 1:]):
+        if any(ln for ln in linhas[alvo + 1 :]):
             raise ValueError(
-                f"conteudo apos o bloco de bits do bN: {linhas[alvo + 1:][:1]!r} "
+                f"conteudo apos o bloco de bits do bN: {linhas[alvo + 1 :][:1]!r} "
                 f"— corpo nao-canonico (wire concatenado ou editado a mao)"
             )
         b64 = linhas[alvo][1:]
-        bloco = "\n".join(ln[1:] if ln.startswith(BS + MARCADOR) else ln
-                          for ln in linhas[:alvo])
+        bloco = "\n".join(
+            ln[1:] if ln.startswith(BS + MARCADOR) else ln for ln in linhas[:alvo]
+        )
 
     # O rotulo das mensagens de erro identifica o wire QUE O USUARIO MANDOU, nao a forma
     # interna pra qual ele foi reescrito. A rota tipada (`#TCF.8nB`) chega aqui com o

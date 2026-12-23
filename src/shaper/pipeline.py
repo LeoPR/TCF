@@ -6,14 +6,24 @@ import copy
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))  # dataset_reader fica em scripts/ (gadget movido p/ src/, 2026-07-19)
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent.parent.parent / "scripts")
+)  # dataset_reader fica em scripts/ (gadget movido p/ src/, 2026-07-19)
 from dataset_reader import DatasetReader  # noqa: E402
 
 from .request import ShapeRequest
 from .result import ShapeResult
 
 
-from .strategies import compressibility, fk_preserving, join, ordering, schema, stratify, volume
+from .strategies import (
+    compressibility,
+    fk_preserving,
+    join,
+    ordering,
+    schema,
+    stratify,
+    volume,
+)
 
 # The order is part of reproducibility and must not depend on import order.
 _STEPS = (join, compressibility, stratify, fk_preserving, volume, ordering)

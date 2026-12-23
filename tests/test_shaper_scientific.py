@@ -26,8 +26,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))  # dataset_reader fica em scripts/
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))      # shaper movido p/ src/ (2026-07-19; fica em index 0)
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent.parent / "scripts")
+)  # dataset_reader fica em scripts/
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent.parent / "src")
+)  # shaper movido p/ src/ (2026-07-19; fica em index 0)
 
 from shaper import ShapeRequest, Shaper  # noqa: E402
 from shaper._stratify_metrics import compute_stratification_metrics  # noqa: E402
@@ -41,6 +45,7 @@ pytestmark = pytest.mark.requires_data
 
 def _needs_db(name: str):
     from _paths import interim_db
+
     if not interim_db(name).exists():
         pytest.skip(f"SQLite DB not found: {name}. Run csv_to_sqlite.py first.")
 
@@ -59,6 +64,7 @@ def _pop_column(dataset: str, table: str, col: str) -> list:
 # P1 — fk_preserving: integridade referencial
 # ---------------------------------------------------------------------------
 
+
 class TestP1_FKPreservingIntegrity:
     @pytest.fixture(autouse=True)
     def _db(self):
@@ -76,8 +82,9 @@ class TestP1_FKPreservingIntegrity:
 
     @pytest.mark.parametrize("schema", ["chain", "full"])
     def test_sampled_relations(self, shaper, schema):
-        req = ShapeRequest(dataset="tpch-sf001", schema=schema,
-                           volume=100, fk_preserving=True, seed=42)
+        req = ShapeRequest(
+            dataset="tpch-sf001", schema=schema, volume=100, fk_preserving=True, seed=42
+        )
         r = shaper.apply(req)
         assert len(r.tables["lineitem"]) == 100
         assert r.tables == shaper.apply(req).tables
@@ -87,8 +94,9 @@ class TestP1_FKPreservingIntegrity:
         edges = list(self._fk_edges_in_scope(r))
         assert edges, "esperava >=1 aresta FK in-scope em schema=chain"
         for child, fk_col, parent, pk_col in edges:
-            child_fks = {row[fk_col] for row in r.tables[child]
-                         if row[fk_col] is not None}
+            child_fks = {
+                row[fk_col] for row in r.tables[child] if row[fk_col] is not None
+            }
             parent_pks = {row[pk_col] for row in r.tables[parent]}
             orphans = child_fks - parent_pks
             assert not orphans, (
@@ -101,6 +109,7 @@ class TestP1_FKPreservingIntegrity:
 # P2 — stratify: preserva distribuicao
 # ---------------------------------------------------------------------------
 
+
 class TestP2_StratifyPreservesDistribution:
     @pytest.fixture(autouse=True)
     def _db(self):
@@ -108,8 +117,9 @@ class TestP2_StratifyPreservesDistribution:
 
     def test_chi2_and_tvd_on_real_sample(self, shaper):
         vol = 2000
-        r = shaper.apply(ShapeRequest(
-            dataset="adult-census", volume=vol, stratify_by="sex"))
+        r = shaper.apply(
+            ShapeRequest(dataset="adult-census", volume=vol, stratify_by="sex")
+        )
         sample = r.tables["adult"]
         assert len(sample) == vol
 
@@ -119,23 +129,27 @@ class TestP2_StratifyPreservesDistribution:
 
         assert not m["chi2_warn_low_n"], "expected-cell < 5: aumentar volume"
         assert m["chi2_pvalue"] > 0.05, (
-            f"H0 (proporcionalidade) rejeitada: chi2_p={m['chi2_pvalue']}")
+            f"H0 (proporcionalidade) rejeitada: chi2_p={m['chi2_pvalue']}"
+        )
         assert m["tvd"] < 0.02, f"TVD alto demais: {m['tvd']}"
 
     def test_all_groups_covered_min1(self, shaper):
         # min-1 por grupo: mesmo grupo raro deve aparecer (cobertura categorica)
-        r = shaper.apply(ShapeRequest(
-            dataset="adult-census", volume=50, stratify_by="race"))
+        r = shaper.apply(
+            ShapeRequest(dataset="adult-census", volume=50, stratify_by="race")
+        )
         pop_groups = set(_pop_column("adult-census", "adult", "race"))
         sample_groups = set(row["race"] for row in r.tables["adult"])
         assert sample_groups == pop_groups, (
             f"stratify deve cobrir todos os grupos (min-1); "
-            f"faltando: {pop_groups - sample_groups}")
+            f"faltando: {pop_groups - sample_groups}"
+        )
 
 
 # ---------------------------------------------------------------------------
 # P3 — join flat: preserva contagem do fact
 # ---------------------------------------------------------------------------
+
 
 class TestP3_JoinRowCountInvariant:
     @pytest.fixture(autouse=True)
@@ -143,22 +157,26 @@ class TestP3_JoinRowCountInvariant:
         _needs_db("tpch-sf001")
 
     def test_flat_preserves_fact_count(self, shaper):
-        norm = shaper.apply(ShapeRequest(
-            dataset="tpch-sf001", schema="core", join_level="normalized"))
-        flat = shaper.apply(ShapeRequest(
-            dataset="tpch-sf001", schema="core", join_level="flat"))
+        norm = shaper.apply(
+            ShapeRequest(dataset="tpch-sf001", schema="core", join_level="normalized")
+        )
+        flat = shaper.apply(
+            ShapeRequest(dataset="tpch-sf001", schema="core", join_level="flat")
+        )
         # fact em core = tabela maior (orders); LEFT JOIN many-to-one
         # preserva exatamente a contagem do fact (sem perda nem multiplicacao).
         fact_count = max(len(v) for v in norm.tables.values())
         assert len(flat.table_names) == 1, "flat deve produzir 1 supertabela"
         assert flat.total_rows == fact_count, (
             f"flat {flat.total_rows} != fact {fact_count} "
-            f"(LEFT JOIN deve preservar contagem do fact)")
+            f"(LEFT JOIN deve preservar contagem do fact)"
+        )
 
 
 # ---------------------------------------------------------------------------
 # P4 — volume random: preserva marginais
 # ---------------------------------------------------------------------------
+
 
 class TestP4_VolumeMarginalUnbiased:
     @pytest.fixture(autouse=True)
@@ -167,8 +185,9 @@ class TestP4_VolumeMarginalUnbiased:
 
     def test_random_sample_preserves_marginals(self, shaper):
         vol = 5000
-        r = shaper.apply(ShapeRequest(
-            dataset="adult-census", volume=vol, order="random", seed=42))
+        r = shaper.apply(
+            ShapeRequest(dataset="adult-census", volume=vol, order="random", seed=42)
+        )
         sample = r.tables["adult"]
         assert len(sample) == vol
 
@@ -180,12 +199,14 @@ class TestP4_VolumeMarginalUnbiased:
             m = compute_stratification_metrics(pop_counts, sample_counts)
             assert m["tvd"] < 0.05, (
                 f"coluna '{col}': amostra random viesada, TVD={m['tvd']} "
-                f"(esperado < 0.05 p/ amostra de {vol})")
+                f"(esperado < 0.05 p/ amostra de {vol})"
+            )
 
 
 # ---------------------------------------------------------------------------
 # P5 — SCHEMA_LEVELS coerentes com topologia FK
 # ---------------------------------------------------------------------------
+
 
 class TestP5_SchemaLevelsFKTopology:
     @pytest.fixture(autouse=True)
@@ -206,7 +227,8 @@ class TestP5_SchemaLevelsFKTopology:
         with DatasetReader("tpch-sf001") as rd:
             core = SCHEMA_LEVELS["tpch-sf001"]["core"]
             assert self._internal_fk_edges(rd, core) >= 1, (
-                "level 'core' deveria ter >=1 FK interna (nao arbitrario)")
+                "level 'core' deveria ter >=1 FK interna (nao arbitrario)"
+            )
 
     def test_chain_extends_core(self):
         with DatasetReader("tpch-sf001") as rd:
@@ -217,4 +239,5 @@ class TestP5_SchemaLevelsFKTopology:
             assert len(chain) > len(core), "chain deve ter mais tabelas que core"
             assert che > ce, (
                 f"chain ({che} FKs internas) deveria estender core ({ce}) "
-                f"com mais relacionamentos")
+                f"com mais relacionamentos"
+            )

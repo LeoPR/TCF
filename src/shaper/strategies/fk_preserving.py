@@ -26,7 +26,9 @@ def apply(reader, tables, request, trace):
         for column, ref in meta.get(name, {}).get("fk", {}).items():
             parent, key = ref.split(".")
             if parent not in tables:
-                trace.append(f"fk_preserving: WARN ref table {parent} not in tables, skipping filter")
+                trace.append(
+                    f"fk_preserving: WARN ref table {parent} not in tables, skipping filter"
+                )
                 continue
             incoming[parent].append((name, column, key))
             order.add(parent, name)
@@ -34,9 +36,10 @@ def apply(reader, tables, request, trace):
     # Cycles cannot be sampled parent-by-parent. Reject them before drawing rows.
     names = list(order.static_order())
     roots = [name for name in tables if not incoming[name]]
-    fact_name = request.fact_table or max(roots, key=lambda name: (
-        len(meta.get(name, {}).get("fk", {})), len(tables[name])
-    ))
+    fact_name = request.fact_table or max(
+        roots,
+        key=lambda name: (len(meta.get(name, {}).get("fk", {})), len(tables[name])),
+    )
     if fact_name not in roots:
         raise ValueError(f"fact_table must be a selected root table, got {fact_name!r}")
     fact_rows = tables[fact_name]
@@ -50,20 +53,34 @@ def apply(reader, tables, request, trace):
     else:
         if col is not None:
             trace.append(f"fk_preserving: WARNING column '{col}' not in {fact_name}")
-        idx = sorted(random.Random(request.seed).sample(range(len(fact_rows)), n_target))
+        idx = sorted(
+            random.Random(request.seed).sample(range(len(fact_rows)), n_target)
+        )
         sampled_fact = [fact_rows[i] for i in idx]
-    trace.append(f"fk_preserving: {fact_name} sampled {len(sampled_fact)} of {len(fact_rows)} rows")
+    trace.append(
+        f"fk_preserving: {fact_name} sampled {len(sampled_fact)} of {len(fact_rows)} rows"
+    )
     result = {**tables, fact_name: sampled_fact}
     for name in names:
         if not incoming[name]:
             continue
         required = defaultdict(set)
         for child, column, key in incoming[name]:
-            required[key].update(r[column] for r in result[child] if r[column] is not None)
-        rows = [r for r in tables[name] if any(r[key] in ids for key, ids in required.items())]
+            required[key].update(
+                r[column] for r in result[child] if r[column] is not None
+            )
+        rows = [
+            r
+            for r in tables[name]
+            if any(r[key] in ids for key, ids in required.items())
+        ]
         for key, ids in required.items():
             if ids.difference(r[key] for r in rows):
-                raise ValueError(f"fk_preserving: missing referenced values in {name}.{key}")
+                raise ValueError(
+                    f"fk_preserving: missing referenced values in {name}.{key}"
+                )
         result[name] = rows
-        trace.append(f"fk_preserving: {name} filtered {len(rows)} of {len(tables[name])} rows")
+        trace.append(
+            f"fk_preserving: {name} filtered {len(rows)} of {len(tables[name])} rows"
+        )
     return result

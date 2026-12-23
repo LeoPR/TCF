@@ -11,22 +11,29 @@ Named levels per dataset:
 from __future__ import annotations
 
 
-
 # Per-dataset schema level definitions.
 # Each level maps to a list of table names.
 SCHEMA_LEVELS: dict[str, dict[str, list[str]]] = {
     "adult-census": {
         "minimal": ["adult"],
-        "core":    ["adult"],
-        "chain":   ["adult"],
-        "full":    ["adult"],
+        "core": ["adult"],
+        "chain": ["adult"],
+        "full": ["adult"],
     },
     "tpch-sf001": {
         "minimal": ["customer"],
-        "core":    ["customer", "orders"],
-        "chain":   ["customer", "orders", "lineitem"],
-        "full":    ["region", "nation", "supplier", "customer",
-                    "part", "partsupp", "orders", "lineitem"],
+        "core": ["customer", "orders"],
+        "chain": ["customer", "orders", "lineitem"],
+        "full": [
+            "region",
+            "nation",
+            "supplier",
+            "customer",
+            "part",
+            "partsupp",
+            "orders",
+            "lineitem",
+        ],
     },
 }
 
@@ -45,7 +52,9 @@ def select_tables(tables: list[str], request, trace) -> list[str]:
         # Named level
         dataset_levels = SCHEMA_LEVELS.get(request.dataset, {})
         if schema not in dataset_levels:
-            trace.append(f"schema: level '{schema}' not defined for {request.dataset}, using full")
+            trace.append(
+                f"schema: level '{schema}' not defined for {request.dataset}, using full"
+            )
             return tables
         keep = set(dataset_levels[schema])
         trace.append(f"schema: level={schema} -> tables={sorted(keep)}")

@@ -16,10 +16,12 @@ from collections import Counter
 from pathlib import Path
 
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent / "scripts"))  # _paths/dataset_reader ficam em scripts/ (gadget movido p/ src/, 2026-07-19)
+
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent.parent.parent.parent / "scripts")
+)  # _paths/dataset_reader ficam em scripts/ (gadget movido p/ src/, 2026-07-19)
 from _paths import data_root  # noqa: E402
 from dataset_reader import is_text  # noqa: E402
-
 
 
 CACHE_DIR_NAME = "shaper-cache"
@@ -32,6 +34,7 @@ def _cache_dir(dataset: str) -> Path:
 def _db_hash(dataset: str) -> str:
     """Quick hash of the SQLite file for cache invalidation."""
     from _paths import interim_db
+
     db_path = interim_db(dataset)
     if not db_path.exists():
         return ""
@@ -43,9 +46,7 @@ def _db_hash(dataset: str) -> str:
     return h.hexdigest()
 
 
-def _compute_rarity_scores(
-    rows: list[dict], schema: dict[str, dict]
-) -> list[float]:
+def _compute_rarity_scores(rows: list[dict], schema: dict[str, dict]) -> list[float]:
     """Compute rarity score for each row based on categorical columns."""
     # Identify categorical columns
     cat_cols = [col for col, meta in schema.items() if is_text(meta)]
@@ -95,12 +96,17 @@ def _load_or_compute_scores(
 
     # Cache
     score_file.write_text(json.dumps(scores), encoding="utf-8")
-    meta_file.write_text(json.dumps({
-        "db_hash": current_hash,
-        "n_rows": len(rows),
-        "dataset": dataset,
-        "table": table_name,
-    }), encoding="utf-8")
+    meta_file.write_text(
+        json.dumps(
+            {
+                "db_hash": current_hash,
+                "n_rows": len(rows),
+                "dataset": dataset,
+                "table": table_name,
+            }
+        ),
+        encoding="utf-8",
+    )
 
     return scores
 
@@ -126,19 +132,19 @@ def apply(reader, tables, request, trace):
         lo_idx = int(round(lo * n))
         hi_idx = int(round(hi * n))
         lo_thresh = sorted_scores[min(lo_idx, n - 1)]
-        hi_thresh = sorted_scores[min(hi_idx, n - 1)] if hi_idx < n else sorted_scores[-1] + 1
+        hi_thresh = (
+            sorted_scores[min(hi_idx, n - 1)] if hi_idx < n else sorted_scores[-1] + 1
+        )
 
         # Filter rows in range
         filtered = [
-            row for row, score in zip(rows, scores)
-            if lo_thresh <= score <= hi_thresh
+            row for row, score in zip(rows, scores) if lo_thresh <= score <= hi_thresh
         ]
 
         avg_score_all = sum(scores) / len(scores) if scores else 0
-        avg_score_filtered = (
-            sum(s for s in scores if lo_thresh <= s <= hi_thresh) /
-            max(1, len(filtered))
-        )
+        avg_score_filtered = sum(
+            s for s in scores if lo_thresh <= s <= hi_thresh
+        ) / max(1, len(filtered))
 
         result[name] = filtered
         trace.append(

@@ -20,10 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _paths import external_dir, ensure_dirs, PROJECT_ROOT  # noqa: E402
 
-UCI_URL = (
-    "https://archive.ics.uci.edu/static/public/381/"
-    "beijing+pm2+5+data.zip"
-)
+UCI_URL = "https://archive.ics.uci.edu/static/public/381/beijing+pm2+5+data.zip"
 
 # Beijing PM2.5 schema — sensor decimals + counters.
 BEIJING_SCHEMA = {
@@ -32,27 +29,35 @@ BEIJING_SCHEMA = {
         "fk": {},
         "missing_value_marker": "NA",
         "columns": {
-            "No":     {"type": "int", "nullable": False, "note": "row number"},
-            "year":   {"type": "int", "nullable": False},
-            "month":  {"type": "int", "nullable": False},
-            "day":    {"type": "int", "nullable": False},
-            "hour":   {"type": "int", "nullable": False},
-            "pm2.5":  {"type": "float", "nullable": True,
-                       "note": "PM2.5 concentration (ug/m^3); NA when missing"},
-            "DEWP":   {"type": "float", "nullable": False,
-                       "note": "Dew Point (Celsius)"},
-            "TEMP":   {"type": "float", "nullable": False,
-                       "note": "Temperature (Celsius)"},
-            "PRES":   {"type": "float", "nullable": False,
-                       "note": "Pressure (hPa)"},
-            "cbwd":   {"type": "string", "nullable": False,
-                       "note": "Combined wind direction (NW/NE/SE/cv)"},
-            "Iws":    {"type": "float", "nullable": False,
-                       "note": "Cumulated wind speed (m/s)"},
-            "Is":     {"type": "int", "nullable": False,
-                       "note": "Cumulated hours of snow"},
-            "Ir":     {"type": "int", "nullable": False,
-                       "note": "Cumulated hours of rain"},
+            "No": {"type": "int", "nullable": False, "note": "row number"},
+            "year": {"type": "int", "nullable": False},
+            "month": {"type": "int", "nullable": False},
+            "day": {"type": "int", "nullable": False},
+            "hour": {"type": "int", "nullable": False},
+            "pm2.5": {
+                "type": "float",
+                "nullable": True,
+                "note": "PM2.5 concentration (ug/m^3); NA when missing",
+            },
+            "DEWP": {"type": "float", "nullable": False, "note": "Dew Point (Celsius)"},
+            "TEMP": {
+                "type": "float",
+                "nullable": False,
+                "note": "Temperature (Celsius)",
+            },
+            "PRES": {"type": "float", "nullable": False, "note": "Pressure (hPa)"},
+            "cbwd": {
+                "type": "string",
+                "nullable": False,
+                "note": "Combined wind direction (NW/NE/SE/cv)",
+            },
+            "Iws": {
+                "type": "float",
+                "nullable": False,
+                "note": "Cumulated wind speed (m/s)",
+            },
+            "Is": {"type": "int", "nullable": False, "note": "Cumulated hours of snow"},
+            "Ir": {"type": "int", "nullable": False, "note": "Cumulated hours of rain"},
         },
     }
 }
@@ -62,10 +67,7 @@ def download_beijing_pm25(verbose: bool = True):
     try:
         import requests
     except ImportError:
-        sys.exit(
-            "requests not installed. Run:\n"
-            "    pip install requests"
-        )
+        sys.exit("requests not installed. Run:\n    pip install requests")
 
     ensure_dirs()
     output = external_dir("beijing-pm25")
@@ -86,6 +88,7 @@ def download_beijing_pm25(verbose: bool = True):
 
     # Unzip
     import zipfile
+
     with zipfile.ZipFile(zip_path) as zf:
         # Find the CSV inside
         names = zf.namelist()
@@ -96,12 +99,14 @@ def download_beijing_pm25(verbose: bool = True):
             dst.write(src.read())
 
     if verbose:
-        print(f"[beijing] extracted: {csv_path} "
-              f"({csv_path.stat().st_size / 1024:.1f} KB)")
+        print(
+            f"[beijing] extracted: {csv_path} ({csv_path.stat().st_size / 1024:.1f} KB)"
+        )
 
     # Count rows + cols
     try:
         import pandas as pd
+
         df = pd.read_csv(csv_path)
         rows, cols = len(df), len(df.columns)
         if verbose:
@@ -162,8 +167,9 @@ def generate_sample(external_path: Path, n_rows: int = 100) -> None:
 
     dst.write_text("".join(lines), encoding="utf-8")
     size_kb = dst.stat().st_size / 1024
-    print(f"[beijing]   sample: beijing-pm25-sample.csv "
-          f"({size_kb:.1f} KB, {n_rows} rows)")
+    print(
+        f"[beijing]   sample: beijing-pm25-sample.csv ({size_kb:.1f} KB, {n_rows} rows)"
+    )
 
 
 def main():

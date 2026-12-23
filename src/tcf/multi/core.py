@@ -50,6 +50,7 @@ from tcf.pipeline import DEFAULT_PIPELINE, PipelineConfig
 from tcf.side_outputs import SideOutputs
 
 from tcf.wire import MAGIC_BASE_B, MAGIC_MULTI_B
+
 MAGIC_MULTI_V3 = MAGIC_MULTI_B  # multi-col DEFAULT (ADR-0032). Discriminador de 1 char:
 # 'M' logo apos #TCF.8 (SEM espaco); meta INLINE na linha
 # do shebang ('#TCF.8M<meta>\n'). Legado #TCF.6/.7 cortado.
@@ -158,8 +159,8 @@ def _unesc_name_strict(s: str) -> str:
     - escape de char FORA da whitelist `_ESC_OK` ('\\b', '\\x'...): nao-emitivel;
       aceitar mudaria o nome CALADO (BUG-11b, lote 3 — whitelist por deducao do
       canone: escapes validos sao exatamente os que `_esc_name` produz)."""
-    if s == "\\z":                      # nome VAZIO (ADR-0046) — so' como token INTEIRO;
-        return ""                       # `\z` embutido cai na whitelist abaixo (z nao esta')
+    if s == "\\z":  # nome VAZIO (ADR-0046) — so' como token INTEIRO;
+        return ""  # `\z` embutido cai na whitelist abaixo (z nao esta')
     out, i, n = [], 0, len(s)
     while i < n:
         c = s[i]
@@ -190,7 +191,7 @@ _HEX = "0123456789abcdef"
 # ja' faz. MAIUSCULA porque o size e' hex minusculo canonico: fora do alfabeto
 # hex, a tag e' inequivoca e nenhum wire ja' emitido pode ser mal-lido.
 _TAG_DO_TIPO = {int: "N", float: "N", bool: "B"}
-_TIPO_DA_TAG = {"N": "n", "B": "b"}      # -> a grafia interna, a mesma do `.8H`
+_TIPO_DA_TAG = {"N": "n", "B": "b"}  # -> a grafia interna, a mesma do `.8H`
 _TAGS = frozenset(_TIPO_DA_TAG)
 
 
@@ -214,7 +215,7 @@ def _hex_size(s: str) -> int:
             f"(canonico: minusculo, sem sinal, sem '0x', sem zero a esquerda)"
         )
     n = int(s, 16)
-    if f"{n:x}" != s:                       # grafia MINIMA: '05' nao e' '5'
+    if f"{n:x}" != s:  # grafia MINIMA: '05' nao e' '5'
         raise ValueError(
             f"meta corrompido: size nao-canonico {s!r} no meta do #TCF.8M "
             f"(canonico: {n:x})"
@@ -305,7 +306,7 @@ def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | 
             # de NOME '3N' e o tipo se perdia calado: o decode devolvia string.
             if drop_names_hint and p and p[-1:] in _TAGS:
                 tipo = _TIPO_DA_TAG[p[-1]]
-                p = p[:-1]        # sobra o size, ou '' na anonima de 1 coluna
+                p = p[:-1]  # sobra o size, ou '' na anonima de 1 coluna
             if drop_names_hint:
                 size = _hex_size(p) if p else None
                 name = None
@@ -342,7 +343,9 @@ def _nomes_resolvidos(pairs) -> list[str]:
     outro (sai `\\z`, ADR-0046) e `drop_names` torna TODAS posicionais e distintas. Logo o
     guard so' alcanca wire ESTRANGEIRO/corrompido, e e' deduzido de graca como os outros.
     """
-    nomes = [n if n is not None else str(i) for i, (_s, n, _m, _x, _t) in enumerate(pairs)]
+    nomes = [
+        n if n is not None else str(i) for i, (_s, n, _m, _x, _t) in enumerate(pairs)
+    ]
     if len(set(nomes)) != len(nomes):
         vistos: set[str] = set()
         repetidos: list[str] = []
@@ -470,12 +473,16 @@ def _encode_multi(
     # parallel=1 -> SERIAL por DEDUCAO (BUG-10c, lote 3): 1 worker produz os
     # MESMOS bytes por construcao — economiza o spawn do pool inteiro.
     # CUIDADO: True == 1 em Python — o isinstance(bool) preserva parallel=True.
-    use_parallel = len(table_str) >= 2 and n_linhas > 0 and (
-        parallel is True
-        or (
-            not isinstance(parallel, bool)
-            and isinstance(parallel, int)
-            and parallel >= 2
+    use_parallel = (
+        len(table_str) >= 2
+        and n_linhas > 0
+        and (
+            parallel is True
+            or (
+                not isinstance(parallel, bool)
+                and isinstance(parallel, int)
+                and parallel >= 2
+            )
         )
     )
     n_workers = 0
@@ -534,7 +541,7 @@ def _encode_multi(
         for i, (name, body, mode) in enumerate(bodies):
             pre = {"raw": "!", "dict": "@", "split": "%"}.get(mode, "")
             suf = f":{ids[name]}" if name in ids else ""
-            tag = col_types.get(name, "")     # '' = texto, o default
+            tag = col_types.get(name, "")  # '' = texto, o default
             ultima_bare = (min_header or drop_names) and i == last_i
             if tag and ultima_bare and not (drop_names and last_i == 0):
                 # sem size nao ha' onde ancorar a tag: a coluna tipada PAGA o size.
@@ -548,7 +555,8 @@ def _encode_multi(
                 ultima_bare = False
             if drop_names:
                 parts.append(
-                    f"{pre}{tag}{suf}" if ultima_bare
+                    f"{pre}{tag}{suf}"
+                    if ultima_bare
                     else f"{pre}{_sz(len(body))}{tag}{suf}"
                 )
             elif ultima_bare:
@@ -684,7 +692,10 @@ def _encode_multi(
 
 
 def _decode_multi_impl(
-    tcf_text: str, *, max_length: int | None = None, allow_split: bool = True,
+    tcf_text: str,
+    *,
+    max_length: int | None = None,
+    allow_split: bool = True,
 ) -> tuple[dict[str, list[str]], dict[str, str], dict[str, str]]:
     """Parse + decode multi-col, SEM aplicar natures.
 
@@ -769,15 +780,21 @@ def _decode_multi_impl(
             # consome a mesma função; paridade por construção).
             result[col] = _decode_raw_body(body_bytes, max_length=max_length)
         elif mode == "dict":
-            result[col] = _decode_v2b(body_bytes, max_length=max_length)  # V2-B (ADR-0025)
+            result[col] = _decode_v2b(
+                body_bytes, max_length=max_length
+            )  # V2-B (ADR-0025)
         elif mode == "split":
             # Os campos do template são dígitos puros. Um segundo split
             # não é emitido e permitiria recursão de profundidade arbitrária.
             if not allow_split:
                 raise ValueError("slot split aninhado em campo de digitos")
-            result[col] = _decode_struct_split(body_bytes, max_length=max_length)  # ADR-0026
+            result[col] = _decode_struct_split(
+                body_bytes, max_length=max_length
+            )  # ADR-0026
         else:
-            result[col] = _decode_column(body_bytes.decode("utf-8"), max_length=max_length)
+            result[col] = _decode_column(
+                body_bytes.decode("utf-8"), max_length=max_length
+            )
         if nat_id is not None:
             nature_ids[col] = nat_id
         if tipo is not None:
@@ -798,8 +815,11 @@ def _decode_multi_impl(
                 # e' o mesmo do `.8H`, entao as duas rotas concordam por construcao
                 # (int vs float sai do proprio valor; nulo continua nulo).
                 from tcf.hierarchical import _dec_scalar
-                result[col] = [None if v is None or v == "" else _dec_scalar(v, tipo)
-                               for v in result[col]]
+
+                result[col] = [
+                    None if v is None or v == "" else _dec_scalar(v, tipo)
+                    for v in result[col]
+                ]
         cursor += len(body_bytes)
 
     if cursor != len(raw):
@@ -820,7 +840,9 @@ def _decode_multi_impl(
     return result, nature_ids, casts_adiados
 
 
-def _decode_multi(tcf_text: str, *, max_length=None, allow_split=True) -> dict[str, list[str]]:
+def _decode_multi(
+    tcf_text: str, *, max_length=None, allow_split=True
+) -> dict[str, list[str]]:
     """Reconstrói a subtabela de campos sem aplicar naturezas."""
     result, _ids, casts_adiados = _decode_multi_impl(
         tcf_text, max_length=max_length, allow_split=allow_split

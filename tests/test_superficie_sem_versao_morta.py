@@ -59,9 +59,17 @@ VALIDADE = re.compile(r"legado-ok:[^>]*?\(at[ée]\s*(\d{4}-\d{2}-\d{2})\s*\)")
 AVISO_DIAS = 30
 
 SUPERFICIE = [
-    "README.md", "README.pt-BR.md", "README.pypi.md", "MAP.md", "INDEX.md",
-    "ROADMAP.md", "STATUS.md", "CONTRIBUTING.md", "CONTRIBUTING.pt-BR.md",
-    "docs", "datasets",
+    "README.md",
+    "README.pt-BR.md",
+    "README.pypi.md",
+    "MAP.md",
+    "INDEX.md",
+    "ROADMAP.md",
+    "STATUS.md",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.pt-BR.md",
+    "docs",
+    "datasets",
 ]
 FORA = {"adr"}
 
@@ -69,8 +77,13 @@ FORA = {"adr"}
 def _hoje() -> _dt.date:
     """A data do commit do HEAD, para a história não ficar vermelha retroativamente."""
     try:
-        saida = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=ROOT,
-                               capture_output=True, text=True, timeout=10)
+        saida = subprocess.run(
+            ["git", "log", "-1", "--format=%cs"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
         if saida.returncode == 0 and saida.stdout.strip():
             return _dt.date.fromisoformat(saida.stdout.strip())
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -85,7 +98,11 @@ def _era_tolerada() -> int | None:
     """A era anterior, enquanto a janela dela não venceu."""
     if ERA_EM_SUNSET is None or not ERA_EM_SUNSET.sunset:
         return None
-    return ERA_EM_SUNSET.n if HOJE <= _dt.date.fromisoformat(ERA_EM_SUNSET.sunset) else None
+    return (
+        ERA_EM_SUNSET.n
+        if HOJE <= _dt.date.fromisoformat(ERA_EM_SUNSET.sunset)
+        else None
+    )
 
 
 TOLERADA = _era_tolerada()
@@ -107,7 +124,9 @@ def _paginas() -> list[Path]:
     return fora
 
 
-@pytest.mark.parametrize("pagina", _paginas(), ids=lambda p: p.relative_to(ROOT).as_posix())
+@pytest.mark.parametrize(
+    "pagina", _paginas(), ids=lambda p: p.relative_to(ROOT).as_posix()
+)
 def test_pagina_nao_cita_era_expirada(pagina: Path):
     """Só a era vigente, e a anterior enquanto a janela dela estiver aberta."""
     vivas = {ERA_ATUAL.n} | ({TOLERADA} if TOLERADA is not None else set())
@@ -133,10 +152,15 @@ def test_pagina_nao_cita_era_expirada(pagina: Path):
                 ruins.append(f"    linha {i}: {ln.strip()[:100]}")
                 break
 
-    janela = f" (a era `#TCF.{TOLERADA}` está na janela até {ERA_EM_SUNSET.sunset})" if TOLERADA else ""
+    janela = (
+        f" (a era `#TCF.{TOLERADA}` está na janela até {ERA_EM_SUNSET.sunset})"
+        if TOLERADA
+        else ""
+    )
     assert not ruins and not vencidos, (
         f"{pagina.relative_to(ROOT).as_posix()} cita era que já expirou{janela}:\n"
-        + "\n".join(ruins + vencidos) + "\n"
+        + "\n".join(ruins + vencidos)
+        + "\n"
         "  Reveja: refaça a medição sob a era vigente, apague, ou (se nomear a forma morta "
         "for a função da linha) marque com `<!-- legado-ok: motivo -->`."
     )
@@ -149,12 +173,16 @@ def _avisa_antes_de_a_janela_vencer(capsys):
     faltam = (fim - HOJE).days
     if 0 <= faltam <= AVISO_DIAS:
         with capsys.disabled():
-            print(f"\n  [era] `#TCF.{ERA_EM_SUNSET.n}` deixa de ser citável em {fim} "
-                  f"({faltam} dia(s)). Depois disso, toda citação dela reprova.")
+            print(
+                f"\n  [era] `#TCF.{ERA_EM_SUNSET.n}` deixa de ser citável em {fim} "
+                f"({faltam} dia(s)). Depois disso, toda citação dela reprova."
+            )
 
 
 def test_a_varredura_encontra_o_que_deveria(capsys):
     """Se o extrator quebrar, ele passa vazio e mente."""
     _avisa_antes_de_a_janela_vencer(capsys)
     assert ERA_ATUAL.n >= 8, f"era vigente lida do codigo veio {ERA_ATUAL!r}"
-    assert len(_paginas()) >= 30, f"so' {len(_paginas())} paginas varridas; a lista encolheu?"
+    assert len(_paginas()) >= 30, (
+        f"so' {len(_paginas())} paginas varridas; a lista encolheu?"
+    )

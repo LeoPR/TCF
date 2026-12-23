@@ -14,7 +14,6 @@ from __future__ import annotations
 import random
 
 
-
 def target_rows(total, volume):
     if volume is None:
         return total
@@ -26,7 +25,9 @@ def target_rows(total, volume):
 def apply(reader, tables, request, trace):
     # Skip when FK-preserving strategy is active — it handles volume with integrity
     if getattr(request, "fk_preserving", False):
-        trace.append("volume: SKIP (fk_preserving active, handled by fk_preserving strategy)")
+        trace.append(
+            "volume: SKIP (fk_preserving active, handled by fk_preserving strategy)"
+        )
         return tables
 
     vol = request.volume
@@ -59,6 +60,8 @@ def apply(reader, tables, request, trace):
         rng = random.Random(request.seed)
         indices = sorted(rng.sample(range(n_total), n_target))
         result[name] = [rows[i] for i in indices]
-        trace.append(f"volume: {name} -> {n_target} of {n_total} rows (seed={request.seed})")
+        trace.append(
+            f"volume: {name} -> {n_target} of {n_total} rows (seed={request.seed})"
+        )
 
     return result

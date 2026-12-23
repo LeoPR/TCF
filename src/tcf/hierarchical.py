@@ -52,16 +52,18 @@ NaN/±Inf (não-JSON), array de objetos sem chaves, raiz generalizada (P4b), N:N
 
 Aditivo: `#TCF.8M`/single/órfão intactos. Este módulo é CLIENTE de `encode`/`decode`.
 """
+
 from __future__ import annotations
 
 import json
 import math
 
 from tcf.composicional.syntax import check_max_length, resolve_max_length
-from tcf.decoder import decode as _decode_col   # L1: decode de 1 coluna (body órfão)
-from tcf.encoder import encode as _encode_col    # L1: encode de 1 coluna (lista -> body)
+from tcf.decoder import decode as _decode_col  # L1: decode de 1 coluna (body órfão)
+from tcf.encoder import encode as _encode_col  # L1: encode de 1 coluna (lista -> body)
 
 from tcf.wire import MAGIC_HIER_STR
+
 MAGIC = MAGIC_HIER_STR
 
 # P5/union RATIFICADO fora do `.8` (levantamento 2026-07-17: union real ~0 em dado tabular;
@@ -77,12 +79,14 @@ MAGIC = MAGIC_HIER_STR
 # escolhe errado sem isso: separar preserva o tipo mas embaralha a ordem quando os tipos
 # vêm intercalados; converter preserva a ordem mas apaga o tipo, e funde valores que só
 # diferiam nele (`1` e `"1"` viram `"1"`).
-_P5_HINT = ("uma coluna do TCF tem UM tipo. Duas saídas, e elas NÃO são equivalentes: "
-            "(1) SEPARAR por tipo preserva valor e tipo, mas guarde também a posição de "
-            "cada um, senão a ordem original não volta; (2) CONVERTER a coluna toda para "
-            "string preserva a ordem e faz round-trip da coluna CONVERTIDA, não da "
-            "original: o tipo se perde, e valores que só diferiam nele FUNDEM "
-            "(`1` e `\"1\"` viram `\"1\"`)")
+_P5_HINT = (
+    "uma coluna do TCF tem UM tipo. Duas saídas, e elas NÃO são equivalentes: "
+    "(1) SEPARAR por tipo preserva valor e tipo, mas guarde também a posição de "
+    "cada um, senão a ordem original não volta; (2) CONVERTER a coluna toda para "
+    "string preserva a ordem e faz round-trip da coluna CONVERTIDA, não da "
+    "original: o tipo se perde, e valores que só diferiam nele FUNDEM "
+    '(`1` e `"1"` viram `"1"`)'
+)
 
 
 class HierarchicalError(ValueError):
@@ -93,7 +97,7 @@ class HierarchicalError(ValueError):
 # Auditoria 2026-07-15: nomes CRUS com chars da gramática (`,[]{}:#`) corrompiam calado ou
 # travavam o parse. Mesma convenção do multi/core.py: backslash-escape + unescape ESTRITO
 # (whitelist; escape fora dela = marcador de corrupção, fail-loud).
-_H_NAME_SEP = ",[]{}:#?\\"     # chars estruturais do meta-árvore (inclui '?' = opcional, P1) — escapados
+_H_NAME_SEP = ",[]{}:#?\\"  # chars estruturais do meta-árvore (inclui '?' = opcional, P1) — escapados
 _H_ESC_OK = _H_NAME_SEP + " "  # whitelist do unescape (espaço: escapado só se INICIAL)
 
 
@@ -107,16 +111,18 @@ def _esc_name(name: str) -> str:
             f"loads(dumps(x)) != x)"
         )
     if name == "":
-        return "\\z"                        # nome VAZIO (D_json: `{"": v}` é JSON válido).
+        return "\\z"  # nome VAZIO (D_json: `{"": v}` é JSON válido).
         # Por que um marcador e não "emitir nada": "nome vazio no header" é o SENTINELA DE
         # CORRUPÇÃO do parse (auditoria). Com `\z` o sentinela FICA de pé e `{"":v}` vira
         # representável. `\z` é inemitível por dado: o `\` de dado é SEMPRE dobrado antes.
     out = []
     for ch in name:
         if ch == "\n":
-            out.append("\\n")               # LF no nome (o meta é 1 linha) — D_json
+            out.append("\\n")  # LF no nome (o meta é 1 linha) — D_json
         elif ch == "\r":
-            out.append("\\r")               # CR idem (auditoria: simetria nome/valor + header 1 linha)
+            out.append(
+                "\\r"
+            )  # CR idem (auditoria: simetria nome/valor + header 1 linha)
         elif ch in _H_NAME_SEP:
             out.append("\\")
             out.append(ch)
@@ -130,7 +136,7 @@ def _esc_name(name: str) -> str:
 
 def _unesc_name(s: str) -> str:
     """Unescape ESTRITO (só aceita o que `_esc_name` emite; resto = corrupção)."""
-    if s == "\\z":                          # nome vazio (só como nome INTEIRO; `\z` embutido = erro)
+    if s == "\\z":  # nome vazio (só como nome INTEIRO; `\z` embutido = erro)
         return ""
     out, i, n = [], 0, len(s)
     while i < n:
@@ -141,9 +147,9 @@ def _unesc_name(s: str) -> str:
                     f"meta corrompido: escape dangling (backslash solto) no nome {s!r}"
                 )
             nxt = s[i + 1]
-            if nxt == "n":                  # `\n` = LF (o `\` de dado vem dobrado -> injetivo)
+            if nxt == "n":  # `\n` = LF (o `\` de dado vem dobrado -> injetivo)
                 out.append("\n")
-            elif nxt == "r":                # `\r` = CR
+            elif nxt == "r":  # `\r` = CR
                 out.append("\r")
             elif nxt in _H_ESC_OK:
                 out.append(nxt)
@@ -174,7 +180,7 @@ def _kind_of(v):
         return "object"
     if isinstance(v, list):
         return "array"
-    return "scalar"          # str/int/float/bool — sub-tipo em _scalar_type (P2)
+    return "scalar"  # str/int/float/bool — sub-tipo em _scalar_type (P2)
 
 
 # ---- P2: sub-tipo escalar por-COLUNA (tag no meta) ----
@@ -189,16 +195,20 @@ def _scalar_type(values: list, name: str | None = None) -> str:
     """
     ts = {}
     for v in values:
-        if isinstance(v, bool):            # bool ANTES de int (bool ⊂ int em Python)
+        if isinstance(v, bool):  # bool ANTES de int (bool ⊂ int em Python)
             ts.setdefault("b", v)
         elif isinstance(v, (int, float)):
             if isinstance(v, float) and not math.isfinite(v):
-                raise HierarchicalError("NaN/Infinity fora do JSON (RFC 8259) — não é P2")
+                raise HierarchicalError(
+                    "NaN/Infinity fora do JSON (RFC 8259) — não é P2"
+                )
             ts.setdefault("n", v)
         elif isinstance(v, str):
             ts.setdefault("s", v)
         else:
-            raise HierarchicalError(f"valor escalar de tipo não suportado: {type(v).__name__}")
+            raise HierarchicalError(
+                f"valor escalar de tipo não suportado: {type(v).__name__}"
+            )
     if len(ts) > 1:
         _NOME = {"b": "bool", "n": "number", "s": "string"}
         # `is not None`, não truthiness: `""` é nome de coluna VÁLIDO (ADR-0046), e tratá-lo
@@ -207,8 +217,9 @@ def _scalar_type(values: list, name: str | None = None) -> str:
         _onde = f"coluna {name!r}: " if name is not None else ""
         _achados = ", ".join(f"{_NOME[t]} (ex.: {v!r})" for t, v in sorted(ts.items()))
         raise HierarchicalError(
-            f"{_onde}tipos escalares MISTOS, {_achados}. {_P5_HINT}")
-    return next(iter(ts)) if ts else "s"   # coluna vazia/all-null → string default
+            f"{_onde}tipos escalares MISTOS, {_achados}. {_P5_HINT}"
+        )
+    return next(iter(ts)) if ts else "s"  # coluna vazia/all-null → string default
 
 
 def _esc_leaf(s: str) -> str:
@@ -227,18 +238,20 @@ def _esc_leaf(s: str) -> str:
 
 def _unesc_leaf(s: str) -> str:
     """Unescape ESTRITO (só aceita o que `_esc_leaf` emite; resto = blob estrangeiro)."""
-    if "\\" not in s:                      # fast-path: o caso comum não paga varredura
+    if "\\" not in s:  # fast-path: o caso comum não paga varredura
         return s
     out, i, n = [], 0, len(s)
     while i < n:
         c = s[i]
         if c == "\\":
             if i + 1 >= n:
-                raise HierarchicalError(f"corpo corrompido: escape dangling na folha {s!r}")
+                raise HierarchicalError(
+                    f"corpo corrompido: escape dangling na folha {s!r}"
+                )
             nxt = s[i + 1]
             if nxt == "n":
                 out.append("\n")
-            elif nxt == "r":               # CR (é D_json; o L1 o rejeita)
+            elif nxt == "r":  # CR (é D_json; o L1 o rejeita)
                 out.append("\r")
             elif nxt == "\\":
                 out.append("\\")
@@ -256,10 +269,10 @@ def _unesc_leaf(s: str) -> str:
 
 def _enc_scalar(v, stype: str) -> str:
     if stype == "n":
-        return json.dumps(v)               # int/float canônico ('30', '9.5', '1000.0')
+        return json.dumps(v)  # int/float canônico ('30', '9.5', '1000.0')
     if stype == "b":
         return "true" if v else "false"
-    return _esc_leaf(v)                    # string: escapa `\`/LF (framing próprio do H)
+    return _esc_leaf(v)  # string: escapa `\`/LF (framing próprio do H)
 
 
 def _dec_scalar(s: str, stype: str):
@@ -267,21 +280,25 @@ def _dec_scalar(s: str, stype: str):
     # blob corrompido/estrangeiro NUNCA vira valor errado calado nem vaza exceção crua.
     if stype == "n":
         try:
-            v = json.loads(s)              # int OU float (o '.'/'e' no texto distingue)
-        except ValueError as ex:           # JSONDecodeError ⊂ ValueError — re-tipa
+            v = json.loads(s)  # int OU float (o '.'/'e' no texto distingue)
+        except ValueError as ex:  # JSONDecodeError ⊂ ValueError — re-tipa
             raise HierarchicalError(f"corpo number inválido {s!r}: {ex}")
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise HierarchicalError(f"corpo number não-numérico {s!r}")
-        if isinstance(v, float) and not math.isfinite(v):   # decode∘encode fechado (encoder rejeita)
-            raise HierarchicalError(f"NaN/Infinity no corpo number {s!r} — fora do JSON")
+        if isinstance(v, float) and not math.isfinite(
+            v
+        ):  # decode∘encode fechado (encoder rejeita)
+            raise HierarchicalError(
+                f"NaN/Infinity no corpo number {s!r} — fora do JSON"
+            )
         return v
     if stype == "b":
         if s == "true":
             return True
-        if s == "false":                   # whitelist estrita (era: qualquer != 'true' → False CALADO)
+        if s == "false":  # whitelist estrita (era: qualquer != 'true' → False CALADO)
             return False
         raise HierarchicalError(f"corpo bool inválido {s!r} (esperava 'true'/'false')")
-    return _unesc_leaf(s)                  # string: desfaz o escape de `\`/LF (estrito)
+    return _unesc_leaf(s)  # string: desfaz o escape de `\`/LF (estrito)
 
 
 def _derive_schema(records: list, depth: int = 0, anon: bool = False) -> list:
@@ -290,24 +307,26 @@ def _derive_schema(records: list, depth: int = 0, anon: bool = False) -> list:
     ou `null` é fail-loud (fora da classe; P2 tipos / P3 null), NUNCA str()-engolido.
     (tipos mistos e null-em-elemento corrompiam calado.)"""
     if not isinstance(records, list) or not records:
-        raise HierarchicalError("hierárquico espera uma lista NÃO-VAZIA de objetos (registros)")
+        raise HierarchicalError(
+            "hierárquico espera uma lista NÃO-VAZIA de objetos (registros)"
+        )
     if not all(isinstance(r, dict) for r in records):
         raise HierarchicalError("hierárquico espera objetos (dict) em cada registro")
-    if depth > _MAX_DEPTH:                       # auditoria escape: objeto puro/alternância também capa
+    if depth > _MAX_DEPTH:  # auditoria escape: objeto puro/alternância também capa
         raise HierarchicalError(
             f"profundidade estrutural excede o limite de {_MAX_DEPTH} níveis (objetos+arrays)"
         )
-    keys = []                                    # união preservando ordem de aparição
+    keys = []  # união preservando ordem de aparição
     for r in records:
         for k in r:
             if not isinstance(k, str):
-                _esc_name(k)                     # o erro TIPADO da chave (D_json), ANTES de
-            if k not in keys:                    # qualquer join/split de telemetria ou schema
+                _esc_name(k)  # o erro TIPADO da chave (D_json), ANTES de
+            if k not in keys:  # qualquer join/split de telemetria ou schema
                 keys.append(k)
     nodes = []
     for k in keys:
         present = [r[k] for r in records if k in r]
-        optional = len(present) < len(records)   # deduzido do dado (como todo o header)
+        optional = len(present) < len(records)  # deduzido do dado (como todo o header)
         # `rotulo` é o nome PARA MENSAGEM DE ERRO, e nem sempre é o nome do campo: a raiz
         # não-dict é embrulhada em `[{"": data}]` (envelope `#V`), então uma lista solta
         # chega aqui com a chave `""` igualzinho a `{"": [...]}`, que é coluna de nome
@@ -330,7 +349,7 @@ def _field_node(name, present: list, optional: bool, depth: int = 0, rotulo=...)
     kinds = {_kind_of(v) for v in present}
     has_null = "null" in kinds
     non_null = kinds - {"null"}
-    masked = optional or has_null                    # def-mask cobre AUSENTE ('-') e NULL ('0')
+    masked = optional or has_null  # def-mask cobre AUSENTE ('-') e NULL ('0')
     # ESCALAR denso-com-nulos (2026-08-28, divergência #6): nulo não é ausência. A
     # chave presente em TODAS as linhas com algum `None` ganha a element-mask
     # 2-estados ('.'/'0'), a MESMA dos arrays, em vez da mask 3-estados de campo
@@ -339,7 +358,7 @@ def _field_node(name, present: list, optional: bool, depth: int = 0, rotulo=...)
     # 3-estados de sempre, nulos inclusos. tickets/BUG-VIEW-NULO-NO-HIERARQUICO.md
     e_null_denso = (not optional) and has_null
     present_nn = [v for v in present if v is not None]
-    if not non_null:                                 # só-null-quando-presente → escalar vazio
+    if not non_null:  # só-null-quando-presente → escalar vazio
         if e_null_denso:
             return ("scalar", name, False, None, True, "s")
         return ("scalar", name, masked, None, False, "s")
@@ -349,17 +368,35 @@ def _field_node(name, present: list, optional: bool, depth: int = 0, rotulo=...)
         )
     kind = non_null.pop()
     if kind == "object":
-        return ("object", name, masked, _derive_schema(present_nn, depth + 1), False, "s")
+        return (
+            "object",
+            name,
+            masked,
+            _derive_schema(present_nn, depth + 1),
+            False,
+            "s",
+        )
     if kind == "array":
         elems = [e for arr in present_nn for e in arr]
         return _array_node(name, masked, elems, depth + 1, rotulo)
     if e_null_denso:
         return ("scalar", name, False, None, True, _scalar_type(present_nn, rotulo))
-    return ("scalar", name, masked, None, False, _scalar_type(present_nn, rotulo))        # P2: tipo do campo
+    return (
+        "scalar",
+        name,
+        masked,
+        None,
+        False,
+        _scalar_type(present_nn, rotulo),
+    )  # P2: tipo do campo
 
 
-_MAX_DEPTH = 128         # cap de profundidade estrutural TOTAL — objetos E arrays, encode E parse
-_MAX_ARRAY_DEPTH = _MAX_DEPTH   # alias histórico (P4a); auditoria do escape unificou o contador:
+_MAX_DEPTH = (
+    128  # cap de profundidade estrutural TOTAL — objetos E arrays, encode E parse
+)
+_MAX_ARRAY_DEPTH = (
+    _MAX_DEPTH  # alias histórico (P4a); auditoria do escape unificou o contador:
+)
 # objeto puro não tinha cap (RecursionError cru a ~497) e alternância array/objeto EVADIA o cap
 # por-array (RecursionError cru a ~331 com o limite nunca disparando). Um contador TOTAL fecha os 3.
 
@@ -369,18 +406,20 @@ def _array_node(name, masked, elems, depth=0, rotulo=...):
     Elemento-array → kind 'arr_arrays', cujo `kids` é o nó ANÔNIMO (name='') do nível interno —
     o count recursivo: cada nível de aninhamento tem sua própria coluna de counts (+emask).
     `depth` é a profundidade estrutural TOTAL (objetos+arrays), não só de arrays."""
-    if depth > _MAX_DEPTH:                           # fail-loud tipado, não RecursionError
+    if depth > _MAX_DEPTH:  # fail-loud tipado, não RecursionError
         raise HierarchicalError(
             f"profundidade estrutural excede o limite de {_MAX_DEPTH} níveis (objetos+arrays)"
         )
-    elem_null = any(e is None for e in elems)        # P3b: element-mask DESTE nível
+    elem_null = any(e is None for e in elems)  # P3b: element-mask DESTE nível
     elems_nn = [e for e in elems if e is not None]
     ekinds = {_kind_of(e) for e in elems_nn}
     if len(ekinds) > 1:
         raise HierarchicalError(
             f"array {name!r} com elementos de tipos mistos {ekinds} — {_P5_HINT}"
         )
-    if elems_nn and next(iter(ekinds)) == "array":   # P4a: elemento é ARRAY → nível interno
+    if (
+        elems_nn and next(iter(ekinds)) == "array"
+    ):  # P4a: elemento é ARRAY → nível interno
         subs = [x for e in elems_nn for x in e]
         inner = _array_node("", False, subs, depth + 1)
         return ("arr_arrays", name, masked, inner, elem_null, "s")
@@ -392,8 +431,14 @@ def _array_node(name, masked, elems, depth=0, rotulo=...):
                 "(colidiria com array de escalares no wire)"
             )
         return ("arr_objects", name, masked, kids, elem_null, "s")
-    return ("arr_scalars", name, masked, None, elem_null,
-            _scalar_type(elems_nn, name if rotulo is ... else rotulo))                                     # vazio/all-null aqui
+    return (
+        "arr_scalars",
+        name,
+        masked,
+        None,
+        elem_null,
+        _scalar_type(elems_nn, name if rotulo is ... else rotulo),
+    )  # vazio/all-null aqui
 
 
 def _sfx(lvl: int) -> str:
@@ -411,12 +456,12 @@ def _leaves(schema: list, prefix=()):
         if masked:
             out.append((p, "mask"))
         if kind == "scalar":
-            if elem_null:                            # denso-com-nulos: emask ANTES do dado
+            if elem_null:  # denso-com-nulos: emask ANTES do dado
                 out.append((p, "emask"))
             out.append((p, "scalar"))
         elif kind == "object":
             out += _leaves(kids, p)
-        else:                                        # arr_* : recursão por NÍVEL (P4a)
+        else:  # arr_* : recursão por NÍVEL (P4a)
             _array_leaves(node, p, 0, out)
     return out
 
@@ -425,13 +470,13 @@ def _array_leaves(node, p, lvl, out):
     """Colunas de um nível de array: count → emask? → (folhas | filhos | nível interno)."""
     kind, _name, _masked, kids, elem_null, _stype = node
     out.append((p, "count" + _sfx(lvl)))
-    if elem_null:                                    # P3b: element-mask DESTE nível
+    if elem_null:  # P3b: element-mask DESTE nível
         out.append((p, "emask" + _sfx(lvl)))
     if kind == "arr_scalars":
         out.append((p, "arr_scalars"))
     elif kind == "arr_objects":
         out.extend(_leaves(kids, p))
-    else:                                            # arr_arrays: nível interno (P4a)
+    else:  # arr_arrays: nível interno (P4a)
         _array_leaves(kids, p, lvl + 1, out)
 
 
@@ -466,30 +511,43 @@ def _encode_root(data, so, nat=None) -> str:
         if not data:
             _mark(so, "D")
             if so is not None:
-                so.hier_info.update(n_records=0, n_cols=0, cols={"controle": 0, "dado": 0}, fields=[])
-            return f"{MAGIC}#D0\n"                                   # [] (lista vazia)
+                so.hier_info.update(
+                    n_records=0, n_cols=0, cols={"controle": 0, "dado": 0}, fields=[]
+                )
+            return f"{MAGIC}#D0\n"  # [] (lista vazia)
         if all(isinstance(r, dict) for r in data):
-            if any(data):                                            # ≥1 registro com campos
-                return _encode_dataset(data, so, nat)                # DATASET — intacto
+            if any(data):  # ≥1 registro com campos
+                return _encode_dataset(data, so, nat)  # DATASET — intacto
             _mark(so, "D")
             if so is not None:
-                so.hier_info.update(n_records=len(data), n_cols=0,
-                                    cols={"controle": 0, "dado": 0}, fields=[])
-            return f"{MAGIC}#D{len(data)}\n"                         # [{}]×N
-        if any(isinstance(r, dict) for r in data):                   # misto dict+valor
+                so.hier_info.update(
+                    n_records=len(data),
+                    n_cols=0,
+                    cols={"controle": 0, "dado": 0},
+                    fields=[],
+                )
+            return f"{MAGIC}#D{len(data)}\n"  # [{}]×N
+        if any(isinstance(r, dict) for r in data):  # misto dict+valor
             raise HierarchicalError(
-                "raiz lista MISTA (objetos e valores) — fora da classe (P5 union)")
-        return _encode_dataset([{"": data}], _mark(so, "V"), nat,
-                           anon=True).replace(MAGIC, MAGIC + "#V", 1)
+                "raiz lista MISTA (objetos e valores) — fora da classe (P5 union)"
+            )
+        return _encode_dataset([{"": data}], _mark(so, "V"), nat, anon=True).replace(
+            MAGIC, MAGIC + "#V", 1
+        )
     if isinstance(data, dict):
         if data:
-            return _encode_dataset([data], _mark(so, "O"), nat).replace(MAGIC, MAGIC + "#O", 1)
+            return _encode_dataset([data], _mark(so, "O"), nat).replace(
+                MAGIC, MAGIC + "#O", 1
+            )
         _mark(so, "E")
         if so is not None:
-            so.hier_info.update(n_records=1, n_cols=0, cols={"controle": 0, "dado": 0}, fields=[])
-        return MAGIC + "#E\n"                                        # {} = definição
-    return _encode_dataset([{"": data}], _mark(so, "V"), nat,
-                           anon=True).replace(MAGIC, MAGIC + "#V", 1)
+            so.hier_info.update(
+                n_records=1, n_cols=0, cols={"controle": 0, "dado": 0}, fields=[]
+            )
+        return MAGIC + "#E\n"  # {} = definição
+    return _encode_dataset([{"": data}], _mark(so, "V"), nat, anon=True).replace(
+        MAGIC, MAGIC + "#V", 1
+    )
 
 
 def _scalar_leaf_specs(schema, prefix=()):
@@ -505,11 +563,12 @@ def _scalar_leaf_specs(schema, prefix=()):
     return out
 
 
-def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
-                    anon: bool = False) -> str:
+def _encode_dataset(
+    records: list, side_outputs=None, nature_per_col=None, anon: bool = False
+) -> str:
     schema = _derive_schema(records, anon=anon)
     order = _leaves(schema)
-    if not order:                                # nenhuma coluna -> nº de registros irrepresentável
+    if not order:  # nenhuma coluna -> nº de registros irrepresentável
         # BORDA CONTAGEM-VAZIO (problema B): os registros TÊM campos, mas
         # TODAS as folhas são objetos-vazios (`{"a":{}}`, `{"a":{"b":{}}}`) — nenhuma coluna com N
         # entradas, logo o nº de registros é irrepresentável. `[]`/`[{}]` (raiz) já viram `#D`;
@@ -525,32 +584,42 @@ def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
     _emit_array(records, schema, (), cols)
 
     # nature (OTIMIZAÇÃO): mapa path→spec, só p/ folha scalar-STRING. Valida cedo.
-    nat_id = {}                                       # (path,'scalar') -> spec.wire_id (id no meta, ADR-0041)
-    nat_spec = {}                                     # (path,'scalar') -> spec
+    nat_id = {}  # (path,'scalar') -> spec.wire_id (id no meta, ADR-0041)
+    nat_spec = {}  # (path,'scalar') -> spec
     if nature_per_col:
-        stype_of = {p: st for (kind, p, st) in _scalar_leaf_specs(schema)}  # path -> stype
+        stype_of = {
+            p: st for (kind, p, st) in _scalar_leaf_specs(schema)
+        }  # path -> stype
         for path_str, spec in nature_per_col.items():
             path = tuple(path_str.split("/"))
             if (path, "scalar") not in cols:
                 raise HierarchicalError(
                     f"schema: {path_str!r} não é folha ESCALAR do dataset — "
-                    f"spec só aplica a coluna scalar-string (não objeto/array/inexistente)")
+                    f"spec só aplica a coluna scalar-string (não objeto/array/inexistente)"
+                )
             if stype_of.get(path) != "s":
                 raise HierarchicalError(
                     f"schema: {path_str!r} é coluna TIPADA (number/bool), não string — "
-                    f"spec aplica só a strings")
+                    f"spec aplica só a strings"
+                )
             nat_spec[(path, "scalar")] = spec
 
     def _body(key, child=None):
         """Body da coluna: nature (comprime + reusa codec flat) OU pipeline .8H normal."""
         if key in nat_spec and cols[key]:
             spec = nat_spec[key]
-            raw = [_unesc_leaf(x) for x in cols[key]]          # recupera valor original (des-escapa)
+            raw = [
+                _unesc_leaf(x) for x in cols[key]
+            ]  # recupera valor original (des-escapa)
             try:
-                fw = _encode_col(raw, schema=spec, stamp=False,  # '#TCF.8 :id\n<body>' (reusa flat)
-                                 side_outputs=child)             # telemetria; bytes IDÊNTICOS (ADR-0014)
-            except ValueError as ex:                           # spec não representa o valor (ex: LF
-                nat_id.pop(key, None)                          # no raw, que o flat não carrega) → piso
+                fw = _encode_col(
+                    raw,
+                    schema=spec,
+                    stamp=False,  # '#TCF.8 :id\n<body>' (reusa flat)
+                    side_outputs=child,
+                )  # telemetria; bytes IDÊNTICOS (ADR-0014)
+            except ValueError as ex:  # spec não representa o valor (ex: LF
+                nat_id.pop(key, None)  # no raw, que o flat não carrega) → piso
                 # SÓ ValueError: o `except Exception` daqui engoliu o TypeError do corte
                 # do nature= e o spec sumia CALADO — a classe exata de bug
                 # que o fail-loud do projeto existe pra impedir.
@@ -558,22 +627,37 @@ def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
                 # declarou o spec e a coluna sai sem ele. Piso por FLOOR (abaixo) NÃO
                 # avisa: paridade com .8/.8M, que ali só contam used=False.
                 import warnings
+
                 warnings.warn(
                     f"schema: spec {spec.name!r} descartado na coluna "
                     f"{'/'.join(key[0])!r} do .8H: valor nao representavel no codec "
-                    f"flat ({ex}); coluna emitida sem nature", UserWarning, stacklevel=2)
+                    f"flat ({ex}); coluna emitida sem nature",
+                    UserWarning,
+                    stacklevel=2,
+                )
                 if child is not None:
-                    child.nature_apply = {"val": {
-                        "spec": spec.name, "total": len(cols[key]), "compressible": 0,
-                        "apply_rate": 0.0, "by_status": {}, "used": False,
-                        "dropped": str(ex)}}
-                return _encode_col(cols[key], stamp=False)     # body ESCAPADO (idêntico ao caminho normal)
+                    child.nature_apply = {
+                        "val": {
+                            "spec": spec.name,
+                            "total": len(cols[key]),
+                            "compressible": 0,
+                            "apply_rate": 0.0,
+                            "by_status": {},
+                            "used": False,
+                            "dropped": str(ex),
+                        }
+                    }
+                return _encode_col(
+                    cols[key], stamp=False
+                )  # body ESCAPADO (idêntico ao caminho normal)
             hdr, _sep, body = fw.partition("\n")
             marker = "#TCF.8 :"
             if hdr.startswith(marker):
                 # O flat escolheu a nature cobrando um header de 11 B. Aqui o preço é
                 # menor, então o que venceu lá vence aqui com folga.
-                nat_id[key] = hdr[len(marker):]                # id auto-descritivo (registry no decode)
+                nat_id[key] = hdr[
+                    len(marker) :
+                ]  # id auto-descritivo (registry no decode)
                 return body
             # O flat DESCARTOU, e a conta dele não é a nossa: ele compara
             # `'#TCF.8 :id\n' + body` (11 B de header para o `data-iso`) contra o corpo
@@ -600,14 +684,18 @@ def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
             # e isso é refatoração do `.8H`, não desta linha.
             from tcf.natures.templated_checked import encode_value
 
-            corpo_orig = _encode_col(cols[key], stamp=False)   # ESCAPADO, o que se emitiria
-            corpo_nat = _encode_col([encode_value(spec, v)[0] for v in raw], stamp=False)
+            corpo_orig = _encode_col(
+                cols[key], stamp=False
+            )  # ESCAPADO, o que se emitiria
+            corpo_nat = _encode_col(
+                [encode_value(spec, v)[0] for v in raw], stamp=False
+            )
             n_nat = len(corpo_nat.encode("utf-8"))
             custo_meta = len(f":{n_nat}:{spec.wire_id}".encode("utf-8"))
             if n_nat + custo_meta < len(corpo_orig.encode("utf-8")):
                 nat_id[key] = spec.wire_id
                 return corpo_nat
-            nat_id.pop(key, None)                              # sem :id no meta
+            nat_id.pop(key, None)  # sem :id no meta
             return corpo_orig
         # stamp=False: uso INTERNO do encode como compressor de COLUNA. O header `#TCF.8` e'
         # do ARQUIVO, nao de cada coluna aninhada — o container .8H ja' carrega o contrato
@@ -617,13 +705,20 @@ def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
     # L1: encode por coluna (o compressor do core). Coluna vazia -> body vazio.
     if side_outputs is None:
         bodies = {key: _body(key) for key in order}
-    else:                                            # E3: canal de efeito colateral (aditivo;
-        from tcf.side_outputs import SideOutputs     # bytes IDÊNTICOS com ou sem side_outputs)
+    else:  # E3: canal de efeito colateral (aditivo;
+        from tcf.side_outputs import (
+            SideOutputs,
+        )  # bytes IDÊNTICOS com ou sem side_outputs)
+
         bodies, per_col, nat_acc = {}, {}, {}
         for key in order:
             child = SideOutputs()
-            bodies[key] = _body(key, child)          # nature-aware (bytes idênticos ao caminho normal)
-            if key not in nat_spec and cols[key]:    # telemetria L1 só nas colunas sem nature
+            bodies[key] = _body(
+                key, child
+            )  # nature-aware (bytes idênticos ao caminho normal)
+            if (
+                key not in nat_spec and cols[key]
+            ):  # telemetria L1 só nas colunas sem nature
                 _encode_col(cols[key], side_outputs=child, stamp=False)
             elif key in nat_spec and child.nature_apply:
                 # a telemetria que as OUTRAS famílias já dão (#15 da auditoria):
@@ -631,13 +726,14 @@ def _encode_dataset(records: list, side_outputs=None, nature_per_col=None,
                 stats = child.nature_apply["val"]
                 stats["used"] = key in nat_id
                 nat_acc["/".join(key[0])] = stats
-                child.nature_apply = None            # não duplicar no per_col
+                child.nature_apply = None  # não duplicar no per_col
             per_col["/".join(key[0]) + ":" + key[1]] = child
         side_outputs.per_col = per_col
         if nat_acc:
             side_outputs.nature_apply = nat_acc
-        ctrl = sum(1 for _p, k in order
-                   if k == "mask" or k.startswith(("count", "emask")))
+        ctrl = sum(
+            1 for _p, k in order if k == "mask" or k.startswith(("count", "emask"))
+        )
         side_outputs.hier_info = {
             **(side_outputs.hier_info or {}),
             "root_kind": (side_outputs.hier_info or {}).get("root_kind", "dataset"),
@@ -664,28 +760,32 @@ def _emit_row(obj: dict, children: list, prefix: tuple, cols: dict):
         if name not in obj:
             if not masked:
                 raise HierarchicalError(f"campo obrigatório ausente {p}")
-            cols[(p, "mask")].append("-")                          # AUSENTE: nada nas colunas de dado
+            cols[(p, "mask")].append("-")  # AUSENTE: nada nas colunas de dado
             continue
         v = obj[name]
-        if v is None:                                              # NULL (P3a): máscara '0', sem corpo
-            if kind == "scalar" and elem_null:                     # denso-com-nulos: emask 2-estados
+        if v is None:  # NULL (P3a): máscara '0', sem corpo
+            if kind == "scalar" and elem_null:  # denso-com-nulos: emask 2-estados
                 cols[(p, "emask")].append("0")
                 continue
-            if not masked:                                         # derive marca masked se há null — guarda
+            if not masked:  # derive marca masked se há null — guarda
                 raise HierarchicalError(f"null inesperado em {p}")
             cols[(p, "mask")].append("0")
             continue
         if masked:
-            cols[(p, "mask")].append(".")                          # PRESENTE (valor não-nulo)
+            cols[(p, "mask")].append(".")  # PRESENTE (valor não-nulo)
         if kind == "scalar":
             if isinstance(v, (dict, list)):
-                raise HierarchicalError(f"tipo divergente em {p}: esperava escalar, veio {type(v).__name__}")
+                raise HierarchicalError(
+                    f"tipo divergente em {p}: esperava escalar, veio {type(v).__name__}"
+                )
             if elem_null:
-                cols[(p, "emask")].append(".")                     # presente na coluna densa
-            cols[(p, "scalar")].append(_enc_scalar(v, stype))      # P2: str/number(json)/bool
+                cols[(p, "emask")].append(".")  # presente na coluna densa
+            cols[(p, "scalar")].append(
+                _enc_scalar(v, stype)
+            )  # P2: str/number(json)/bool
         elif kind == "object":
-            _emit_row(v, kids, p, cols)                            # inline (1:1); valida dict dentro
-        else:                                                      # arr_* (P4a: recursivo por nível)
+            _emit_row(v, kids, p, cols)  # inline (1:1); valida dict dentro
+        else:  # arr_* (P4a: recursivo por nível)
             _emit_array_value(v, node, p, 0, cols)
 
 
@@ -696,9 +796,11 @@ def _emit_array_value(v, node, p: tuple, lvl: int, cols: dict):
         raise HierarchicalError(f"tipo divergente em {p}: esperava array (nível {lvl})")
     cols[(p, "count" + _sfx(lvl))].append(str(len(v)))
     for e in v:
-        if e is None:                                              # P3b: null DESTE nível → emask '0'
+        if e is None:  # P3b: null DESTE nível → emask '0'
             if not elem_null:
-                raise HierarchicalError(f"null inesperado em elemento de {p} (nível {lvl})")
+                raise HierarchicalError(
+                    f"null inesperado em elemento de {p} (nível {lvl})"
+                )
             cols[(p, "emask" + _sfx(lvl))].append("0")
             continue
         if elem_null:
@@ -706,12 +808,16 @@ def _emit_array_value(v, node, p: tuple, lvl: int, cols: dict):
         if kind == "arr_scalars":
             if isinstance(e, (dict, list)):
                 raise HierarchicalError(f"elemento não-escalar em {p}")
-            cols[(p, "arr_scalars")].append(_enc_scalar(e, stype))  # P2: tipo do elemento
+            cols[(p, "arr_scalars")].append(
+                _enc_scalar(e, stype)
+            )  # P2: tipo do elemento
         elif kind == "arr_objects":
             if not isinstance(e, dict):
-                raise HierarchicalError(f"elemento não-objeto em array {p}: {type(e).__name__}")
-            _emit_row(e, kids, p, cols)                            # bloco filho
-        else:                                                      # arr_arrays: desce um nível (P4a)
+                raise HierarchicalError(
+                    f"elemento não-objeto em array {p}: {type(e).__name__}"
+                )
+            _emit_row(e, kids, p, cols)  # bloco filho
+        else:  # arr_arrays: desce um nível (P4a)
             _emit_array_value(e, kids, p, lvl + 1, cols)
 
 
@@ -723,11 +829,15 @@ def _build_meta(schema: list, bodies: dict, order: list, nat_id=None) -> str:
     def sz(path, kind):  # última folha DFS omite size (L3) — SÓ colunas de DADO
         return "" if (path, kind) == last else f":{len(bodies[(path, kind)].encode())}"
 
-    def csz(path, kind):  # colunas de CONTROLE (mask/emask/count) NUNCA omitem (auditoria F1:
+    def csz(
+        path, kind
+    ):  # colunas de CONTROLE (mask/emask/count) NUNCA omitem (auditoria F1:
         return f":{len(bodies[(path, kind)].encode())}"  # obj vazio mascarado punha mask como última folha
 
-    def dsz(path, kind, stype):  # coluna de DADO: string pode omitir (última); TIPADA sempre :size+tag
-        if (path, kind) in nat_id:                        # nature: `:size:id` (força size; não omite)
+    def dsz(
+        path, kind, stype
+    ):  # coluna de DADO: string pode omitir (última); TIPADA sempre :size+tag
+        if (path, kind) in nat_id:  # nature: `:size:id` (força size; não omite)
             return f"{csz(path, kind)}:{nat_id[(path, kind)]}"
         return sz(path, kind) if stype == "s" else f"{csz(path, kind)}{stype}"
 
@@ -740,27 +850,31 @@ def _build_meta(schema: list, bodies: dict, order: list, nat_id=None) -> str:
             return f"#{c}{em}[]{dsz(p, 'arr_scalars', stype)}"
         if kind == "arr_objects":
             return f"#{c}{em}[{emit(kids, p)}]"
-        return f"#{c}{em}[{arr_meta(kids, p, lvl + 1)}]"           # arr_arrays: nível interno
+        return f"#{c}{em}[{arr_meta(kids, p, lvl + 1)}]"  # arr_arrays: nível interno
 
     def emit(children, prefix):
         parts = []
         for node in children:
             kind, name, masked, kids, elem_null, stype = node
             p = prefix + (name,)
-            head = _esc_name(name)                                 # nome ESCAPADO (inclui '?' agora)
+            head = _esc_name(name)  # nome ESCAPADO (inclui '?' agora)
             if masked:
-                head += "?" + csz(p, "mask")                       # '?:msize' (controle: nunca omite)
+                head += "?" + csz(p, "mask")  # '?:msize' (controle: nunca omite)
             if kind == "scalar":
-                if elem_null:                                      # denso-com-nulos: '?0:emsize'
-                    head += "?0" + csz(p, "emask")                 # (o '0' é o char de nulo da máscara)
-                parts.append(f"{head}{dsz(p, 'scalar', stype)}")   # P2: tag n/b após size (ou string)
+                if elem_null:  # denso-com-nulos: '?0:emsize'
+                    head += "?0" + csz(
+                        p, "emask"
+                    )  # (o '0' é o char de nulo da máscara)
+                parts.append(
+                    f"{head}{dsz(p, 'scalar', stype)}"
+                )  # P2: tag n/b após size (ou string)
             elif kind == "object":
                 parts.append(f"{head}{{{emit(kids, p)}}}")
-            else:                                                  # arr_* (P4a: recursivo)
+            else:  # arr_* (P4a: recursivo)
                 parts.append(f"{head}{arr_meta(node, p, 0)}")
         return ",".join(parts)
 
-    return _rstrip_closes(emit(schema, ()))   # omit-closes (L3)
+    return _rstrip_closes(emit(schema, ()))  # omit-closes (L3)
 
 
 def _rstrip_closes(s: str) -> str:
@@ -774,7 +888,7 @@ def _rstrip_closes(s: str) -> str:
         while k > 0 and s[k - 1] == "\\":
             nb += 1
             k -= 1
-        if nb % 2 == 1:   # ímpar = o closer está escapado (pertence ao nome)
+        if nb % 2 == 1:  # ímpar = o closer está escapado (pertence ao nome)
             break
         end -= 1
     return s[:end]
@@ -782,7 +896,7 @@ def _rstrip_closes(s: str) -> str:
 
 def _parse_meta(meta: str):
     order, i, n = [], 0, len(meta)
-    nat_cols = {}                                          # (path,'scalar') -> nature id
+    nat_cols = {}  # (path,'scalar') -> nature id
 
     def nm(stop):
         # escape-aware: um char precedido de '\' NUNCA termina o token (nome escapado);
@@ -803,34 +917,34 @@ def _parse_meta(meta: str):
             v = int(tok)
         except ValueError:
             raise HierarchicalError(f"size/count invalido no header: {tok!r}")
-        if v < 0:                                         # size negativo = corrupção (auditoria)
+        if v < 0:  # size negativo = corrupção (auditoria)
             raise HierarchicalError(f"size negativo no header: {v}")
         return v
 
-    def _digits():                                        # lê '-'? dígitos ASCII (para em delim OU tag)
+    def _digits():  # lê '-'? dígitos ASCII (para em delim OU tag)
         nonlocal i
         j = i
         if i < n and meta[i] == "-":
             i += 1
-        while i < n and "0" <= meta[i] <= "9":            # ASCII estrito (não dígito unicode)
+        while i < n and "0" <= meta[i] <= "9":  # ASCII estrito (não dígito unicode)
             i += 1
         return meta[j:i]
 
-    def size():                                            # size REGULAR (só dígitos → tag pode seguir)
+    def size():  # size REGULAR (só dígitos → tag pode seguir)
         nonlocal i
         if i < n and meta[i] == ":":
             i += 1
             return _to_size(_digits())
         return None
 
-    def msize():                                          # size da MÁSCARA (controle; sempre presente)
+    def msize():  # size da MÁSCARA (controle; sempre presente)
         nonlocal i
         if not (i < n and meta[i] == ":"):
             raise HierarchicalError("'?' sem tamanho de máscara (:msize)")
         i += 1
         return _to_size(_digits())
 
-    def stag():                                           # P2: tag de tipo após size de DADO
+    def stag():  # P2: tag de tipo após size de DADO
         # n/b = tag; delimitador estrutural OU fim = string (sem tag); QUALQUER outro char = corrupção
         # (revisão owner: 'x:<size>x' reinterpretava o 'x' como campo e decodava [] calado).
         nonlocal i
@@ -842,14 +956,16 @@ def _parse_meta(meta: str):
             return c
         if c in ",]}":
             return "s"
-        raise HierarchicalError(f"tag de tipo desconhecida {c!r} após size (esperava n/b ou delimitador)")
+        raise HierarchicalError(
+            f"tag de tipo desconhecida {c!r} após size (esperava n/b ou delimitador)"
+        )
 
-    def snat():                                           # nature: ':id' após size de DADO scalar-string
+    def snat():  # nature: ':id' após size de DADO scalar-string
         nonlocal i
         if i < n and meta[i] == ":":
             i += 1
             j = i
-            while i < n and meta[i] not in ",]}":         # id vai até o delimitador de coluna
+            while i < n and meta[i] not in ",]}":  # id vai até o delimitador de coluna
                 i += 1
             nid = meta[j:i]
             if not nid:
@@ -862,54 +978,54 @@ def _parse_meta(meta: str):
         Devolve nó ANÔNIMO (name=''), que o chamador re-nomeia. `lvl` = nível de ARRAY
         (sufixo das colunas); `depth` = profundidade estrutural TOTAL (o cap)."""
         nonlocal i
-        if depth > _MAX_DEPTH:                        # header hostil não estoura pilha (cap TOTAL)
+        if depth > _MAX_DEPTH:  # header hostil não estoura pilha (cap TOTAL)
             raise HierarchicalError(
                 f"profundidade estrutural excede o limite de {_MAX_DEPTH} níveis (objetos+arrays)"
             )
-        i += 1                                        # consome '#'
+        i += 1  # consome '#'
         order.append((p, "count" + _sfx(lvl), size()))
         elem_null = False
-        if i < n and meta[i] == "?":                  # P3b: element-mask DESTE nível
+        if i < n and meta[i] == "?":  # P3b: element-mask DESTE nível
             elem_null = True
             i += 1
             order.append((p, "emask" + _sfx(lvl), msize()))
         if not (i < n and meta[i] == "["):
             raise HierarchicalError(f"esperava '[' após '#' em {p}")
         i += 1
-        if i < n and meta[i] == "]":                  # array de escalares
+        if i < n and meta[i] == "]":  # array de escalares
             i += 1
             order.append((p, "arr_scalars", size()))
             return ("arr_scalars", "", False, None, elem_null, stag())
-        if i >= n or meta[i] == ",":                  # `[` omit-closed = escalares string
+        if i >= n or meta[i] == ",":  # `[` omit-closed = escalares string
             order.append((p, "arr_scalars", None))
             return ("arr_scalars", "", False, None, elem_null, "s")
-        if meta[i] == "#":                            # P4a: elemento é ARRAY (nível interno)
+        if meta[i] == "#":  # P4a: elemento é ARRAY (nível interno)
             inner = parse_array(p, lvl + 1, depth + 1)
             if i < n and meta[i] == "]":
                 i += 1
-            elif i < n:                               # auditoria: ']' deletado NÃO passa calado
+            elif i < n:  # auditoria: ']' deletado NÃO passa calado
                 raise HierarchicalError(f"esperava ']' fechando nível de array em {p}")
             return ("arr_arrays", "", False, inner, elem_null, "s")
-        kids = seq("]", p, depth + 1)                 # array de objetos
+        kids = seq("]", p, depth + 1)  # array de objetos
         if i < n and meta[i] == "]":
             i += 1
         return ("arr_objects", "", False, kids, elem_null, "s")
 
     def seq(closer, prefix, depth=0):
         nonlocal i
-        if depth > _MAX_DEPTH:                            # cap TOTAL também no parse de objetos
+        if depth > _MAX_DEPTH:  # cap TOTAL também no parse de objetos
             raise HierarchicalError(
                 f"profundidade estrutural excede o limite de {_MAX_DEPTH} níveis (objetos+arrays)"
             )
         nodes = []
-        seen = set()                                      # auditoria P4a: duplicado descartava coluna calado
+        seen = set()  # auditoria P4a: duplicado descartava coluna calado
         while i < n and (closer is None or meta[i] != closer):
             while i < n and meta[i] in " ,":
                 i += 1
             if i >= n or (closer and meta[i] == closer):
                 break
             raw = nm(",[]{}:#?")
-            if raw == "":                                 # TOKEN vazio = corrupção (auditoria)
+            if raw == "":  # TOKEN vazio = corrupção (auditoria)
                 raise HierarchicalError("nome de campo vazio no header")
             # o sentinela acima é do TOKEN CRU; o nome vazio LEGÍTIMO (`{"": v}`, D_json) chega
             # como `\z` — inemitível por dado (o `\` de dado vem dobrado) → sentinela preservado.
@@ -921,29 +1037,33 @@ def _parse_meta(meta: str):
             masked = e_null = False
             if i < n and meta[i] == "?":
                 i += 1
-                if i < n and meta[i] == "0":              # '?0': ESCALAR denso-com-nulos
-                    i += 1                                # (emask 2-estados; só folha escalar)
+                if i < n and meta[i] == "0":  # '?0': ESCALAR denso-com-nulos
+                    i += 1  # (emask 2-estados; só folha escalar)
                     e_null = True
                     order.append((p, "emask", msize()))
-                else:                                     # '?': campo OPCIONAL (mask 3-estados)
+                else:  # '?': campo OPCIONAL (mask 3-estados)
                     masked = True
                     order.append((p, "mask", msize()))
-            if i < n and meta[i] == "#":                  # array (recursivo por nível — P4a)
-                if e_null:                                # parse FECHADO: '?0' fora de folha escalar
-                    raise HierarchicalError(f"'?0' (emask escalar) em campo array {name!r}")
+            if i < n and meta[i] == "#":  # array (recursivo por nível — P4a)
+                if e_null:  # parse FECHADO: '?0' fora de folha escalar
+                    raise HierarchicalError(
+                        f"'?0' (emask escalar) em campo array {name!r}"
+                    )
                 a = parse_array(p, 0, depth + 1)
                 nodes.append((a[0], name, masked, a[3], a[4], a[5]))
-            elif i < n and meta[i] == "{":               # objeto 1:1
+            elif i < n and meta[i] == "{":  # objeto 1:1
                 if e_null:
-                    raise HierarchicalError(f"'?0' (emask escalar) em campo objeto {name!r}")
+                    raise HierarchicalError(
+                        f"'?0' (emask escalar) em campo objeto {name!r}"
+                    )
                 i += 1
                 kids = seq("}", p, depth + 1)
                 if i < n and meta[i] == "}":
                     i += 1
                 nodes.append(("object", name, masked, kids, False, "s"))
-            else:                                         # escalar
+            else:  # escalar
                 order.append((p, "scalar", size()))
-                nid = snat()                              # nature id opcional (':id' após size)
+                nid = snat()  # nature id opcional (':id' após size)
                 if nid is not None:
                     nat_cols[(p, "scalar")] = nid
                     nodes.append(("scalar", name, masked, None, e_null, "s"))
@@ -963,12 +1083,12 @@ def _find_stype(schema, path, kind):
         rest = path[1:]
         if not rest:
             cur = node
-            while cur[0] == "arr_arrays":               # folha de dado vive no nível mais interno
+            while cur[0] == "arr_arrays":  # folha de dado vive no nível mais interno
                 cur = cur[3]
             return cur[5] if cur[0] in ("scalar", "arr_scalars") else "s"
         if nkind == "object" or nkind == "arr_objects":
             return _find_stype(kids, rest, kind)
-        if nkind == "arr_arrays":                        # objetos dentro de níveis internos
+        if nkind == "arr_arrays":  # objetos dentro de níveis internos
             cur = kids
             while cur[0] == "arr_arrays":
                 cur = cur[3]
@@ -995,42 +1115,49 @@ def decode_hierarchical(tcf_text: str, *, max_length: int | None = None):
             "foi reescrito no caminho (tipicamente transporte convertendo LF em CRLF). "
             "Transfira em modo binario, ou remova os CR antes de decodificar."
         )
-    resto = tcf_text[len(MAGIC):]
-    if resto.startswith("#"):                        # P4b: raiz discriminada (posição era fail-loud)
+    resto = tcf_text[len(MAGIC) :]
+    if resto.startswith("#"):  # P4b: raiz discriminada (posição era fail-loud)
         kind = resto[1:2]
-        if kind == "D":                              # dataset sem colunas: []·[{}]×N
+        if kind == "D":  # dataset sem colunas: []·[{}]×N
             linha, _sep, sobra = resto[2:].partition("\n")
             if not linha or not linha.isascii() or not linha.isdigit():
                 raise HierarchicalError(f"contagem inválida em #D: {linha!r}")
             if sobra:
-                raise HierarchicalError(f"{len(sobra)} bytes após #D — blob adulterado?")
+                raise HierarchicalError(
+                    f"{len(sobra)} bytes após #D — blob adulterado?"
+                )
             total = int(linha)
             check_max_length(total, max_length)
             return [dict() for _ in range(total)]
-        if kind == "E":                              # {} na raiz (definição)
+        if kind == "E":  # {} na raiz (definição)
             if resto[2:] not in ("", "\n"):
-                raise HierarchicalError(f"bytes após #E — blob adulterado? {resto[2:]!r}")
+                raise HierarchicalError(
+                    f"bytes após #E — blob adulterado? {resto[2:]!r}"
+                )
             return {}
-        if kind == "O":                              # objeto único (dataset de 1, desembrulhado)
+        if kind == "O":  # objeto único (dataset de 1, desembrulhado)
             recs = _decode_dataset(MAGIC + resto[2:], max_length)
             if len(recs) != 1:
                 raise HierarchicalError(
-                    f"#O (objeto único) com {len(recs)} registros — blob adulterado?")
+                    f"#O (objeto único) com {len(recs)} registros — blob adulterado?"
+                )
             return recs[0]
-        if kind == "V":                              # valor via envelope [{"": V}]
+        if kind == "V":  # valor via envelope [{"": V}]
             recs = _decode_dataset(MAGIC + resto[2:], max_length)
             if len(recs) != 1 or list(recs[0].keys()) != [""]:
                 raise HierarchicalError(
-                    f"#V (envelope) não-canônico ({len(recs)} registro(s)) — blob adulterado?")
+                    f"#V (envelope) não-canônico ({len(recs)} registro(s)) — blob adulterado?"
+                )
             return recs[0][""]
         raise HierarchicalError(
-            f"root-kind desconhecido '#{kind}' — versão mais nova ou blob adulterado")
+            f"root-kind desconhecido '#{kind}' — versão mais nova ou blob adulterado"
+        )
     return _decode_dataset(tcf_text, max_length)
 
 
 def _decode_dataset(tcf_text: str, max_length: int) -> list:
     line1 = tcf_text.split("\n", 1)[0]
-    schema, order, nat_cols = _parse_meta(line1[len(MAGIC):])
+    schema, order, nat_cols = _parse_meta(line1[len(MAGIC) :])
     if not order:
         raise HierarchicalError("header hierárquico sem colunas")
     # size OMITIDO só é válido na ÚLTIMA coluna (auditoria: size-None-no-meio lia bytes repetidos)
@@ -1040,31 +1167,42 @@ def _decode_dataset(tcf_text: str, max_length: int) -> list:
     # canonicidade da ÚLTIMA coluna (auditoria P4a): DADO string com size EXPLÍCITO é inemitível
     # (o encoder omite; size aqui = meta truncado que perdeu a tag → int viraria string CALADO)
     lp, lk, lsize = order[-1]
-    if (lsize is not None and lk in ("scalar", "arr_scalars")
-            and (lp, lk) not in nat_cols                      # nature'd força size (não é truncamento)
-            and _find_stype(schema, lp, lk) == "s"):
+    if (
+        lsize is not None
+        and lk in ("scalar", "arr_scalars")
+        and (lp, lk) not in nat_cols  # nature'd força size (não é truncamento)
+        and _find_stype(schema, lp, lk) == "s"
+    ):
         raise HierarchicalError(
             f"última coluna {lk} string com size explícito em {lp} — meta não-canônico (truncado?)"
         )
-    raw = tcf_text[len(line1) + 1:].encode("utf-8")
+    raw = tcf_text[len(line1) + 1 :].encode("utf-8")
     cols, off = {}, 0
     for path, kind, size in order:
         try:
             if size is not None:
                 if off + size > len(raw):
-                    raise HierarchicalError(f"size {size} excede o corpo em {path} (blob truncado?)")
-                body = raw[off:off + size].decode()
+                    raise HierarchicalError(
+                        f"size {size} excede o corpo em {path} (blob truncado?)"
+                    )
+                body = raw[off : off + size].decode()
                 off += size
             else:
                 body = raw[off:].decode()
-        except UnicodeDecodeError as e:                     # size fatia char multibyte (auditoria)
-            raise HierarchicalError(f"size fatia char UTF-8 em {path} (blob corrompido?): {e}")
+        except UnicodeDecodeError as e:  # size fatia char multibyte (auditoria)
+            raise HierarchicalError(
+                f"size fatia char UTF-8 em {path} (blob corrompido?): {e}"
+            )
         try:
-            if (path, kind) in nat_cols:                    # nature: decode via wire flat
+            if (path, kind) in nat_cols:  # nature: decode via wire flat
                 if body:
                     wire = "#TCF.8 :" + nat_cols[(path, kind)] + "\n" + body
-                    raw_vals = _decode_col(wire, max_length=max_length)            # flat auto-resolve o spec pelo registry
-                    cols[(path, kind)] = [_esc_leaf(v) for v in raw_vals]  # re-escapa p/ _dec_scalar
+                    raw_vals = _decode_col(
+                        wire, max_length=max_length
+                    )  # flat auto-resolve o spec pelo registry
+                    cols[(path, kind)] = [
+                        _esc_leaf(v) for v in raw_vals
+                    ]  # re-escapa p/ _dec_scalar
                 else:
                     cols[(path, kind)] = []
             else:
@@ -1079,20 +1217,33 @@ def _decode_dataset(tcf_text: str, max_length: int) -> list:
                         check_max_length(total, max_length)
                         vals[i] = count
                 cols[(path, kind)] = vals
-        except Exception as e:                              # QUALQUER coluna corrompida = fail-loud tipado
-            grupo = ("controle" if (kind == "mask" or kind.startswith("count")
-                                    or kind.startswith("emask")) else "dado")
-            raise HierarchicalError(f"coluna de {grupo} {kind} corrompida em {path}: {e}")
-    if order[-1][2] is not None and off != len(raw):        # bytes residuais = blob adulterado (auditoria)
+        except Exception as e:  # QUALQUER coluna corrompida = fail-loud tipado
+            grupo = (
+                "controle"
+                if (
+                    kind == "mask"
+                    or kind.startswith("count")
+                    or kind.startswith("emask")
+                )
+                else "dado"
+            )
+            raise HierarchicalError(
+                f"coluna de {grupo} {kind} corrompida em {path}: {e}"
+            )
+    if order[-1][2] is not None and off != len(
+        raw
+    ):  # bytes residuais = blob adulterado (auditoria)
         raise HierarchicalError(
             f"{len(raw) - off} bytes não referenciados após a última coluna — blob adulterado?"
         )
     cur = {key: 0 for key in cols}
-    total = len(cols[(order[0][0], order[0][1])])           # 1ª coluna = 1 entrada por registro-raiz
-    if total == 0:                                          # encoder exige ≥1 registro (auditoria: corpo perdido)
+    total = len(
+        cols[(order[0][0], order[0][1])]
+    )  # 1ª coluna = 1 entrada por registro-raiz
+    if total == 0:  # encoder exige ≥1 registro (auditoria: corpo perdido)
         raise HierarchicalError("frame vazio — nenhum registro (blob truncado?)")
     result = [_read_object(schema, (), cols, cur) for _ in range(total)]
-    for key, vals in cols.items():                          # toda coluna deve exaurir (frame consistente)
+    for key, vals in cols.items():  # toda coluna deve exaurir (frame consistente)
         if cur[key] != len(vals):
             raise HierarchicalError(
                 f"coluna {key} não exaurida ({cur[key]}/{len(vals)}) — frame inconsistente"
@@ -1108,24 +1259,26 @@ def _read_object(children: list, prefix: tuple, cols: dict, cur: dict) -> dict:
         if masked:
             m = _take(cols, cur, (p, "mask"))
             if m == "-":
-                continue                                    # chave OMITIDA (ausente)
-            if m == "0":                                    # NULL (P3a) — não lê corpo/filhos
+                continue  # chave OMITIDA (ausente)
+            if m == "0":  # NULL (P3a) — não lê corpo/filhos
                 obj[name] = None
                 continue
             if m != ".":
                 raise HierarchicalError(f"máscara inválida {m!r} em {p}")
         if kind == "scalar":
-            if elem_null:                                   # denso-com-nulos: emask 2-estados
+            if elem_null:  # denso-com-nulos: emask 2-estados
                 m = _take(cols, cur, (p, "emask"))
                 if m == "0":
                     obj[name] = None
                     continue
-                if m != ".":                                # espelho exato do _read_array
+                if m != ".":  # espelho exato do _read_array
                     raise HierarchicalError(f"element-mask inválida {m!r} em {p}")
-            obj[name] = _dec_scalar(_take(cols, cur, (p, "scalar")), stype)   # P2: str/number/bool
+            obj[name] = _dec_scalar(
+                _take(cols, cur, (p, "scalar")), stype
+            )  # P2: str/number/bool
         elif kind == "object":
             obj[name] = _read_object(kids, p, cols, cur)
-        else:                                               # arr_* (P4a: recursivo por nível)
+        else:  # arr_* (P4a: recursivo por nível)
             obj[name] = _read_array(node, p, 0, cols, cur)
     return obj
 
@@ -1136,18 +1289,20 @@ def _read_array(node, p: tuple, lvl: int, cols: dict, cur: dict) -> list:
     k = _take(cols, cur, (p, "count" + _sfx(lvl)))
     out = []
     for _ in range(k):
-        if elem_null:                                       # P3b: element-mask DESTE nível
+        if elem_null:  # P3b: element-mask DESTE nível
             m = _take(cols, cur, (p, "emask" + _sfx(lvl)))
             if m == "0":
                 out.append(None)
                 continue
             if m != ".":
-                raise HierarchicalError(f"element-mask inválida {m!r} em {p} (nível {lvl})")
+                raise HierarchicalError(
+                    f"element-mask inválida {m!r} em {p} (nível {lvl})"
+                )
         if kind == "arr_scalars":
             out.append(_dec_scalar(_take(cols, cur, (p, "arr_scalars")), stype))
         elif kind == "arr_objects":
             out.append(_read_object(kids, p, cols, cur))
-        else:                                               # arr_arrays: desce um nível (P4a)
+        else:  # arr_arrays: desce um nível (P4a)
             out.append(_read_array(kids, p, lvl + 1, cols, cur))
     return out
 
@@ -1162,7 +1317,9 @@ def _count(s, p):
 def _take(cols: dict, cur: dict, key):
     lst = cols[key]
     idx = cur[key]
-    if idx >= len(lst):                                     # exaustão = frame truncado/corrompido (tipado)
-        raise HierarchicalError(f"coluna {key} exaurida — frame inconsistente (blob truncado?)")
+    if idx >= len(lst):  # exaustão = frame truncado/corrompido (tipado)
+        raise HierarchicalError(
+            f"coluna {key} exaurida — frame inconsistente (blob truncado?)"
+        )
     cur[key] += 1
     return lst[idx]

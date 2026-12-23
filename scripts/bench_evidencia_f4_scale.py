@@ -9,6 +9,7 @@ Hubs sem .db são pulados com nota.
 
 Saída: experiments/results/evidencia-0.8/f4/RESULT-SCALE.md
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,22 +59,36 @@ def run_table(reader: DatasetReader, table: str, limit: int | None = None) -> di
     back = decode(blob)
     t_dec = time.perf_counter() - t0
     rt = back == cols
-    return {"table": table, "n_rows": n_rows, "n_cols": len(cols),
-            "tcf_bytes": len(blob.encode("utf-8")), "rt": rt,
-            "enc_s": round(t_enc, 2), "dec_s": round(t_dec, 2)}
+    return {
+        "table": table,
+        "n_rows": n_rows,
+        "n_cols": len(cols),
+        "tcf_bytes": len(blob.encode("utf-8")),
+        "rt": rt,
+        "enc_s": round(t_enc, 2),
+        "dec_s": round(t_dec, 2),
+    }
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="F4-escala: RT byte-exato em populacao inteira")
+    ap = argparse.ArgumentParser(
+        description="F4-escala: RT byte-exato em populacao inteira"
+    )
     ap.add_argument("--hub", help="roda so' este hub (smoke rapido antes da run cheia)")
-    ap.add_argument("--limit", type=int, default=None,
-                    help="max de linhas por tabela (smoke). Default: populacao INTEIRA.")
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="max de linhas por tabela (smoke). Default: populacao INTEIRA.",
+    )
     args = ap.parse_args(argv)
 
     OUT.mkdir(parents=True, exist_ok=True)
     hubs = [(d, t) for d, t in HUBS if not args.hub or d == args.hub]
     if args.hub and not hubs:
-        raise SystemExit(f"hub desconhecido: {args.hub!r} (opcoes: {[d for d, _ in HUBS]})")
+        raise SystemExit(
+            f"hub desconhecido: {args.hub!r} (opcoes: {[d for d, _ in HUBS]})"
+        )
     rows, skipped = [], []
     for ds, tables in hubs:
         if not interim_db(ds).exists():
@@ -81,7 +96,7 @@ def main(argv=None) -> int:
             continue
         try:
             reader = DatasetReader(ds)
-            tlist = tables or reader.tables      # tables é @property (não método)
+            tlist = tables or reader.tables  # tables é @property (não método)
         except Exception as e:  # noqa: BLE001
             skipped.append((ds, f"{type(e).__name__}: {str(e)[:40]}"))
             continue
@@ -91,8 +106,10 @@ def main(argv=None) -> int:
                 r["dataset"] = ds
                 rows.append(r)
                 flag = "OK " if r["rt"] else "FALHA!!"
-                print(f"  [{flag}] {ds}/{table}: {r['n_rows']} linhas × {r['n_cols']} cols "
-                      f"-> {r['tcf_bytes']}B  RT={r['rt']}  ({r['enc_s']}s enc / {r['dec_s']}s dec)")
+                print(
+                    f"  [{flag}] {ds}/{table}: {r['n_rows']} linhas × {r['n_cols']} cols "
+                    f"-> {r['tcf_bytes']}B  RT={r['rt']}  ({r['enc_s']}s enc / {r['dec_s']}s dec)"
+                )
             except Exception as e:  # noqa: BLE001
                 skipped.append((f"{ds}/{table}", f"{type(e).__name__}: {str(e)[:44]}"))
                 print(f"  [ERRO] {ds}/{table}: {type(e).__name__}: {str(e)[:50]}")
@@ -103,25 +120,37 @@ def main(argv=None) -> int:
     # dava 0 == 0 -> True e a run saia com exit 0 anunciando 0/0 (2026-07-19: os 9 hubs
     # erraram e ninguem viu). Falha alto, e o proprio RESULT diz que nao serve.
     vazio = not rows
-    L = ["# F4-ESCALA — RT byte-exato em população inteira (gerado por bench_evidencia_f4_scale.py)",
-         ""]
+    L = [
+        "# F4-ESCALA — RT byte-exato em população inteira (gerado por bench_evidencia_f4_scale.py)",
+        "",
+    ]
     if vazio:
-        L += ["> ⚠️ **NÃO É EVIDÊNCIA — zero tabelas medidas.** Todos os hubs foram pulados",
-              "> (ver lista abaixo). Corrija a infra e rode de novo.", ""]
-    L += [f"**{ok}/{len(rows)} tabelas RT byte-exato** · {total_rows:,} linhas totais · "
-          f"{len(rows)} tabelas de {len({r['dataset'] for r in rows})} hubs.", "",
-         "| hub | tabela | linhas | cols | tcf_B | RT | enc_s | dec_s |",
-         "|---|---|---:|---:|---:|:--:|---:|---:|"]
+        L += [
+            "> ⚠️ **NÃO É EVIDÊNCIA — zero tabelas medidas.** Todos os hubs foram pulados",
+            "> (ver lista abaixo). Corrija a infra e rode de novo.",
+            "",
+        ]
+    L += [
+        f"**{ok}/{len(rows)} tabelas RT byte-exato** · {total_rows:,} linhas totais · "
+        f"{len(rows)} tabelas de {len({r['dataset'] for r in rows})} hubs.",
+        "",
+        "| hub | tabela | linhas | cols | tcf_B | RT | enc_s | dec_s |",
+        "|---|---|---:|---:|---:|:--:|---:|---:|",
+    ]
     for r in sorted(rows, key=lambda x: (x["dataset"], x["table"])):
-        L.append(f"| {r['dataset']} | {r['table']} | {r['n_rows']:,} | {r['n_cols']} | "
-                 f"{r['tcf_bytes']:,} | {'✅' if r['rt'] else '❌'} | {r['enc_s']} | {r['dec_s']} |")
+        L.append(
+            f"| {r['dataset']} | {r['table']} | {r['n_rows']:,} | {r['n_cols']} | "
+            f"{r['tcf_bytes']:,} | {'✅' if r['rt'] else '❌'} | {r['enc_s']} | {r['dec_s']} |"
+        )
     if skipped:
         L += ["", "## Pulados (não bloqueiam — infra)", ""]
         for ds, why in skipped:
             L.append(f"- `{ds}`: {why}")
     (OUT / "RESULT-SCALE.md").write_text("\n".join(L) + "\n", encoding="utf-8")
-    print(f"\n{ok}/{len(rows)} tabelas RT byte-exato · {total_rows:,} linhas · "
-          f"{len(skipped)} pulados. -> {OUT / 'RESULT-SCALE.md'}")
+    print(
+        f"\n{ok}/{len(rows)} tabelas RT byte-exato · {total_rows:,} linhas · "
+        f"{len(skipped)} pulados. -> {OUT / 'RESULT-SCALE.md'}"
+    )
     if vazio:
         print("ERRO: zero tabelas medidas — isto NAO e' evidencia.")
         return 2

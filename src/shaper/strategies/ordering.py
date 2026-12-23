@@ -14,7 +14,6 @@ from __future__ import annotations
 import random
 
 
-
 def apply(reader, tables, request, trace):
     order = request.order
 
@@ -38,7 +37,9 @@ def apply(reader, tables, request, trace):
         elif order.startswith("sorted:"):
             col = order.split(":", 1)[1]
             if col not in rows[0]:
-                trace.append(f"ordering: WARNING column '{col}' not in {name}, skipping sort")
+                trace.append(
+                    f"ordering: WARNING column '{col}' not in {name}, skipping sort"
+                )
                 result[name] = rows
             else:
                 result[name] = sorted(rows, key=lambda r: (r[col] is None, r[col]))
@@ -47,10 +48,14 @@ def apply(reader, tables, request, trace):
         elif order.startswith("reverse:"):
             col = order.split(":", 1)[1]
             if col not in rows[0]:
-                trace.append(f"ordering: WARNING column '{col}' not in {name}, skipping sort")
+                trace.append(
+                    f"ordering: WARNING column '{col}' not in {name}, skipping sort"
+                )
                 result[name] = rows
             else:
-                result[name] = sorted(rows, key=lambda r: (r[col] is None, r[col]), reverse=True)
+                result[name] = sorted(
+                    rows, key=lambda r: (r[col] is None, r[col]), reverse=True
+                )
                 trace.append(f"ordering: {name} -> sorted by {col} DESC")
 
         else:

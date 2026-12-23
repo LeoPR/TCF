@@ -53,10 +53,14 @@ def sample_indices(rows, column, size, seed, trace, table):
         pool = groups[key]
         indices.extend(pool if n == len(pool) else rng.sample(pool, n))
     indices.sort()
-    trace.append(f"stratify: {table} by '{column}' PROPORTIONAL ({len(keys)} groups, {len(indices)}/{len(rows)})")
+    trace.append(
+        f"stratify: {table} by '{column}' PROPORTIONAL ({len(keys)} groups, {len(indices)}/{len(rows)})"
+    )
     metrics = compute_stratification_metrics(counts, dict(zip(keys, targets)))
     trace.append(f"stratify_metrics: {format_metrics_summary(metrics)}")
-    trace.append(f"METRICS_JSON: {json.dumps({'stratify_by': column, 'table': table, **metrics})}")
+    trace.append(
+        f"METRICS_JSON: {json.dumps({'stratify_by': column, 'table': table, **metrics})}"
+    )
     return indices
 
 

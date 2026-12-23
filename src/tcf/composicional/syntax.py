@@ -54,17 +54,25 @@ MAX_LENGTH_PADRAO = 10_000_000
 # Nao ha' ramo novo nem `if null` — null entra pela mesma porta de qualquer outra
 # referencia de linha (principio do owner: nada de caso exclusivo de tratamento).
 # --------------------------------------------------------------------------------------
-NULO = None                 # sentinela do slot reservado 0 (materializa `None` no decode)
-_SLOTS_RESERVADOS = [NULO]  # pre-alocados; dado descoberto comeca em len(_SLOTS_RESERVADOS)
-GRAFIA_NULO = "0"           # grafia OTIMIZADA de `^0` (expande na camada implicita)
+NULO = None  # sentinela do slot reservado 0 (materializa `None` no decode)
+_SLOTS_RESERVADOS = [
+    NULO
+]  # pre-alocados; dado descoberto comeca em len(_SLOTS_RESERVADOS)
+GRAFIA_NULO = "0"  # grafia OTIMIZADA de `^0` (expande na camada implicita)
 
 
 def resolve_max_length(max_length):
     """`None` -> default; `0` -> sem teto (convencao do zlib); N>0 -> teto explicito."""
     if max_length is None:
         return MAX_LENGTH_PADRAO
-    if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 0:
-        raise ValueError(f"max_length deve ser int >= 0 (0 = sem teto), recebido {max_length!r}")
+    if (
+        isinstance(max_length, bool)
+        or not isinstance(max_length, int)
+        or max_length < 0
+    ):
+        raise ValueError(
+            f"max_length deve ser int >= 0 (0 = sem teto), recebido {max_length!r}"
+        )
     return max_length
 
 
@@ -92,11 +100,13 @@ def split_lf_body(tcf_text: str, limite: int = 0) -> list[str]:
     if not tcf_text:
         return []
     if limite and len(tcf_text) > limite:
-        check_max_length(tcf_text.count("\n") + int(not tcf_text.endswith("\n")), limite)
+        check_max_length(
+            tcf_text.count("\n") + int(not tcf_text.endswith("\n")), limite
+        )
     if tcf_text.endswith("\n"):
         return tcf_text[:-1].split("\n")
     # NAO-CANONICO: body sem o LF terminador estrutural. Tolerante-COM-WARNING
-    #(modelo camada-explicita-vs-implicita): aceita e decoda,
+    # (modelo camada-explicita-vs-implicita): aceita e decoda,
     # mas AVISA — a grafia canonica termina em '\n' (o encode SEMPRE emite). Este
     # ramo so' e' alcancado por wire truncado/editado a mao. Nao muda o retorno
     # (aditivo): a camada explicita permanece a mesma, so' passa a sinalizar desvio.
@@ -610,8 +620,10 @@ class M8AVirtualRefsSyntax(Syntax):
                 if kind == "lit":
                     if prev_type == "lit":
                         parts.append("*")
-                    elif prev_type == "refs" and p[1] and (
-                        p[1][0] in (",", "~") or p[1].startswith("..")
+                    elif (
+                        prev_type == "refs"
+                        and p[1]
+                        and (p[1][0] in (",", "~") or p[1].startswith(".."))
                     ):
                         # Bug fix (ADR-0007): separator `*` quando
                         # ref->lit transition e lit comeca com `,` ou `~`.
@@ -754,7 +766,7 @@ class M8AVirtualRefsSyntax(Syntax):
         body, prov_to_final, alias_to_final, ref_seqs = self._emit_body(
             pieces_per_line, line_meta, alias_to_sub
         )
-        if self.coletar_trace:      # opt-in: sem `side_outputs=` nao se paga por isto
+        if self.coletar_trace:  # opt-in: sem `side_outputs=` nao se paga por isto
             self._trace = build_trace(
                 self.name,
                 iter_traces,
@@ -851,7 +863,7 @@ class M8AVirtualRefsSyntax(Syntax):
                 i = j
             else:
                 buf = []
-                i_ini = i          # sentinela de PROGRESSO (ver guard abaixo)
+                i_ini = i  # sentinela de PROGRESSO (ver guard abaixo)
                 while i < n:
                     c = resto[i]
                     if c == "\\":
@@ -984,7 +996,7 @@ class M8AVirtualRefsSyntax(Syntax):
                         f"(validas 0..{len(nos_decl) - 1}; 0 = slot reservado) — "
                         f"corpo nao-canonico (wire adulterado, truncado ou editado a mao)"
                     )
-                s_no = nos_decl[idx]   # sem `- 1`: o slot reservado ocupa a posicao dele
+                s_no = nos_decl[idx]  # sem `- 1`: o slot reservado ocupa a posicao dele
             else:
                 s_no = self._parse_decl(resto, frags, prox_idx)
                 nos_decl.append(s_no)

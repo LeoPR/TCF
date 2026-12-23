@@ -10,8 +10,6 @@ Uses metadata.json FK declarations to build JOIN SQL automatically.
 from __future__ import annotations
 
 
-
-
 def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
     """Build a JOIN SQL from FK metadata. Returns None if no joins possible."""
     if len(table_names) <= 1:
@@ -25,8 +23,9 @@ def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
     def _score(name):
         fks = tables_meta.get(name, {}).get("fk", {})
         # Count FKs that point to tables IN our selection
-        joinable = sum(1 for ref in fks.values()
-                       if ref.split(".")[0] in set(table_names))
+        joinable = sum(
+            1 for ref in fks.values() if ref.split(".")[0] in set(table_names)
+        )
         n_rows = len(tables.get(name, []))
         return (joinable, n_rows)
 

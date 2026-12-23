@@ -7,10 +7,13 @@ from tcf.composicional import hcc_seqrle, syntax
 from tcf.multi import _decode_struct_split
 
 
-@pytest.mark.parametrize("wire", [
-    "x\n*999999999|y\n",
-    "x\n*99999999+1|y\n",
-])
+@pytest.mark.parametrize(
+    "wire",
+    [
+        "x\n*999999999|y\n",
+        "x\n*99999999+1|y\n",
+    ],
+)
 def test_limite_padrao(wire):
     with pytest.raises(ValueError, match="excede o teto.*max_length"):
         decode(wire)
@@ -22,24 +25,43 @@ def test_limite_invalido_antes_de_rotear(bad):
         decode(encode([]), max_length=bad)
 
 
-@pytest.mark.parametrize("data, prefix, limit", [
-    (["ok"] * 5000, "#TCF.8\n", 5000),
-    ([f"pedido-2026-{i:05d}" for i in range(5000)], "#TCF.8!", 5000),
-    ([True,False] * 25, "#TCF.8b1", 50),
-    ([None,False,True] * 25, "#TCF.8b2", 75),
-    (["SP","RJ"] * 40, "#TCF.8B", 80),
-    ([1,2] * 60, "#TCF.8nB", 120),
-    ({"a":["a","b","c"],"b":["x","y","z"]}, "#TCF.8M!", 3),
-    ({"a":["SP","RJ"] * 40}, "#TCF.8M@", 80),
-    ({"a":[f"{i*97}.{i%100:02d}" for i in range(80)]}, "#TCF.8M%", 80),
-    ([{"x":i} for i in range(3)], "#TCF.8R", 3),
-    ([{"x":{"y":str(i)}} for i in range(5)], "#TCF.8H", 5),
-    ([{}, {}, {}], "#TCF.8H#D", 3),
-    ({"id":1,"v":[1,2,3]}, "#TCF.8H#O", 3),
-    ([[1,2],[3]], "#TCF.8H#V", 3),
-    ([{"v":[1,2]},{"v":[3,4]}], "#TCF.8H", 4),
-], ids=["rle","seq","bool","ternario","dominio","numeros","raw","dict","split",
-        "registros","aninhado","vazios","objeto","arrays","soma-por-nivel"])
+@pytest.mark.parametrize(
+    "data, prefix, limit",
+    [
+        (["ok"] * 5000, "#TCF.8\n", 5000),
+        ([f"pedido-2026-{i:05d}" for i in range(5000)], "#TCF.8!", 5000),
+        ([True, False] * 25, "#TCF.8b1", 50),
+        ([None, False, True] * 25, "#TCF.8b2", 75),
+        (["SP", "RJ"] * 40, "#TCF.8B", 80),
+        ([1, 2] * 60, "#TCF.8nB", 120),
+        ({"a": ["a", "b", "c"], "b": ["x", "y", "z"]}, "#TCF.8M!", 3),
+        ({"a": ["SP", "RJ"] * 40}, "#TCF.8M@", 80),
+        ({"a": [f"{i * 97}.{i % 100:02d}" for i in range(80)]}, "#TCF.8M%", 80),
+        ([{"x": i} for i in range(3)], "#TCF.8R", 3),
+        ([{"x": {"y": str(i)}} for i in range(5)], "#TCF.8H", 5),
+        ([{}, {}, {}], "#TCF.8H#D", 3),
+        ({"id": 1, "v": [1, 2, 3]}, "#TCF.8H#O", 3),
+        ([[1, 2], [3]], "#TCF.8H#V", 3),
+        ([{"v": [1, 2]}, {"v": [3, 4]}], "#TCF.8H", 4),
+    ],
+    ids=[
+        "rle",
+        "seq",
+        "bool",
+        "ternario",
+        "dominio",
+        "numeros",
+        "raw",
+        "dict",
+        "split",
+        "registros",
+        "aninhado",
+        "vazios",
+        "objeto",
+        "arrays",
+        "soma-por-nivel",
+    ],
+)
 def test_limite_por_rota(data, prefix, limit):
     wire = encode(data)
     assert wire.startswith(prefix)
@@ -58,7 +80,7 @@ def test_dominio_apos_os_indices():
     assert wire.startswith("#TCF.8C")
     assert decode(wire, max_length=len(values)) == values
     with pytest.raises(ValueError, match="max_length"):
-        decode(wire, max_length=len(values)-1)
+        decode(wire, max_length=len(values) - 1)
 
 
 def test_limite_de_uniao_inclui_cabeca_e_extras():
@@ -68,7 +90,7 @@ def test_limite_de_uniao_inclui_cabeca_e_extras():
     assert wire.startswith("#TCF.8bB")
     assert decode(wire, max_length=len(data)) == data
     with pytest.raises(ValueError, match="max_length"):
-        decode(wire, max_length=len(data)-1)
+        decode(wire, max_length=len(data) - 1)
 
 
 def test_zero_e_override_maior_chegam_a_subcoluna(monkeypatch):
@@ -81,12 +103,15 @@ def test_zero_e_override_maior_chegam_a_subcoluna(monkeypatch):
         assert decode(wire, max_length=limit) == data
 
 
-@pytest.mark.parametrize("wire", [
-    "*6|x\n*5+1|\\10\n",
-    "*4+1|*3|\\10\n",
-    "*6|x\n*6~1,2|\\10\n",
-])
-def test_preflight_antes_do_primeiro_delta(monkeypatch,wire):
+@pytest.mark.parametrize(
+    "wire",
+    [
+        "*6|x\n*5+1|\\10\n",
+        "*4+1|*3|\\10\n",
+        "*6|x\n*6~1,2|\\10\n",
+    ],
+)
+def test_preflight_antes_do_primeiro_delta(monkeypatch, wire):
     def unexpected(*args):
         pytest.fail("a expansão começou antes da verificação do teto")
 
@@ -120,6 +145,7 @@ def test_teto_antes_da_remontagem(monkeypatch):
     import tcf.hierarchical as hier
 
     wire = encode([{}, {}, {}])
+
     def unexpected(*args):
         pytest.fail("a remontagem começou antes da verificação do teto")
 
@@ -129,7 +155,7 @@ def test_teto_antes_da_remontagem(monkeypatch):
 
 
 def test_subtabela_de_digitos_nao_admite_outro_split():
-    data = {"c0":[f"{i*97}.{i%100:02d}" for i in range(80)], "c1":["1"]*80}
+    data = {"c0": [f"{i * 97}.{i % 100:02d}" for i in range(80)], "c1": ["1"] * 80}
     sub = encode(data)
     assert sub.startswith("#TCF.8M%")
     with pytest.raises(ValueError, match="split aninhado"):

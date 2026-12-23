@@ -9,6 +9,7 @@ fronteira inequivoca; width derivado de K apos decodar a tabela).
 
 Concern isolado de `multi.core`. Byte-identico.
 """
+
 from __future__ import annotations
 
 from tcf.composicional.syntax import check_max_length
@@ -17,12 +18,14 @@ from tcf.pipeline import PipelineConfig
 
 _V2B_ALPHA = "".join(chr(c) for c in range(0x21, 0x7F))
 _V2B_BASE = len(_V2B_ALPHA)
-_V2B_MAX_CARD = 8192  # cap de COMPUTE (nao de bytes): dict e' candidato do min() por coluna ate'
-                      # K=8192 (< 94^2=8836 -> indice largura<=2). Byte-safe: o min(tcf,raw,v2b,split)
-                      # nunca escolhe pior. Acima disso pula o sub-encode (colunas ~quase-unicas, dict
-                      # raramente ganha, evita ~2x compute). Elevado de 1024 no weld 2026-07-02
-                      # (T-CODE-DESCAPAR-V2B forma A; caracterizacao 2026-07-01-dict-highcard/descapar-v2b).
-                      # Descapar total (B/C) fica no ticket p/ investigar depois.
+_V2B_MAX_CARD = (
+    8192  # cap de COMPUTE (nao de bytes): dict e' candidato do min() por coluna ate'
+)
+# K=8192 (< 94^2=8836 -> indice largura<=2). Byte-safe: o min(tcf,raw,v2b,split)
+# nunca escolhe pior. Acima disso pula o sub-encode (colunas ~quase-unicas, dict
+# raramente ganha, evita ~2x compute). Elevado de 1024 no weld 2026-07-02
+# (T-CODE-DESCAPAR-V2B forma A; caracterizacao 2026-07-01-dict-highcard/descapar-v2b).
+# Descapar total (B/C) fica no ticket p/ investigar depois.
 
 
 def _v2b_width(k: int) -> int:
@@ -45,8 +48,9 @@ def _v2b_idx_chars(idx: int, width: int) -> str:
     return "".join(reversed(out))
 
 
-def _v2b_encode(values: list[str], *, cfg: PipelineConfig,
-                min_len: int | None) -> bytes | None:
+def _v2b_encode(
+    values: list[str], *, cfg: PipelineConfig, min_len: int | None
+) -> bytes | None:
     """Candidato V2-B. Retorna body bytes, ou None se nao aplicavel (high-card
     ou sem repeticao). Caller escolhe min(tcf, raw, v2b) no fallback."""
     seen: dict[str, int] = {}
@@ -62,10 +66,13 @@ def _v2b_encode(values: list[str], *, cfg: PipelineConfig,
     if K < 2 or K >= N:
         return None  # sem repeticao -> nada a ganhar
     width = _v2b_width(K)
-    table_bytes = _encode_column(unicas, header="val", cfg=cfg,
-                                 min_len=min_len).encode("utf-8")
+    table_bytes = _encode_column(unicas, header="val", cfg=cfg, min_len=min_len).encode(
+        "utf-8"
+    )
     stream = "".join(_v2b_idx_chars(seen[v], width) for v in values)
-    return f"{len(table_bytes)}\n".encode("utf-8") + table_bytes + stream.encode("utf-8")
+    return (
+        f"{len(table_bytes)}\n".encode("utf-8") + table_bytes + stream.encode("utf-8")
+    )
 
 
 def _decode_v2b(body_bytes: bytes, *, max_length=None) -> list[str]:
@@ -96,9 +103,11 @@ def _decode_v2b(body_bytes: bytes, *, max_length=None) -> list[str]:
             f"slot V2-B corrompido: tabela declara {ntable}B, restam "
             f"{len(body_bytes) - start}B (T-QA-8 BUG-13e)"
         )
-    unicas = _decode_column(body_bytes[start:start + ntable].decode("utf-8"), max_length=max_length)
+    unicas = _decode_column(
+        body_bytes[start : start + ntable].decode("utf-8"), max_length=max_length
+    )
     width = _v2b_width(len(unicas))
-    stream = body_bytes[start + ntable:]  # ASCII, len == N*width
+    stream = body_bytes[start + ntable :]  # ASCII, len == N*width
     if len(stream) % width != 0:
         raise ValueError(
             f"slot V2-B corrompido: stream de {len(stream)}B nao e' multiplo "
@@ -109,7 +118,7 @@ def _decode_v2b(body_bytes: bytes, *, max_length=None) -> list[str]:
     out: list[str] = []
     for j in range(0, len(stream), width):
         idx = 0
-        for ch in stream[j:j + width]:  # ch e' int (byte)
+        for ch in stream[j : j + width]:  # ch e' int (byte)
             idx = idx * _V2B_BASE + (ch - 0x21)
         if not 0 <= idx < K:
             raise ValueError(
