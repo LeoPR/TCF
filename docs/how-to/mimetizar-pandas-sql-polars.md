@@ -162,11 +162,6 @@ caminho otimizado atrás dela, não como açúcar sobre o mesmo trabalho.
 
 ## Uma coluna que mistura booleano e texto
 
-> **Post-it (2026-08-29).** Registro para rastreio, a elaborar. As receitas TCF abaixo são
-> verificadas por execução; a coluna comparativa com outras ferramentas está **pendente**,
-> porque este ambiente não tem pandas nem polars instalados e a página não afirma o que não
-> mediu.
-
 Acontece com dado que veio de planilha, de formulário ou de junção de fontes: a mesma
 coluna traz `True` de um lado e `"sim"` do outro. O TCF preserva os dois e avisa que a
 coluna está misturada, e a `view` deixa você perguntar pelos dois lados separadamente, que

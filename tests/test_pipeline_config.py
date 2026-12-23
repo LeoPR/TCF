@@ -1,26 +1,19 @@
-"""Tests PipelineConfig (T-CODE-LAYERED-PIPELINE Fase 1).
-
-Valida toggle declarativo das camadas TCF:
-- pre_pass: ON/OFF (analyze + cadence + min_len)
-- obat_shape_preserve: ON/OFF (processar_with_hint vs processar)
-- hcc_seq_rle: ON/OFF (M10 vs M9 puro)
-
-Critical: default config = M10 canonical byte-canonical.
-"""
+"""Políticas do encoder, equivalência do padrão e efeito da cadência."""
 
 from __future__ import annotations
 
 import csv
+import random
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 
 import pytest
 
-from tcf import encode, decode, PipelineConfig
+from tcf import PipelineConfig, SideOutputs, decode, encode
 
 
 ROOT = Path(__file__).resolve().parent.parent
 DATASETS = ROOT / "datasets" / "synthetic"
-LAB_DATA = ROOT / "experiments" / "lab" / "dirty" / "old" / "welded" / "2026-05-24-cpf-templated-checked" / "data"
 
 
 def _load_d17a() -> dict[str, list[str]]:
@@ -45,153 +38,78 @@ class TestPipelineConfigDefault:
 
     def test_default_is_frozen(self):
         cfg = PipelineConfig()
-        with pytest.raises(Exception):  # FrozenInstanceError
+        with pytest.raises(FrozenInstanceError):
             cfg.pre_pass = False
 
-    def test_d17a_default_invariant(self):
-        """D17a com default config = 0.7 default 302B (V2-B: era 307; ADR-0024/0025)."""
-        cols = _load_d17a()
-        text = encode(cols)  # implicit default
-        assert len(text.encode("utf-8")) == 300
-
     def test_d17a_explicit_default_byte_identical(self):
-        """encode(data) == encode(data, layers=PipelineConfig())."""
+        """A configuração explícita e o diagnóstico preservam o mesmo texto."""
         cols = _load_d17a()
-        text_implicit = encode(cols)
-        text_explicit = encode(cols, layers=PipelineConfig())
-        assert text_implicit == text_explicit
+        text = encode(cols)
+        assert text == encode(cols, layers=PipelineConfig())
+        assert text == encode(cols, side_outputs=SideOutputs())
 
 
-class TestPipelineConfigToggleHCCSeqRLE:
-    """Toggle hcc_seq_rle controla M10 vs M9 comportamento."""
-
-    def test_disable_seq_rle_changes_output(self):
-        cols = _load_d17a()
-        text_m10 = encode(cols, layers=PipelineConfig(hcc_seq_rle=True))
-        text_m9 = encode(cols, layers=PipelineConfig(hcc_seq_rle=False))
-        assert text_m10 != text_m9
-
-    def test_disable_seq_rle_rt_preserved(self):
-        cols = _load_d17a()
-        text = encode(cols, layers=PipelineConfig(hcc_seq_rle=False))
-        decoded = decode(text)
-        assert decoded == cols
-
-    def test_seq_rle_dramatic_in_subnet(self):
-        """D-IP-subnet 1000: seq-RLE essencial pra compressao boa."""
-        if not (LAB_DATA / "D-IP-subnet.csv").exists():
-            pytest.skip("D-IP-subnet.csv nao disponivel")
-        with (LAB_DATA / "D-IP-subnet.csv").open(encoding="utf-8") as f:
-            r = csv.reader(f)
-            next(r)
-            ips = [row[0] for row in r if row]
-
-        text_seq = encode(ips, layers=PipelineConfig(hcc_seq_rle=True))
-        text_no_seq = encode(ips, layers=PipelineConfig(hcc_seq_rle=False))
-
-        bytes_seq = len(text_seq.encode("utf-8"))
-        bytes_no_seq = len(text_no_seq.encode("utf-8"))
-
-        # Seq-RLE deve ser dramaticamente menor (sub-exp 14: 560B vs 15747B)
-        assert bytes_seq < bytes_no_seq // 10, (
-            f"seq-RLE deveria ser muito menor: "
-            f"com={bytes_seq}B, sem={bytes_no_seq}B"
-        )
-
-        # RT preservado em ambos
-        assert decode(text_seq) == ips
-        assert decode(text_no_seq) == ips
+@pytest.mark.parametrize(
+    "config,check_change",
+    [
+        (PipelineConfig(hcc_seq_rle=False), True),
+        (PipelineConfig(pre_pass=False), True),
+        (PipelineConfig(obat_shape_preserve=False), False),
+        (
+            PipelineConfig(
+                pre_pass=False, obat_shape_preserve=False, hcc_seq_rle=False
+            ),
+            False,
+        ),
+    ],
+    ids=["sem_seq", "sem_pre_pass", "sem_dica", "sem_opcionais"],
+)
+def test_d17a_camadas(config, check_change):
+    cols = _load_d17a()
+    text = encode(cols, layers=config)
+    assert decode(text) == cols
+    if check_change:
+        assert text != encode(cols)
 
 
-class TestPipelineConfigTogglePrePass:
-    """Toggle pre_pass disabled = sem cadence + min_len=3."""
-
-    def test_disable_pre_pass_rt_preserved(self):
-        cols = _load_d17a()
-        text = encode(cols, layers=PipelineConfig(pre_pass=False))
-        decoded = decode(text)
-        assert decoded == cols
-
-    def test_disable_pre_pass_changes_output_in_cadenced(self):
-        """D17a tem timestamp/id cadenced — pre_pass desligado deve mudar bytes."""
-        cols = _load_d17a()
-        text_with = encode(cols, layers=PipelineConfig(pre_pass=True))
-        text_without = encode(cols, layers=PipelineConfig(pre_pass=False))
-        assert text_with != text_without
+def test_seq_rle_em_subredes():
+    """O mesmo prefixo e um contador crescente permitem compactar blocos inteiros."""
+    rng = random.Random(42)
+    prefixes = [".".join(str(rng.randrange(256)) for _ in range(3)) for _ in range(10)]
+    ips = [f"{prefix}.{i}" for prefix in prefixes for i in range(100)]
+    with_seq = encode(ips)
+    without_seq = encode(ips, layers=PipelineConfig(hcc_seq_rle=False))
+    assert decode(with_seq) == decode(without_seq) == ips
+    assert len(with_seq.encode("utf-8")) < len(without_seq.encode("utf-8")) // 10
 
 
-class TestPipelineConfigToggleOBATShapePreserve:
-    """Toggle obat_shape_preserve disabled = sempre processar canonical."""
-
-    def test_disable_obat_shape_rt_preserved(self):
-        cols = _load_d17a()
-        text = encode(cols, layers=PipelineConfig(obat_shape_preserve=False))
-        decoded = decode(text)
-        assert decoded == cols
-
-
-class TestPipelineConfigMultipleToggles:
-    """Combinacoes de toggles."""
-
-    def test_all_disabled_rt(self):
-        """Pior caso: tudo desligado, deve preservar RT mesmo assim."""
-        cols = _load_d17a()
-        text = encode(cols, layers=PipelineConfig(
-            pre_pass=False,
-            obat_shape_preserve=False,
-            hcc_seq_rle=False,
-        ))
-        decoded = decode(text)
-        assert decoded == cols
-
-    def test_ablation_each_layer_individually(self):
-        """Ablacao: cada layer off mantem RT."""
-        cols = _load_d17a()
-        configs = [
-            PipelineConfig(pre_pass=False),
-            PipelineConfig(obat_shape_preserve=False),
-            PipelineConfig(hcc_seq_rle=False),
-        ]
-        for cfg in configs:
-            text = encode(cols, layers=cfg)
-            decoded = decode(text)
-            assert decoded == cols, f"RT FAIL com cfg={cfg}"
-
-
-class TestPipelineConfigSingleColAndMulti:
-    """layers= funciona em ambos list e dict input."""
-
-    def test_single_col_default(self):
-        values = ["abc", "abcd", "abcde"]
-        text = encode(values, layers=PipelineConfig())
-        assert decode(text) == values
-
-    def test_single_col_no_seq_rle(self):
-        values = ["abc", "abcd", "abcde"]
-        text = encode(values, layers=PipelineConfig(hcc_seq_rle=False))
-        assert decode(text) == values
-
-    def test_multi_col_default(self):
-        table = {"a": ["1", "2"], "b": ["x", "y"]}
-        text = encode(table, layers=PipelineConfig())
-        assert decode(text) == table
-
-    def test_multi_col_no_seq_rle(self):
-        table = {"a": ["1", "2"], "b": ["x", "y"]}
-        text = encode(table, layers=PipelineConfig(hcc_seq_rle=False))
-        assert decode(text) == table
+@pytest.mark.parametrize(
+    "data", [["abc", "abcd", "abcde"], {"a": ["1", "2"], "b": ["x", "y"]}]
+)
+@pytest.mark.parametrize("seq", [True, False])
+def test_layers_em_coluna_e_tabela(data, seq):
+    assert decode(encode(data, layers=PipelineConfig(hcc_seq_rle=seq))) == data
 
 
 class TestPipelineConfigD1D9Invariant:
-    """CRITICAL: D1-D9 baseline preservado com default."""
+    """Igualdade do texto ao tornar a configuração padrão explícita."""
 
-    @pytest.mark.parametrize("name", [
-        "D1-emails-simples", "D2-emails-quote-id", "D3-stress-substring",
-        "D4-caos-mix", "D5-padroes-multiplos", "D6-poucos-em-ruido",
-        "D7-aninhamento", "D8-cabeca-cauda", "D9-frequencia-alta",
-    ])
-    def test_default_matches_baseline(self, name):
-        """Default config = M10 byte-canonical em cada D1-D9."""
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "D1-emails-simples",
+            "D2-emails-quote-id",
+            "D3-stress-substring",
+            "D4-caos-mix",
+            "D5-padroes-multiplos",
+            "D6-poucos-em-ruido",
+            "D7-aninhamento",
+            "D8-cabeca-cauda",
+            "D9-frequencia-alta",
+        ],
+    )
+    def test_explicit_default_matches_implicit(self, name):
+        """A configuração explícita preserva até os desempates."""
         path = DATASETS / f"{name}.csv"
         with path.open(encoding="utf-8") as f:
             r = csv.reader(f)

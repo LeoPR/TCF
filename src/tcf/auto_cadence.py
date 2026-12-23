@@ -1,25 +1,7 @@
-"""Detect cadence — heuristica pre-pass pra OBAT shape-preserve hint.
+"""Detecta cadência para orientar a busca de afixos do OBAT (ADR-0008).
 
-CAMADA-0 pre-pass (ordem do pipeline: pre-pass -> OBAT em core/ -> HCC em
-composicional/). Irmaos pre-pass: column_features, auto_min_len, obat_shape.
-
-
-Origem: `experiments/lab/clean/EXP-010-tcf-delta-aware-prototype/auto_pre.py`
-(ADR-0008).
-
-Heuristica 2-regras:
-- Regra 1 (wrapper+counter): lengths uniformes nas primeiras N strings
-  + LCP+LCS / length >= threshold em pares consecutivos
-- Regra 2 (numeric high-cardinality, ADR-0008): todas primeiras 20
-  strings sao numericas + cardinalidade > 0.5
-
-Quando dispara, encoder usa `processar_with_hint(unicas, min_len,
-prefer_shape_consistency=True)` em vez de `processar(unicas, min_len)`
-canonical.
-
-Refatorado pra usar ColumnFeatures (H-DA-11c). Versao canonical
-recebe `analyze_column(values)` ja' calculada — evita recomputar
-features basicas.
+Usa bordas repetidas em strings de tamanho uniforme ou alta cardinalidade
+numérica. Compartilha as estatísticas da coluna com a escolha de min_len.
 """
 
 from __future__ import annotations

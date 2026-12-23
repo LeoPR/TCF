@@ -1,7 +1,7 @@
 # INDEX — auto-gerado por `scripts/index.py`
 
 Total READMEs com frontmatter: 6
-Total READMEs sem frontmatter: 27
+Total READMEs sem frontmatter: 26
 
 > Para adicionar entrada nova: adicionar YAML frontmatter no README e re-rodar.
 
@@ -48,7 +48,6 @@ Total READMEs sem frontmatter: 27
 - [experiments/lab/clean](./experiments/lab/clean/README.md)
 - [scripts/bench_perf](./scripts/bench_perf/README.md)
 - [scripts/natures_compiler](./scripts/natures_compiler/README.md)
-- [scripts/tcf_lazy](./scripts/tcf_lazy/README.md)
 - [src/shaper](./src/shaper/README.md)
 
 ---

@@ -1,26 +1,8 @@
-"""tcf.view — view lazy/consultável sobre um blob TCF: descomprime só o suficiente pra responder.
+"""Consulta parcial de TCF via from tcf import view.
 
-Camada READ-ONLY do TCF (parte do pacote desde A4; lê `#TCF.8M`, `#TCF.8H` quando é
-tabela retangular, a coluna única em todas as formas e o órfão sem magic; legado
-`#TCF.6/.7` cortado, ADR-0032; NÃO muda encode/decode/formato). Meta inline +
-natures (revertidas LAZY ao materializar a coluna) + colunas anônimas (nome =
-ordem). Parse do meta = fonte única `_parse_meta` (paridade com o decode por
-construção). Caminho canônico: `from tcf import view`. O shim em
-`scripts/tcf_lazy/` re-exporta daqui pra compat com código/labs antigos.
-PoC de origem: `experiments/lab/dirty/old/welded/2026-06-16-lazy-query/`.
-
-Princípio (a "venda" do TCF): a estrutura do formato já diz, no header, o nome / modo /
-tamanho de cada coluna. Dá pra FATIAR o corpo por coluna sem decodificar nada, e só
-descomprimir a(s) coluna(s) — e, no filtro, só as linhas — que a pergunta precisa.
-`count` / `sum` / `min` / `max` / `avg` + `where`, materializando uma fração do blob.
-
-**Alinhamento de linha**: o formato é row-aligned por POSIÇÃO — a i-ésima posição de
-cada coluna é a linha `i`. `where()` devolve os índices das linhas que casaram; agregação
-e `select()` em QUALQUER outra coluna usam os MESMOS índices. É assim que "a linha de uma
-coluna é a mesma linha na outra".
-
-FUNCIONAL primeiro. Otimizações (saltos dedutivos, agregar runs `*N|` sem expandir, índice
-de dicionário, dicas no header) são hooks documentados pra depois — ver NOTAS no fim.
+O cabeçalho delimita os corpos das colunas. O filtro where seleciona
+posições de linha que select e as agregações podem aplicar às demais
+colunas. A conversão de tipos ocorre ao materializar cada coluna.
 """
 from __future__ import annotations
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 import pytest
 
 from tcf import encode, decode, view
+from tcf.pipeline import DEFAULT_PIPELINE
 from tcf.side_outputs import SideOutputs
 
 # #TCF.8M e' o UNICO multi-col vivo (ADR-0032). Legado #TCF.6/.7 cortado de src/tcf
@@ -399,7 +400,7 @@ class TestV2BDict:
     def test_decode_v2b_helper_direct(self):
         import tcf.multi as m
         vals = ["A", "B", "C", "A", "B", "A", "C", "C"]
-        body = m._v2b_encode(vals, cfg=m.DEFAULT_PIPELINE, min_len=None)
+        body = m._v2b_encode(vals, cfg=DEFAULT_PIPELINE, min_len=None)
         assert body is not None
         assert m._decode_v2b(body) == vals
 
@@ -484,7 +485,7 @@ class TestStructSplit:
     def test_decode_struct_split_helper_direct(self):
         import tcf.multi as m
         vals = [f"{i}.{i % 10}" for i in range(20)]
-        body = m._struct_split_encode(vals, cfg=m.DEFAULT_PIPELINE, min_len=None)
+        body = m._struct_split_encode(vals, cfg=DEFAULT_PIPELINE, min_len=None)
         assert body is not None
         assert m._decode_struct_split(body) == vals
 

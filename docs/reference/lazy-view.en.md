@@ -388,8 +388,6 @@ Everything above except the sorted layout is **stable**: `columns`, `count`, `nr
 The objects that `view()` and `where()` return (`LazyTCF` and `Filtered`) are not meant to
 be constructed directly; the entry point is `view(blob)`.
 
-Compat: `from tcf_lazy import view` (shim) still works, re-exporting from here.
-
 ## See also
 
 - What you can ask, with the measured cost of each question: [`consultar-sem-decodificar.md`](../how-to/consultar-sem-decodificar.md)
@@ -397,4 +395,3 @@ Compat: `from tcf_lazy import view` (shim) still works, re-exporting from here.
 - Encode knobs (`fallback`/`sort_by`): [encode-knobs.md](encode-knobs.md)
 - Format (modes `!`/`@`/`%`): [../algorithms/TCF-format.md](../algorithms/TCF-format.md)
 - Implementation: [`src/tcf/view.py`](../../src/tcf/view.py)
-- 0.9 expansion design (decode-DAG, indices): `hquery01-decode-dag-indices-design.md`

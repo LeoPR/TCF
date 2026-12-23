@@ -235,19 +235,31 @@ O [orquestrador](../src/tcf/multi/core.py) já pagou o núcleo ao entrar em
 pode reencodar o vocabulário. O [split](../src/tcf/multi/split.py) exige
 molde uniforme e pode abrir outra tabela. O mínimo local protege o tamanho
 do corpo entre os candidatos tentados. Não limita o custo das tentativas.
-[PipelineConfig](../src/tcf/pipeline.py) mantém OBAT e HCC base. Mesmo com
-`pre_pass=False`, [a coluna](../src/tcf/encoder.py) ainda calcula características.
-O modelo de passagem única não cobre o caminho completo.
+[PipelineConfig](../src/tcf/pipeline.py) mantém OBAT e HCC base. Com
+`pre_pass=False`, [a coluna](../src/tcf/encoder.py) calcula estatísticas apenas
+para diagnóstico. Quando necessárias, reutilizam a contagem de distintos.
+O log do OBAT e o trace do HCC são montados sob demanda.
+
+A [demonstração reproduzível](../scripts/bench_perf/README.md) combina ordem
+dos dados, política e detector. Para medir só a implementação, fixe os dados
+e a política e exija o mesmo texto. Ao alterar a política, registre também
+quantas vezes a busca roda e quanto o leitor paga.
+
+**Evidência de implementação, confiança A-revalidar.** O [teste de diagnóstico](../tests/test_side_outputs.py)
+verifica o trabalho dispensado. O comparativo local em
+`experiments/lab/dirty/2026-12/2026-12-23/2026-12-23-1443-implementacao/result.md`
+mede escrita e pico de alocações com Cython em lotes do Shaper. O ganho de
+tempo varia por lote, inclusive com perda na mediana de uma amostra da Receita.
+O pico rastreado pelo Python não abrange toda a memória do processo.
 
 **Fila proposta, confiança A-revalidar.** Parecer, medições e contraprova de ordem
 em `experiments/lab/dirty/2026-12/2026-12-23/2026-12-23-1228-perfis/result.md` (local).
 
 | Ordem | Escopo e esforço provável | Teste que muda a decisão |
 |---|---|---|
-| 1 | F5-1, pequeno. Evitar construir o log detalhado de OBAT quando não solicitado, preservando o caminho com dica e os diagnósticos | Exigir texto idêntico, SideOutputs e ambos os gates. Repetir por cardinalidade e backend. Se a economia ficar no ruído, retirar da fila de desempenho. |
-| 2 | Controle existente, pequeno. Medir `hcc_seq_rle=False` em lotes sem cadência e repetir nos mesmos valores ordenados | Manter a opção explícita se a previsão custar a economia. A série consecutiva D16b impede generalizar o resultado dos lotes aleatórios. |
-| 3 | Maior alcance potencial, esforço médio. Validar o literal de quick com leitura em bloco nas duas pontas | Se a validação geral consumir o ganho, limitar o domínio elegível ou adiar a API. Comparar com JSON e com o pacote sob o mesmo contrato. |
-| 4 | Pesquisa. Limitar a busca dentro de dicionário e split, separando orçamento de tentativas de uma corrida especulativa | Só ampliar se o ganho líquido sobreviver ao custo de decidir, às perdas por erro, às cópias e ao trabalho cancelado. |
+| 1 | Controle existente, pequeno. Medir `hcc_seq_rle=False` em lotes sem cadência e repetir nos mesmos valores ordenados | Manter a opção explícita se a previsão custar a economia. A série consecutiva D16b impede generalizar o resultado dos lotes aleatórios. |
+| 2 | Maior alcance potencial, esforço médio. Validar o literal de quick com leitura em bloco nas duas pontas | Se a validação geral consumir o ganho, limitar o domínio elegível ou adiar a API. Comparar com JSON e com o pacote sob o mesmo contrato. |
+| 3 | Pesquisa. Limitar a busca dentro de dicionário e split, separando orçamento de tentativas de uma corrida especulativa | Só ampliar se o ganho líquido sobreviver ao custo de decidir, às perdas por erro, às cópias e ao trabalho cancelado. |
 
 Não transformar `fallback=False` em atalho para quick. Ele elimina inclusive
 o literal cru. Desligar todas as opções também retira dicas que evitam busca.
@@ -869,12 +881,9 @@ os JSONL de 20/08 e 01/09 do snapshot, em
 O `T-QA-8` era o dossiê da `0.8.0`. Na verificação de fechamento, o que não foi feito e não é
 correção veio para cá, com o estado de hoje. Nenhum destes itens bloqueia o `.8`.
 
-- **F5-1, triagem de otimização com o dado das fases F2 a F4.** Os quatro candidatos registrados
-  na época: a porção serial depois do pool, `parallel=1` com saldo negativo, o custo incondicional
-  de `obat_log` e `hcc_trace`, e o V2-B com largura de 2 ou mais. Na `0.8.4`, `parallel=1` já roda serial sem spawn (BUG-10c,
-  2026-07-10) e o `hcc_trace` é opt-in (`8575f98b`, 2026-08-13); o `obat_log` segue incondicional.
-  Cada candidato restante vira sub-experimento ou
-  ticket próprio, com o gate de regressão real-world, e nenhum weld acontece dentro da triagem.
+- **F5-1, custo de execução.** Medir a parcela serial depois do pool e o V2-B
+  com largura a partir de dois caracteres. `parallel=1` usa o caminho serial.
+  O [mapa de custos](#retorno) distingue trabalho de busca e diagnóstico.
 - **F3-4, natures em volume.** A rodada com `br-identidades` (600k, seed 20260601) não foi
   registrada; existem os controles pequenos em `evidencia-0.8/f2/e5` a `e7`.
 - **F4-2, os três hubs públicos.** `online-retail` está no gate real-world e no EXP-019;

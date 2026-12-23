@@ -38,6 +38,7 @@ TCF/
 │   ├── dataset_reader.py . le os hubs SQLite (usado pelo shaper via sys.path)
 │   ├── _paths.py ......... resolve storage via config
 │   ├── setup_adult.py, setup_tpch.py
+│   ├── bench_perf/ ....... ablation.py compara busca e implementação (scripts/bench_perf/README.md)
 │   ├── benchmark_*.py
 │   └── writers/
 │

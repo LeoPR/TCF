@@ -182,11 +182,14 @@ e verificar a árvore que um novo colaborador recebe ao clonar.
 
 ### Metas para a 1.0
 
-A primeira experiência da `.9` é o [perfil `quick`](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick).
-A pergunta é quanto se ganha em mensagens pequenas ao agrupar colunas e repetições
-com o cabeçalho vigente, antes de investir na busca de uma representação menor.
-O encoder completo é a referência e continua disponível. A inclusão do perfil
-depende de evidência, sem compromisso prévio com nome de parâmetro ou default.
+A 1.0 fixa o contrato público a partir do código vigente. Adaptações de
+versões experimentais ficam no histórico do git. A [comparação de políticas](scripts/bench_perf/README.md)
+separa custo de busca, implementação do detector e efeito da ordem dos dados.
+
+O [perfil `quick`](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick) fica experimental.
+O candidato prioritário é o literal colunar com o cabeçalho vigente. O RLE
+adjacente precisa pagar o custo adicional de detecção e leitura. A entrada na API
+depende de validar as duas pontas com os mesmos dados e garantias do pacote.
 
 | Frente | Antes de congelar a 1.0 | Pesquisa para a 2.0 |
 |---|---|---|
@@ -218,7 +221,7 @@ Tudo opt-in / gadget / knob; impacto no núcleo nenhum/leve (ou atrás de GATE).
 
 | id | item | custo | impacto núcleo | nota |
 |---|---|---|---|---|
-| **H-QUERY-01** | Lazy/queryable `view()`: descompressão seletiva por coluna/linha (`count/sum/min/max/avg` + `where`) | M | leve (aditivo read-only) | **PROMOVIDO PRO CORE** (A4, 2026-06-21): `src/tcf/view.py`, `from tcf import view`; shim em [`scripts/tcf_lazy/`](scripts/tcf_lazy/). L1–L5 funcional (pruning, dimensões, contar/agrupar/filtrar sem expandir, group-by por layout). Lê `#TCF.8` (default, ADR-0032), não muda encode/decode/formato. Tese central da 1.0. PoC: `2026-06-16-lazy-query/`. |
+| **H-QUERY-01** | [Consultas seletivas com `view()`](docs/reference/lazy-view.md) | M | leitura | Disponível no pacote. Validar custo e exatidão por modo, incluindo filtros e agrupamentos. |
 | **H-QUERY-04** | Expansão (design 2026-06-17): **decode-como-DAG**, decode parametrizado (`execute()` pushdown), **índices escondidos** pra grouping | M | nenhum (gadget) | **DESIGN FEITO** (`nota`). Princípio: índices = **derivável > {in-file inerte / sidecar `.tcfx`} > formato**, nunca in-blob por default; decisão de índice **por perfil de uso** (transmissão = sem índice; at-rest = index-on-arrival). Unificação **não-dura** (fazer cada→otimizar→fatorar o comum, não monólito); paralelismo por coluna. Plano fases A/B/C + transversal, barato no gadget. Limite duro: coluna `tcf` é entrelaçada → fallback total (o lazy vive em `@dict`/raw). |
 | LAZY-QUERY-RUNS (=L3) | agregar/contar grupos sem expandir a coluna | - | nenhum | **FEITO via dicionário/raw** (`group_count`/`nrows`). **Achado**: o `*N|` do modo-tcf é entrelaçado (OBAT+HCC, refs entre linhas), **não separável**; o ganho limpo vive no dict/raw. |
 | **FILTRO-NUMERO** | Filtro/nature básico de **número** (além de CPF/CNPJ/IP) | S | leve | **CARACTERIZADO → PARK** (`2026-06-16-number-nature-caracterizacao/`): **weighted na tabela NÃO atinge ≥15% em 2+** (adult 14,5%, receita 7,1%, tpch 3,4%, beijing 1,3%) e **some sob brotli** (≤6%). Ganho per-coluna (fnlwgt −41%) dilui na tabela. dict/seq-RLE/split já cobrem. Reabrir só como **nature opt-in estrita** se houver caso de transporte cru integer-heavy. Variantes (padded-int / scaled-decimal-lossy) → Pacote 10/v2.0. |

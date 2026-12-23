@@ -270,9 +270,9 @@ flowchart TB
     IN1["encode(list) : single-column semantics"]
     IN2["encode(dict) : multi-column semantics"]
 
-    subgraph PERCOL["per column (in multi-col, 1 pass per column)"]
+    subgraph PERCOL["per column and candidate"]
         direction TB
-        PRE["PRE-PASS, 1 pass O(N)<br/>analyze_column produces ColumnFeatures (H-DA-11c)<br/>n_rows, n_uniques, avg_len, cardinality, is_numeric, sample<br/>detect_cadence_from_features (ADR-0008)<br/>rule 1: wrapper+counter, uniform LCP/LCS<br/>rule 2: is_numeric AND cardinality above 0.5<br/>detect_min_len_from_features (ADR-0010)<br/>heur v3 (avg_len + cardinality + is_numeric), gating from n=100 on"]
+        PRE["Optional pre-pass O(N)<br/>analyze_column produces ColumnFeatures (H-DA-11c)<br/>n_rows, n_unicas, avg_len, cardinality, is_numeric, sample<br/>detect_cadence_from_features (ADR-0008)<br/>rule 1: wrapper+counter, uniform LCP/LCS<br/>rule 2: is_numeric AND cardinality above 0.5<br/>detect_min_len_from_features (ADR-0010)<br/>heur v3 (avg_len + cardinality + is_numeric), gating from n=100 on"]
         CAD{"cadence detected?"}
         OHINT["OBAT with a hint: processar_with_hint (ADR-0011)<br/>shape-preserve per-length"]
         OCAN["OBAT canonical: processar"]
@@ -366,9 +366,10 @@ or a `dict`.
 
 ### Layer 0: Pre-pass
 
-Before entering OBAT, each column goes through an O(N) analysis that
-produces `ColumnFeatures` + heuristic hints. These hints calibrate
-OBAT (shape-preserve or canonical) and the optimal min_len.
+The optional linear analysis reuses the distinct count for each invocation.
+It guides cadence detection and the minimum affix length. With
+`pre_pass=False`, only a request for diagnostics computes `ColumnFeatures`.
+A dictionary or a structural split can invoke the pipeline again.
 
 Modules:
 - [`column_features.py`](../../src/tcf/column_features.py): `analyze_column()` (H-DA-11c)
@@ -486,8 +487,8 @@ Fields:
 - Bytes: `body_bytes` (per column)
 - Multi-col: `multi_info`, `per_col` (SideOutputs nested per column)
 
-Without `side_outputs=`: zero overhead (logs continue being generated and
-discarded as before). Doc: [SideOutputs](../../src/tcf/side_outputs.py).
+The encoder builds the OBAT log and HCC trace only when requested via
+[SideOutputs](../../src/tcf/side_outputs.py).
 
 ## Future layers (registered, not implemented)
 

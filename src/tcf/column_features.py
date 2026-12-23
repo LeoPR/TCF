@@ -1,25 +1,5 @@
-"""ColumnFeatures — pre-pass unificado de features de coluna.
-
-CAMADA-0 pre-pass (ordem do pipeline: pre-pass -> OBAT em core/ -> HCC em
-composicional/). E' o produtor de features que os irmaos pre-pass
-(auto_cadence, auto_min_len, obat_shape) consomem.
-
-Calcula features basicas em 1 passada O(N) sobre values:
-- n_rows, n_unicas
-- avg_len, cardinality
-- is_numeric (sample check)
-- sample (primeiras N strings)
-
-Heuristicas downstream (detect_min_len, detect_cadence, futuras
-detect_X de naturezas pre-tx) recebem ColumnFeatures imutavel e
-escolhem comportamento. Reduz duplicacao + permite reuso.
-
-Conexoes:
-- ADR-0010 (auto-detect min_len) — usa ColumnFeatures
-- ADR-0008 (detect_cadence) — quando weldar canonical, usara' ColumnFeatures
-- H-DA-11c — motivacao desta unificacao
-
-Welded 2026-05-22 (T-CODE-H-DA-11c).
+"""Estatísticas da coluna compartilhadas pela escolha de min_len e pela
+detecção de cadência (ADR-0010 e ADR-0008).
 """
 
 from __future__ import annotations
@@ -40,10 +20,8 @@ def _is_numeric_string(v: str) -> bool:
 
 @dataclass(frozen=True)
 class ColumnFeatures:
-    """Features imutaveis extraidas de uma coluna de strings.
+    """Estatísticas imutáveis dos literais da coluna."""
 
-    Computado por `analyze_column(values)` em 1 passada O(N).
-    """
     n_rows: int
     n_unicas: int
     avg_len: float
@@ -52,19 +30,13 @@ class ColumnFeatures:
     sample: tuple[str, ...]  # tuple pra ser hashable (dataclass frozen)
 
 
-def analyze_column(values: list[str], sample_size: int = 20) -> ColumnFeatures:
-    """Calcula features basicas de uma coluna em 1 passada.
+def analyze_column(
+    values: list[str], sample_size: int = 20, *, n_unicas: int | None = None
+) -> ColumnFeatures:
+    """Analisa os literais, reutilizando a contagem de distintos quando disponível.
 
-    Args:
-        values: lista de strings da coluna (com possiveis duplicatas)
-        sample_size: tamanho do sample pra check is_numeric (default 20)
-
-    Returns:
-        ColumnFeatures imutavel.
-
-    Edge cases:
-        - values vazio: retorna features zerados, is_numeric=False
-        - is_numeric: True so' se TODAS as strings do sample parsam float
+    A média e a amostra incluem repetições. A amostra é numérica quando
+    contém pelo menos um valor e todos admitem conversão para float.
     """
     n = len(values)
     if n == 0:
@@ -73,8 +45,9 @@ def analyze_column(values: list[str], sample_size: int = 20) -> ColumnFeatures:
             cardinality=0.0, is_numeric=False, sample=(),
         )
 
-    n_unicas = len(set(values))
-    avg_len = sum(len(v) for v in values) / n
+    if n_unicas is None:
+        n_unicas = len(set(values))
+    avg_len = sum(map(len, values)) / n
     sample = tuple(values[:min(sample_size, n)])
     is_num = all(_is_numeric_string(v) for v in sample) if sample else False
 

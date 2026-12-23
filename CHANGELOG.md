@@ -21,6 +21,17 @@ compositional cycle in
 
 ---
 
+## Unreleased
+
+- The encoder formats the OBAT log only when diagnostics are requested.
+  Column analysis reuses the distinct count and skips unused decisions.
+  The public API and encoded text stay unchanged.
+- Use `from tcf import view` and `from tcf import PipelineConfig`.
+  Removed the experimental `scripts/tcf_lazy` import path, redundant
+  internal pipeline exports and a wrapper around the minimum-length heuristic.
+- [Performance examples](scripts/bench_perf/README.md) compare search policies,
+  input order and the Python and optional Cython implementations of the HCC detector.
+
 ## 0.8.5 (2026-11-07): digits from other scripts stop coming back as ASCII
 
 > **Read this first if you encoded data with 0.8.4 or earlier that contains decimal digits

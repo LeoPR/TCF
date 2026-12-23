@@ -9,7 +9,6 @@ closed: 2026-05-22
 blocked-by: []
 related:
   - tickets/T-EXP-H-DA-11.md
-  - tickets/T-CODE-H-DA-11c-features-unificadas.md
   - experiments/lab/clean/EXP-010-tcf-delta-aware-prototype/
   - experiments/lab/dirty/2026-05-22-pacote1-weld-canonical/
   - docs/adr/0008-detect-cadence-numeric-rule.md
@@ -127,7 +126,6 @@ Sub-exp `01-validacao-multi-camada/`:
 - [ADR-0008](../docs/adr/0008-detect-cadence-numeric-rule.md): detect_cadence regra 2
 - [ADR-0010](../docs/adr/0010-auto-detect-min-len.md): auto-detect min_len
 - [T-EXP-H-DA-11](T-EXP-H-DA-11.md): H-DA-11 (anterior, welded)
-- [T-CODE-H-DA-11c](T-CODE-H-DA-11c-features-unificadas.md): ColumnFeatures (anterior, welded)
 
 ## Updates datados
 

@@ -1,15 +1,4 @@
-"""tcf.multi — implementacao interna multi-column (pacote).
-
-P1 modularizacao: o antigo `multi.py` virou pacote, separando
-concerns (clareza pra port C/Rust — separa CORE portavel do HOST so'-Python):
-- [`core`](core.py): `_encode_multi`/`_decode_multi` + MAGIC (orquestra candidatos).
-- [`dict_v2b`](dict_v2b.py): V2-B dicionario categorico (ADR-0025, `@`).
-- [`split`](split.py): split estrutural (ADR-0026, `%`).
-- [`parallel`](parallel.py): encode serial/paralelo (HOST — ProcessPoolExecutor).
-
-API publica continua `encode(dict)`/`decode(text)` em tcf.encoder/tcf.decoder.
-Este `__init__` re-exporta os internos pra `from tcf.multi import X` seguir
-funcionando byte-identico (decoder/encoder/view/tests).
+"""Codificação de tabelas, seleção de candidatos e execução por coluna.
 """
 from tcf.multi.core import (
     MAGIC_MULTI_V3,
@@ -46,11 +35,8 @@ from tcf.multi.split import (
     _decode_struct_split,
     _struct_split_encode,
 )
-# Re-export pra compat de namespace do antigo modulo (tests usam m.DEFAULT_PIPELINE).
-from tcf.pipeline import DEFAULT_PIPELINE, PipelineConfig
 
 __all__ = [
-    "DEFAULT_PIPELINE", "PipelineConfig",
     # core
     "MAGIC_MULTI_V3", "MAGIC_SINGLE_V3",
     "_encode_multi", "_decode_multi", "_decode_multi_impl", "_to_str", "_fallback_safe",

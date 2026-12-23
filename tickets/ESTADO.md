@@ -47,13 +47,13 @@
 | [T-FMT-META-STRICT](T-FMT-META-STRICT.md) | `P3` open | 2026-09-07 | o que já fecha por dedução vs o que exige redundância (checksum) |
 | [T-FMT-QUOTING-STUDY](T-FMT-QUOTING-STUDY.md) | `P3` open | 2026-07-10 | estudo de quoting/escaping de nomes além do backslash interim (filho de T-FMT-NAME-ESCAPING) |
 | [T-SHAPER-NESTED-OUTPUT](T-SHAPER-NESTED-OUTPUT.md) | `P3` open | 2026-09-02 | saída HIERÁRQUICA nativa no Shaper (aninhar via FK, inverso do flat) |
-| [T-STUDY-USE-PROFILES](T-STUDY-USE-PROFILES.md) | `P3` open | 2026-09-21 | perfis de uso (transmissão × armazenamento) e a calibração dos vértices |
+| [T-STUDY-USE-PROFILES](T-STUDY-USE-PROFILES.md) | `P3` open | 2026-12-23 | perfis de uso (transmissão × armazenamento) e a calibração dos vértices |
 | [T-TOOL-TCF-FIX-CORRUPTION](T-TOOL-TCF-FIX-CORRUPTION.md) | `P3` open | 2026-09-01 | reparador de .tcf com algum grau de corrupção (ideia, pensar depois) |
 | [T-BN-LARGURA-VARIAVEL](T-BN-LARGURA-VARIAVEL.md) | open | 2026-09-16 | a largura do índice bN arredonda para o inteiro |
 | [T-BN-LOTE](T-BN-LOTE.md) | open | 2026-09-16 | opt-in de emissão do modo `C` do bN de domínio |
 | [T-DENSO-PADDING](T-DENSO-PADDING.md) | open | 2026-09-16 | o padding `=` do base64 nos densos `b1` e `b2` |
 
-## Fechados (70)
+## Fechados (67)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
@@ -67,12 +67,10 @@
 | [BUG-VIEW-UMA-STRING-VAZIA](BUG-VIEW-UMA-STRING-VAZIA.md) | `P1` closed-fixed | 2026-08-27 | count e select truncam uma linha vazia |
 | [T-API-BOUNDARY-CONTRACTS](T-API-BOUNDARY-CONTRACTS.md) | `P1` closed | 2026-07-17 | contrato flat e fronteira DatasetH |
 | [T-CODE-EMPTY-FRAG-INDEX-RT](T-CODE-EMPTY-FRAG-INDEX-RT.md) | `P1` closed | 2026-06-13 | Bug de RT no core M10 (string vazia desloca index de fragmento HCC) |
-| [T-CODE-LAZY-VIEW-PROMOTE](T-CODE-LAZY-VIEW-PROMOTE.md) | `P1` closed | 2026-06-21 | Promover lazy view do gadget pro core (tcf.view) |
 | [T-CODE-PACOTE1-WELD-CANONICAL](T-CODE-PACOTE1-WELD-CANONICAL.md) | `P1` closed | 2026-05-22 | Welding canonical Pacote 1 (delta-aware) em src/tcf |
 | [T-CODE-RT-EDGES](T-CODE-RT-EDGES.md) | `P1` closed-fixed | 2026-07-05 | 2 violações de RT em bordas (seq-RLE trailing-space + \n embutido) |
 | [T-CODE-TCF8H-JSON-PARITY](T-CODE-TCF8H-JSON-PARITY.md) | `P1` closed | 2026-09-02 | o que falta pra fechar "hierarquia" (paridade JSON) + 1 capacidade exclusiva |
 | [T-CODE-TCF8H-WELD](T-CODE-TCF8H-WELD.md) | `P1` closed-welded | 2026-09-02 | weld do codec hierárquico #TCF.8H no src/tcf (feature do .8) |
-| [T-DOC-LAZY-REFERENCE](T-DOC-LAZY-REFERENCE.md) | `P1` closed | 2026-06-21 | Reference Diátaxis da API tcf.view (A5 do plano 0.8) |
 | [T-EXP-DATASETH-S0-S3](T-EXP-DATASETH-S0-S3.md) | `P1` closed | 2026-07-16 | corpus, oráculo, IR e álgebra de vínculos |
 | [T-EXP-MULTI-COL-SCALING](T-EXP-MULTI-COL-SCALING.md) | `P1` closed-welded-canonical | 2026-05-23 | Port multi-column pra canonical M10 + real-world |
 | [T-FMT-NAME-ESCAPING](T-FMT-NAME-ESCAPING.md) | `P1` closed-parcial (interim backslash = entrega do .8; estudo quoting -> filho T-FMT-QUOTING-STUDY, .9) | 2026-07-10 | Escape/quoting de nomes de coluna (e chaves de hierarquia) no meta do header |
@@ -96,7 +94,6 @@
 | [T-CLEAN-3-org-defrag-pre-0.8](T-CLEAN-3-org-defrag-pre-0.8.md) | `P2` closed-done (follow-up deferido: consolidacao STATUS pos-publicacao-0.8) | 2026-07-09 | T-CLEAN-3, defrag de organização (docs/tickets/diário) pós-#TCF.8-default, pré-review 0.8 |
 | [T-CODE-DESCAPAR-V2B](T-CODE-DESCAPAR-V2B.md) | `P2` closed-parcial (forma A welded no .8; formas B/C -> .9, ver ROADMAP Tier 1) | 2026-07-10 | Descapar o V2-B (dict como candidato do min() p/ high-card) |
 | [T-CODE-ENCODER-MANAGER](T-CODE-ENCODER-MANAGER.md) | `P2` closed | 2026-06-15 | Reviver D13 (paralelismo + sinks) |
-| [T-CODE-H-DA-11c-features-unificadas](T-CODE-H-DA-11c-features-unificadas.md) | `P2` closed | 2026-05-22 | T-CODE-H-DA-11c, Consolidar pre-pass features (ColumnFeatures unificado) |
 | [T-CODE-HCC-ATOM-DETECTION-REFINE](T-CODE-HCC-ATOM-DETECTION-REFINE.md) | `P2` closed-superseded-by-adr-0016 | 2026-05-24 | Bug #1 sub-exp 14 (atom secundario nao criado) |
 | [T-CODE-HCC-MULTI-DELTA-FIX](T-CODE-HCC-MULTI-DELTA-FIX.md) | `P2` closed-welded-canonical | 2026-05-24 | Bug #2 sub-exp 14 (seq-RLE rejeita multi-run delta) |
 | [T-CODE-LEGACY-PRUNE-PRE-07](T-CODE-LEGACY-PRUNE-PRE-07.md) | `P2` closed | 2026-06-24 | Podar fallbacks/legado pré-0.7 do core (rumo a 1.0) |
@@ -151,4 +148,4 @@
 
 ---
 
-112 tickets no total.
+109 tickets no total.

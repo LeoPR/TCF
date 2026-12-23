@@ -1,23 +1,7 @@
-"""OBAT com dica generica `prefer_shape_consistency`.
+"""OBAT para colunas com cadência.
 
-CAMADA-0/1 (limitrofe): recebe hint do pre-pass (detect_cadence) e estende
-OBAT (core/online.py). Ordem do pipeline: pre-pass -> OBAT (core/) -> HCC
-(composicional/). Irmaos pre-pass: auto_cadence, auto_min_len, column_features.
-
-
-Origem: `experiments/lab/clean/EXP-010-tcf-delta-aware-prototype/obat_shape.py`
-(do dirty lab `04-obat-shape-consistency-hint/obat_fork.py`).
-
-Comportamento:
-- Apos cada emissao, memoriza shape (p_src, p_len, has_L, s_src, s_len)
-- Pra proxima string, tenta replicar shape se permitido pelo LCP/LCS
-- Wider fallback: reduz lens pra max permitido se exato falhar
-- Greedy fallback: cai pra OBAT canonical se nem o wider funciona
-
-Atualizado pra nova assinatura indexed de `_escolher_par` (ADR-0009).
-Mantem byte-canonical.
-
-src/tcf/core/online.py intocado — importa e estende.
+Tenta repetir a forma anterior, reduz os comprimentos quando necessário
+e recorre à busca por afixos quando a forma deixa de caber.
 """
 
 from __future__ import annotations
@@ -65,17 +49,10 @@ def _try_preserve_shape(s: str, strings: list[str], idx_limit: int,
     return None
 
 
-def processar_with_hint(strings_unicas: list[str], min_len: int = 3,
-                         prefer_shape_consistency: bool = False
-                         ) -> tuple[list[list[Token]], str]:
-    """Variante de processar() com dica opcional.
-
-    Quando prefer_shape_consistency=False, comportamento equivalente
-    ao processar() canonical de src/tcf/core/online.py.
-    """
-    log: list[str] = [f"min_len={min_len}",
-                      f"prefer_shape_consistency={prefer_shape_consistency}",
-                      ""]
+def processar_with_hint(
+    strings_unicas: list[str], min_len: int = 3, *, coletar_log: bool = False
+) -> tuple[list[list[Token]], str | None]:
+    log = f"min_len={min_len}\nprefer_shape_consistency=True\n" if coletar_log else None
     tokens_por_string: list[list[Token]] = []
     last_shape: tuple | None = None
     lens = [len(s) for s in strings_unicas]
@@ -92,10 +69,8 @@ def processar_with_hint(strings_unicas: list[str], min_len: int = 3,
             continue
 
         emitted = None
-        if prefer_shape_consistency and last_shape is not None:
-            tried = _try_preserve_shape(s, strings_unicas, idx, last_shape, min_len)
-            if tried is not None:
-                emitted = tried
+        if last_shape is not None:
+            emitted = _try_preserve_shape(s, strings_unicas, idx, last_shape, min_len)
 
         if emitted is None:
             emitted = _escolher_par(
@@ -121,4 +96,4 @@ def processar_with_hint(strings_unicas: list[str], min_len: int = 3,
             prefix_index.setdefault(s[:3], []).append(idx)
             suffix_index.setdefault(s[-3:], []).append(idx)
 
-    return tokens_por_string, "\n".join(log)
+    return tokens_por_string, log

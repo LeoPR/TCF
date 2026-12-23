@@ -105,9 +105,6 @@ O tipo é preservado nos sete casos (round-trip validado); o que muda é **por q
 
 ### Coluna de tipos mistos
 
-> **Post-it (2026-08-29).** Registro para rastreio, a elaborar. O comportamento abaixo é
-> medido; a redação didática fica para uma passada própria.
-
 O TCF pede **uma coluna, um tipo**, e é assim que ele consegue guardar o tipo no header em
 vez de repeti-lo em cada célula. Coluna misturada é anomalia de origem, e o lugar de
 resolvê-la é a fonte do dado.
@@ -143,24 +140,16 @@ comparar com o que outras ferramentas fazem,
   `int` (posição). É incremental: sem ele, toda coluna é string semântica.
 - **`parallel`, `layers`, `fallback`, `min_header`, `min_len`, `sort_by`, `name`, `stamp`, `drop_names`**:
   só **flat**. Passados com entrada `.8H` → **fail-loud** (nunca ignorados calados).
-  - **E dentro do flat, o single-col é mais estreito que o multi.** Numa `list[str]` valem
-    `schema`, `min_len`, `stamp` e `name` (este só com `schema`); `fallback`, `min_header`,
-    `drop_names`, `parallel` e `sort_by` **levantam**, porque falam de várias colunas, de
-    nomes de coluna ou de ordem entre linhas, e ali não há nenhum dos três. Fechado em
-    2026-09-01: os quatro primeiros eram aceitos e ignorados calados, o último buraco da
-    regra. O `min_len` fica porque **funciona** ali (46 B → 23 B numa coluna de IDs).
-  - **Exceção declarada, tabela de 0 linhas**: ela agora é flat (`.8M`), então esses kwargs
-    são aceitos. Quase todos são inertes sobre uma tabela sem corpo. O `fallback=False` é o
-    caso com efeito: ele **não** desliga o corpo `@` do vazio, porque o candidato `raw` de 0
-    linhas tem corpo de zero byte e volta como *uma linha vazia*. É desobediência
-    deliberada: nenhum knob de bytes compra perda de dado.
-  - **Exceção declarada, lista de registros retangular**: ela também virou flat (`.8R`,
-    [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)), então `layers`,
-    `min_len`, `stamp`, `parallel`, `fallback`, `min_header` e `drop_names` **passaram a ser
-    aceitos** sobre `[{'uf': 'SP'}, {'uf': 'RJ'}]`, onde antes levantavam. Dois seguem
-    **recusados**, cada um com a mensagem que já tinha: o `sort_by`, porque é order-free e
-    devolveria a lista do usuário reordenada em silêncio (liberá-lo é decisão própria, com
-    aviso próprio), e o `name`, que só tem efeito em single-col com schema escalar.
+  - Uma coluna textual aceita `layers`, `min_len`, `stamp` e `name` (com
+    `schema`). As opções de tabela `fallback`, `min_header`, `drop_names`,
+    `parallel` e `sort_by` são recusadas quando saem do padrão.
+  - Uma tabela com colunas nomeadas de comprimento zero mantém o marcador
+    de vazio mesmo com `fallback=False`. O corpo literal vazio representaria
+    uma linha com string vazia.
+  - Registros retangulares usam a rota de tabela com o marcador R
+    ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)).
+    A ordem da lista faz parte do contrato, por isso `sort_by` é recusado.
+    `name` só rotula uma coluna avulsa com `schema`.
 
 ### `stamp`: o header do single-col
 

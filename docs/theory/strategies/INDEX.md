@@ -23,8 +23,9 @@ pipeline. O split aplica o encoder tabular aos campos extraídos. Por isso,
 contar apenas as chamadas externas subestima o trabalho.
 
 O [controle de camadas](../../../src/tcf/pipeline.py) atua em
-`_encode_column`. Com `pre_pass=False`, a análise de características continua
-ativa e as decisões automáticas de cadência e comprimento mínimo ficam desligadas.
+`_encode_column`. Com `pre_pass=False`, só um pedido de diagnóstico
+calcula as características. A detecção de cadência e a seleção automática
+de comprimento mínimo ficam desligadas.
 `obat_shape_preserve=False` mantém a busca básica do OBAT.
 `hcc_seq_rle=False` mantém a composição e o RLE de valores adjacentes.
 Na tabela, `fallback=False` dispensa a competição com os outros modos.

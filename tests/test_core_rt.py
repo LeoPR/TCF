@@ -17,7 +17,7 @@ from __future__ import annotations
 import pytest
 
 from tcf import encode, decode
-from tcf.auto_min_len import detect_min_len, detect_min_len_from_features
+from tcf.auto_min_len import detect_min_len_from_features
 from tcf.column_features import analyze_column, _is_numeric_string
 
 
@@ -227,40 +227,20 @@ class TestColumnFeatures:
 # ---------------------------------------------------------------------------
 
 
-class TestDetectMinLen:
-    def test_gating_small_dataset(self):
-        """n < 100 sempre retorna 3 (preserva M9/M10 baseline)."""
-        values = ["abc"] * 50
-        assert detect_min_len(values) == 3
-
-    def test_gating_threshold(self):
-        # Exatamente 99 -> 3 (gating ativa)
-        values = [f"v{i}" for i in range(99)]
-        assert detect_min_len(values) == 3
-
-    def test_low_cardinality_returns_3(self):
-        # 200 rows mas 2 valores unicos = card 0.01 < 0.2 -> 3
-        values = ["A", "B"] * 100
-        assert detect_min_len(values) == 3
-
-    def test_high_card_long_strings_returns_6(self):
-        # avg_len >= 25 -> 6
-        values = [f"very_long_string_padding_{i:05d}_extra" for i in range(200)]
-        assert detect_min_len(values) == 6
-
-    def test_high_card_short_strings_returns_4(self):
-        # avg ~5, card alta -> 4 (regra "avg>=3 + card>=0.2")
-        values = [f"id_{i:03d}" for i in range(200)]
-        # avg = 6 chars (id_NNN), card = 1.0
-        # cai em "avg >= 5 + is_num? not" -> "avg >= 3 + card >= 0.2" -> 4
-        result = detect_min_len(values)
-        assert result == 4
-
-    def test_features_api_equiv(self):
-        # Backward-compat wrapper deve dar mesmo resultado que from_features
-        values = ["abc"] * 200
-        f = analyze_column(values)
-        assert detect_min_len(values) == detect_min_len_from_features(f)
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        ([f"id_{i:03d}" for i in range(99)], 3),
+        ([f"id_{i:03d}" for i in range(100)], 4),
+        (["repetido", "alternativo"] * 100, 3),
+        ([f"very_long_string_padding_{i:05d}_extra" for i in range(200)], 6),
+        ([f"valor_{i:06d}" for i in range(100)], 6),
+        ([f"{i:05d}" for i in range(100)], 6),
+    ],
+    ids=["abaixo-limiar", "limiar", "baixa-cardinalidade", "longo", "medio", "numerico"],
+)
+def test_min_len_automatico(values, expected):
+    assert detect_min_len_from_features(analyze_column(values)) == expected
 
 
 # ---------------------------------------------------------------------------

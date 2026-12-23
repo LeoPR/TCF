@@ -1,44 +1,10 @@
-"""TCF encoder — API publica unificada (ADR-0014).
+"""Codificação de uma coluna, tabela, registros ou dados hierárquicos.
 
-Pipeline canonical M10 (ADR-0011, T-CODE-PACOTE1-WELD-CANONICAL):
-
-    values (por coluna)
-      -> analyze_column (features pre-pass O(N))
-      -> detect_cadence_from_features (regras 1+2, ADR-0008)
-      -> detect_min_len_from_features (heur v3, ADR-0010)
-      -> OBAT tokeniza (processar_with_hint se cadence, senao processar)
-      -> HCCSeqRLE compacta body (com seq-RLE near-identical `*N+delta|`)
-      -> texto TCF
-
-API publica unificada (ADR-0014):
-
-    from tcf import encode, SideOutputs
-
-    text = encode(["a", "b", "c"])              # single -> body puro
-    text = encode({"id": [...], "name": [...]}) # multi -> #TCF.8M + bodies (ADR-0032)
-
-    # Captura opcional de side outputs (debug, stats, schema)
-    side = SideOutputs()
-    text = encode(data, side_outputs=side)
-    print(side.hcc_trace)        # trace detector HCC
-    print(side.column_features)  # features pre-pass
-    # ... etc
-
-Detalhes:
-- `docs/algorithms/OBAT.md`, `docs/algorithms/HCC.md`
-- `docs/adr/0011-pacote1-weld-canonical.md` — pipeline M10
-- `docs/adr/0013-multi-column-canonical-api.md` — header multi-col
-- `docs/adr/0014-unified-api-side-outputs.md` — unificacao + side outputs
-
-Invariantes byte-canonical guardados por `tests/test_core_rt.py` +
-`tests/test_regression_v1_baseline.py` (baselines D1-D9 / D17a — o teste mede,
-nao copiar o numero aqui) e `tests/test_real_world_snapshots.py` (bytes reais;
-GATE de qualquer mudanca em pre-pass/OBAT/HCC). decode(encode(x))==x: ver decoder.py.
+Por coluna, a análise opcional orienta o OBAT na escolha de afixos.
+O HCC codifica as composições e pode agrupar sequências.
 """
 
 from __future__ import annotations
-
-from collections import OrderedDict
 
 from tcf.auto_cadence import detect_cadence_from_features
 from tcf.auto_min_len import detect_min_len_from_features
@@ -49,6 +15,7 @@ from tcf.core.online import processar
 from tcf.obat_shape import processar_with_hint
 from tcf.pipeline import DEFAULT_PIPELINE, PipelineConfig
 from tcf.side_outputs import SideOutputs
+
 
 def _nature_apply_stats(spec, statuses: list[str]) -> dict:
     """Telemetria (byte-neutra) do encode_value de uma nature: apply-rate por
@@ -323,135 +290,22 @@ def encode(
     stamp: bool | None = None,
     drop_names: bool = False,
 ) -> str:
-    """Encode QUALQUER dataset (flat OU aninhado) em texto TCF — PORTA UNICA (Passo 2).
+    """Codifica uma coluna, tabela, registros ou estrutura aninhada em texto TCF.
 
-    Rota por TIPO de entrada, simetrico ao `decode` (que rota pelo magic). Contrato
-    completo em `docs/reference/api.md`. Resumo:
-      - `list[str]` (todos str, >=1)       -> single-col flat `#TCF.8` (header por DEFAULT)
-      - `dict[str, list[str]]` retangular (inclusive 0 linhas) -> multi-col `#TCF.8M`
-      - `list[bool|str|None]` misto (>=1 bool E >=1 str) -> lazy bool `#TCF.8bB` (ADR-0039)
-      - list[dict] / objeto / escalar / `{}` / tipado / ragged
-                                            -> hierarquico `#TCF.8H` (rota interna)
-      - tipo nao-JSON (bytes/tuple/func) ou array de tipos mistos -> FAIL-LOUD
+    A forma de data determina a rota e as opções aceitas. schema indica
+    transformações reversíveis e side_outputs recebe diagnósticos opcionais.
+    layers configura o pré-processamento, a dica do OBAT e o seq-RLE do HCC.
+    min_len define o comprimento mínimo dos afixos.
 
-    Type-coherent: so' o flat PURO (todos str) fica flat; o resto vai pro `.8H`, que
-    PRESERVA o tipo (`[1,2,3]` -> array int; `None` nao vira `""`). NAO existe
-    `encode_hierarchical` publico — use so' `encode`/`decode`.
+    Para tabelas, parallel controla o trabalho por coluna, fallback habilita
+    a disputa de representações e min_header abrevia os tamanhos no cabeçalho.
+    sort_by permite reordenar as linhas se houver economia. drop_names troca
+    os nomes originais por posições na leitura.
 
-    kwargs SO'-flat (parallel/layers/fallback/min_header/min_len/sort_by/name/stamp/
-    drop_names): passados com entrada `.8H` = fail-loud. `side_outputs` e `nature_per_col`
-    valem no `.8H`; `nature` (spec unico) so' no single-col flat.
-
-    Multi-col `#TCF.8M` (default, ADR-0032): por coluna min(TCF, raw, dict, split) +
-    header minimo (meta inline, ultima sem size, sizes HEX). Single-col = version-stamp
-    `#TCF.8` + body (header default 100%; ADR-0034 supersede o default do ADR-0029).
-
-    Args:
-        data: dataset — `list[str]` (single flat) · `dict[str, list[str]]` (multi flat) ·
-            ou raiz aninhada/tipada/vazia (rota `.8H`). Ver a tabela de dispatch acima.
-        schema: os SPECS da entrada, num parametro so' (decisao owner;
-            substitui `nature=`/`nature_per_col=`). Formas:
-            - `"cpf"` (str) — UM spec pelo NAME do registry (single-col); registry
-              core: cpf, cnpj, ip, data-iso, int-pad (`tcf.SPEC_REGISTRY`).
-            - objeto spec — idem, direto (specs de terceiros).
-            - `{"col": "cpf", 3: "ip", "outra": SPEC_X}` — por coluna: chave str =
-              NOME (inclusive `''` e `'0'`, ADR-0046), chave int = POSICAO na ordem
-              das colunas; valor = str do registry, objeto spec ou None (sem spec).
-              Posicao so' vale pra tabela `dict`; dataset `.8H` enderessa por PATH
-              (str) e single-col usa a forma escalar.
-            Fail-loud: name desconhecido, posicao fora do range, colisao
-            posicao/nome e chave de tipo errado = erro na porta. O spec continua
-            COMPETINDO no FLOOR (so' vence se encolher; colunas vencedoras ganham
-            `:id` no header — self-describing, o decode nao precisa do schema).
-        side_outputs: opcional. Se fornecido, captura logs/info interna
-            (column_features, cadence_info, OBAT log, HCC trace/rede,
-            seq_rle_runs, multi_info, per_col). Sem ele: descartado
-            (comportamento pre-existente, overhead zero).
-        parallel: paraleliza encode de colunas (multi-col so'). T-CODE-ENCODER-MANAGER Fase 1.
-            - `False`/`0` (default): serial
-            - `True`: ProcessPoolExecutor com `os.cpu_count()` workers
-            - `int N >= 2`: N workers explicitos
-            - `1`: SERIAL deduzido (1 worker ≡ serial byte-identico; sem spawn)
-            - negativo/nao-int: erro na fronteira (T-QA-8 BUG-10c)
-            - Para list (single-col): parametro ignorado (1 coluna)
-        name: rotulo opcional do header single-col + spec (`#TCF.8 nome:id`).
-            SO' com `schema` escalar (senao erro — seria ignorado calado; BUG-10e).
-        stamp: (list) controla o header `#TCF.8\\n` do single-col. `None` (default)
-            e `True` -> COM header, 100% dos casos (ADR-0034). `False` -> emite o
-            CORPO CRU, sem header: pra transmissao ou container que ja' carrega o
-            contrato (parquet), onde ele vive nas PONTAS e nao no arquivo.
-            Ignorado pra dict — o `M` do multi JA' e' o stamp.
-
-            DUAS RESSALVAS, porque `False` e' corpo-cru e nao "cabecalho minimo":
-            (a) os mecanismos que se DECLARAM no cabecalho (polaridade, bN de
-            dominio) ficam de fora da disputa, entao o wire pode sair MAIOR —
-            medido: coluna de baixa cardinalidade, 102 B com header contra 611 B
-            crua; (b) com `schema` vencedor o `:id` sai assim mesmo, porque e' o
-            unico lugar onde viaja QUAL spec inverter — sem ele o decode
-            devolveria o payload transformado.
-            Separar o ESTATICO (que as duas pontas ja' sabem) do DINAMICO (que
-            precisa ser declarado) e' o desenho do cabecalho minimo, e ele vive
-            no objeto Schema: `tickets/T-API-SCHEMA-PRESCRITIVO.md`.
-        drop_names: (multi-col) omite os nomes no meta (colunas ANONIMAS,
-            ADR-0029); decode retorna nomes posicionais '0','1',... Nome de
-            coluna '' NAO e' anonima: e' nome vazio, emitido como `\\z` e
-            preservado no decode (ADR-0046). Com drop_names=True ele e'
-            dropado como qualquer outro.
-        fallback: (multi-col) por coluna escolhe min(tcf, raw, dict, split).
-            **Default True**. False -> so' candidato tcf em toda coluna
-            (comparacao/regressao; magic segue #TCF.8M — legado cortado,
-            ADR-0032). Ignorado pra list.
-        min_header: (multi-col) ultima coluna sem size (corpo ate' EOF,
-            ADR-0023/O-FMT-15). **Default True**. False -> todas as colunas com
-            size no meta (inspecao; meta segue INLINE no #TCF.8M). Ignorado
-            pra list.
-        min_len: override manual do min_len do OBAT (afixos com `length <
-            min_len` viram literal). **Default None -> auto** (detect_min_len
-            por coluna; comportamento inalterado). int >= 1 aplica o mesmo
-            min_len a TODAS as colunas (tuning manual). Muda os bytes — so'
-            quando passado explicitamente.
-        sort_by: (multi-col, O-FMT-02) AUTORIZA reordenar as LINHAS pela coluna
-            nomeada antes de encodar, agrupando valores iguais. **Order-free**:
-            o decode devolve o mesmo MULTISET de linhas, e a ordem original NAO
-            e' recuperavel, entao use so' quando a ordem nao importa.
-
-            Desde 2026-09-01 (H-14-08) a ordenacao e' um CANDIDATO, nao uma
-            ordem: o encoder emite os dois e fica com o MENOR, entao passar
-            `sort_by` nunca faz o wire crescer. Isso importa porque ordenar
-            agrupa os iguais da CHAVE e desarruma todas as outras colunas:
-            medido, -43,0% quando as companheiras sao funcao da chave e +52,1%
-            quando sao independentes dela. Consequencia: um wire pedido com
-            `sort_by` pode voltar na ordem original, se ordenar nao tiver
-            ajudado, e `view.group_ranges` (que exige contiguidade) pode recusa-lo
-            e o `view.agg_by` cai no caminho order-free sozinho.
-
-            A chave de ordenacao e' `str(valor)`, lexicografica: `'10'` vem antes
-            de `'2'`, e um `None` compara como a string `'None'`. Nao ha' plano de
-            mudar isso, porque a ordenacao aqui existe pra AGRUPAR iguais, e
-            qualquer ordem total agrupa igualmente bem; a ordem em si deixou de
-            ser promessa quando o contrato virou order-free.
-
-            Default None -> sem reordenar (ordem preservada). Em lista de uma
-            coluna e' RECUSADO (ate' 2026-09-01 era ignorado calado).
-
-    Returns:
-        Texto TCF (str, sempre UTF-8, LF only). **Output byte-identico
-        ao modo serial** (parallel apenas reordena computacao, nao bytes).
-
-    Raises:
-        TypeError: data nao-list/dict; coluna str/bytes (envolva em [...]);
-            layers nao-PipelineConfig; parallel de tipo invalido.
-        ValueError: valor com `\\n`/`\\r` embutido (quebra o modelo de linha ->
-            corromperia o RT); spec declarada em coluna de 0 linhas; (multi) table
-            vazia, lengths
-            divergentes, nome com `\\n`, colisao posicional de nome '';
-            parallel negativo; name= sem nature; natures cruzados (BUG-10g).
-            Nomes com `,`/`=`/`:`/`\\` sao ACEITOS (escapados no meta, M2).
+    Em coluna textual, stamp=False permite omitir o carimbo. Uma transformação
+    que precise se identificar mantém o cabeçalho. name rotula a coluna com
+    schema escalar. Consulte docs/reference/api.md e docs/reference/encode-knobs.md.
     """
-    # --- Fronteiras da API (T-QA-8 F0 lote 3, BUG-10): fail-loud ANTES do
-    # pipeline — erro claro na porta, nao AttributeError/TypeError fundo. O
-    # tratamento da' ISOLAMENTO (decisao owner): o codigo identifica
-    # os casos e o comportamento pode mudar depois (T-API-BOUNDARY-CONTRACTS).
     if layers is not None and not isinstance(layers, PipelineConfig):
         raise TypeError(
             f"layers deve ser PipelineConfig (ou None); got {type(layers).__name__}"
@@ -463,14 +317,7 @@ def encode(
             f"parallel deve ser >= 0 (0/False=serial; 1=serial deduzido; "
             f"N>=2 = N workers); got {parallel}"
         )
-    # `schema=` — o parametro UNICO de spec (owner; substituiu
-    # `nature=`/`nature_per_col=`, corte seco pre-1.0 como o do legado .6/.7).
-    # Normaliza AQUI, na porta, para os canais internos (`nature`/
-    # `nature_per_col`) — o miolo das 4 rotas nao muda. Chave int = POSICAO,
-    # resolvida contra a ordem das colunas; str = NOME (a coluna literalmente
-    # chamada "0" e' a chave str "0" — sem ambiguidade; `''` e' nome, ADR-0046).
-    # Byte-neutro por construcao: so' escolhe QUAL spec vai em QUAL coluna,
-    # exatamente o que os canais internos ja' faziam.
+    # Em schema, uma chave inteira indica posição. A string "0" é um nome.
     nature = None
     nature_per_col = None
     _alvo_e_tabela = False   # schema escalar apontado a uma tabela de 2+ colunas
@@ -1006,78 +853,51 @@ def encode(
 
 
 def _encode_column(
-    values: list[str],
+    values: list[str | None],
     *,
     header: str = "val",
     side: SideOutputs | None = None,
     cfg: PipelineConfig = DEFAULT_PIPELINE,
     min_len: int | None = None,
 ) -> str:
-    """Pipeline canonical M10 por coluna. Capta side outputs se fornecido.
+    """Codifica os literais em ordem de primeira ocorrência. O slot 0 é de None."""
+    seen = dict.fromkeys(values)
+    tem_nulo = None in seen
+    if tem_nulo:
+        del seen[None]
+    unicas = list(seen)
+    del seen
 
-    Esta eh a "encode unit" (cf. plano v0.4 D13 EncodeManager). O
-    dispatcher `encode()` chama esta funcao 1+ vezes (1 pra list, N
-    pra dict).
+    # O diagnóstico também expõe a cadência quando a dica do OBAT está desligada.
+    medir_cadencia = cfg.pre_pass and (cfg.obat_shape_preserve or side is not None)
+    escolher_min_len = cfg.pre_pass and min_len is None
+    cadence_detected = False
+    if medir_cadencia or escolher_min_len or side is not None:
+        valores_lit = [s for s in values if s is not None] if tem_nulo else values
+        features = analyze_column(valores_lit, n_unicas=len(unicas))
+        del valores_lit
+        if medir_cadencia:
+            cadence_detected, cadence_info = detect_cadence_from_features(features, unicas)
+        if escolher_min_len:
+            min_len = detect_min_len_from_features(features)
 
-    `cfg` controla quais camadas aplicar (T-CODE-LAYERED-PIPELINE Fase 1).
-    Default = M10 canonical (todas camadas on).
+    if min_len is None:
+        min_len = 3
 
-    `min_len` (Segment 2): override manual do min_len do OBAT. None (default)
-    -> auto (detect_min_len, ou 3 se pre_pass off). Comportamento inalterado
-    no default.
-    """
-    # `unicas` = literais DESCOBERTOS (slots altos da tabela). `None` NAO entra: ele mora no
-    # slot 0, PRE-ALOCADO pelo formato (ver syntax._SLOTS_RESERVADOS). Por isso os eids de
-    # dado seguem comecando em 1 e o wire de coluna sem null e' byte-identico.
-    seen: OrderedDict[str, bool] = OrderedDict()
-    tem_nulo = False
-    for s in values:
-        if s is None:
-            tem_nulo = True
-        else:
-            seen[s] = True
-    unicas = list(seen.keys())
+    used_hint = cadence_detected and cfg.obat_shape_preserve
+    tokenize = processar_with_hint if used_hint else processar
+    tokens, obat_log = tokenize(unicas, min_len=min_len, coletar_log=side is not None)
 
-    # CAMADA 1 — Pre-pass (toggleable). Roda sobre os LITERAIS: null nao tem forma textual,
-    # entao nao participa de cadencia/min_len (e nao pode virar '' calado). Sem null, a lista
-    # e' a mesma referencia de antes -> zero custo e zero risco de mudanca de bytes.
-    valores_lit = [s for s in values if s is not None] if tem_nulo else values
-    features = analyze_column(valores_lit)  # sempre computa (barato, util pra side)
-    if cfg.pre_pass:
-        cadence_detected, cadence_info = detect_cadence_from_features(features, unicas)
-        auto_min_len = detect_min_len_from_features(features)
-    else:
-        cadence_detected = False
-        cadence_info = {"rule_hit": None, "reason": "pre_pass disabled by cfg"}
-        auto_min_len = 3  # default M9
-    # Override explicito (Segment 2): min_len manual sobrepoe o auto/default.
-    min_len = min_len if min_len is not None else auto_min_len
-
-    # CAMADA 2 — OBAT (shape-preserve toggleable se cadence detected)
-    if cadence_detected and cfg.obat_shape_preserve:
-        tokens, obat_log = processar_with_hint(
-            unicas, min_len=min_len, prefer_shape_consistency=True
-        )
-        used_hint = True
-    else:
-        tokens, obat_log = processar(unicas, min_len=min_len)
-        used_hint = False
-
-    # CAMADA 3 — HCC (seq-RLE toggleable; sem seq-RLE = M9 puro)
-    if cfg.hcc_seq_rle:
-        syn = HCCSeqRLE()
-    else:
-        syn = M8AVirtualRefsSyntax()
-    # Telemetria OPT-IN: sem `side_outputs=` o trace/rede nem e'
-    # construido. Antes rodava sempre e era descartado logo abaixo — 4-17% do
-    # encode (17,1% numa cadeia true/false). Zero efeito no wire.
+    syn = HCCSeqRLE() if cfg.hcc_seq_rle else M8AVirtualRefsSyntax()
     syn.coletar_trace = side is not None
     body = syn.encode(values, unicas, tokens, header)
 
     if side is not None:
         side.column_features = features
         side.cadence_detected = cadence_detected
-        side.cadence_info = cadence_info
+        side.cadence_info = (
+            cadence_info if medir_cadencia else {"rule_hit": None, "reason": "pre_pass disabled by cfg"}
+        )
         side.min_len = min_len
         side.obat_log = obat_log
         side.obat_used_hint = used_hint

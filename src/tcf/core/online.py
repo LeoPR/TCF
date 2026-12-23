@@ -1,26 +1,8 @@
 """OBAT — Online Bidirectional Affix Tokenizer.
 
-Camada 1 do TCF. Tokeniza strings via LCP + LCS contra anteriores
-preservando byte-canonical.
-
-ADR-0009: hash de trigramas para reduzir
-busca em `_melhor_pref` / `_melhor_suf` de O(N) anteriores para
-O(B) bucket size.
-- `prefix_index[s[:3]] → list[zero-indexed ids]`
-- `suffix_index[s[-3:]] → list[zero-indexed ids]`
-- Trigrama k=3 escolhido por igualar `min_len=3` (qualquer match
-  valido implica s[:3] == prev[:3]).
-- Bucket ordem = ordem de insercao = id ascendente. Iteracao
-  preserva tie-break `>` strict (primeira ocorrencia ganha).
-- Empirico: 5.4x speedup em lineitem 5k (sub-exp 02), bytes
-  IDENTICOS em D1-D9 (1615B) + lineitem 1k/5k.
-
-API publica preservada:
-- `lcp_len(a, b)`, `lcs_len(a, b)` (usadas por auto_pre, obat_shape)
-- `processar(strings_unicas, min_len=3)` retorna (tokens, log)
-- Dataclasses `TokLit`, `TokRefPref`, `TokRefSuf`, alias `Token`
-
-Origem: refatoracao limpa do exp 15 (M0).
+Os índices por trigrama restringem a busca de prefixos e sufixos às
+strings anteriores com a mesma borda (ADR-0009). A ordem de inserção
+preserva o desempate pela primeira ocorrência.
 """
 
 from dataclasses import dataclass
@@ -71,40 +53,9 @@ def lcs_len(a: str, b: str) -> int:
     return i
 
 
-def _lcp_len_capped(a, b, la, lb, cap):
-    n = la if la < lb else lb
-    if cap < n:
-        n = cap
-    i = 0
-    while i < n and a[i] == b[i]:
-        i += 1
-    return i
-
-
-def _lcs_len_capped(a, b, la, lb, cap):
-    n = la if la < lb else lb
-    if cap < n:
-        n = cap
-    i = 0
-    a_back = la - 1
-    b_back = lb - 1
-    while i < n and a[a_back - i] == b[b_back - i]:
-        i += 1
-    return i
-
-
-# P2 — tres podas no laco de scan, BYTE-NEUTRAS por construcao.
-# Motivo: com trigrama degenerado (todo IP '10.x.x.x' cai no mesmo bucket '10.'),
-# o laco varre TODO o bucket. Medido: `_lcp_len_capped` recebeu 3.882.189 chamadas
-# num encode de IP contra 21.636 no de CPF (179x). As podas nao mudam o vencedor —
-# so' deixam de AVALIAR candidatos que ja' nao podiam vencer:
-#   (1) teto: L <= min(ls, max_len); atingido o teto, nenhum candidato supera -> break
-#   (2) cota: L <= min(ls, lens[idx], max_len); se essa cota <= best_len -> continue
-#   (3) inline do helper: elimina uma chamada Python por candidato (aritmetica identica)
-# Empate segue com o MENOR id: a atualizacao exige L > best_len (estrito), e o break
-# so' ocorre depois de uma atualizacao — quem empata depois nunca venceria mesmo.
-
-
+# Em grupos de bordas iguais, o limite de comprimento permite pular
+# candidatos e parar ao atingir o teto. O teste estrito preserva o menor id
+# em empates, inclusive quando a busca termina antes de percorrer o grupo.
 def _melhor_pref(s, ls, strings, lens, prefix_index, max_len, min_len):
     """Hash-indexed: busca so' candidatos com mesmo trigrama inicial.
     Bucket ordenado por ordem de insercao = id ascendente, preserva
@@ -122,15 +73,15 @@ def _melhor_pref(s, ls, strings, lens, prefix_index, max_len, min_len):
         n = ls if ls < lb else lb
         if max_len < n:
             n = max_len
-        if n <= best_len:                       # (2) cota superior nao bate o melhor
+        if n <= best_len:
             continue
-        b = strings[idx]                        # (3) corpo de _lcp_len_capped inline
+        b = strings[idx]
         i = 0
         while i < n and s[i] == b[i]:
             i += 1
         if i >= min_len and i > best_len:
             best_len, best_id = i, idx + 1
-            if best_len == teto:                # (1) ninguem supera o teto
+            if best_len == teto:
                 break
     return best_id, best_len
 
@@ -149,16 +100,16 @@ def _melhor_suf(s, ls, strings, lens, suffix_index, max_len, min_len):
         n = ls if ls < lb else lb
         if max_len < n:
             n = max_len
-        if n <= best_len:                       # (2) cota superior nao bate o melhor
+        if n <= best_len:
             continue
-        b = strings[idx]                        # (3) corpo de _lcs_len_capped inline
+        b = strings[idx]
         b_back = lb - 1
         i = 0
         while i < n and s[s_back - i] == b[b_back - i]:
             i += 1
         if i >= min_len and i > best_len:
             best_len, best_id = i, idx + 1
-            if best_len == teto:                # (1) ninguem supera o teto
+            if best_len == teto:
                 break
     return best_id, best_len
 
@@ -170,7 +121,7 @@ def _escolher_par(s, ls, strings, lens, prefix_index, suffix_index, min_len):
     Caminho rapido: melhor pref + melhor suf, se couberem sem overlap.
     Caso contrario: 2 candidatos.
 
-    Tie -> mais pref (preservado de v0).
+    Empate favorece o prefixo mais longo.
     """
     bp_id, bp_len = _melhor_pref(s, ls, strings, lens, prefix_index, ls, min_len)
     bs_id, bs_len = _melhor_suf(s, ls, strings, lens, suffix_index, ls, min_len)
@@ -189,7 +140,6 @@ def _escolher_par(s, ls, strings, lens, prefix_index, suffix_index, min_len):
     )
     cand_b = (novo_pref_id, novo_pref_len, bs_id, bs_len)
 
-    # Tie-break: maior cobertura; depois maior pref. Identico a v0.
     if cand_a[1] + cand_a[3] > cand_b[1] + cand_b[3]:
         return cand_a
     if cand_b[1] + cand_b[3] > cand_a[1] + cand_a[3]:
@@ -199,9 +149,10 @@ def _escolher_par(s, ls, strings, lens, prefix_index, suffix_index, min_len):
     return cand_b
 
 
-def processar(strings_unicas: list[str], min_len: int = 3
-              ) -> tuple[list[list[Token]], str]:
-    log: list[str] = [f"min_len = {min_len}", ""]
+def processar(
+    strings_unicas: list[str], min_len: int = 3, *, coletar_log: bool = False
+) -> tuple[list[list[Token]], str | None]:
+    log = [f"min_len = {min_len}", ""] if coletar_log else None
     tokens_por_string: list[list[Token]] = []
     lens = [len(s) for s in strings_unicas]
     prefix_index: dict[str, list[int]] = {}
@@ -209,12 +160,14 @@ def processar(strings_unicas: list[str], min_len: int = 3
 
     for idx, s in enumerate(strings_unicas):
         ls = lens[idx]
-        log.append(f"--- string {idx + 1}: {s!r} (len={ls}) ---")
+        if log is not None:
+            log.append(f"--- string {idx + 1}: {s!r} (len={ls}) ---")
 
         if idx == 0:
             tokens_por_string.append([TokLit(s)])
-            log.append("  primeira string -> literal puro")
-            log.append("")
+            if log is not None:
+                log.append("  primeira string -> literal puro")
+                log.append("")
             if ls >= min_len:
                 prefix_index.setdefault(s[:3], []).append(idx)
                 suffix_index.setdefault(s[-3:], []).append(idx)
@@ -224,9 +177,10 @@ def processar(strings_unicas: list[str], min_len: int = 3
             s, ls, strings_unicas, lens, prefix_index, suffix_index, min_len
         )
 
-        log.append(f"  pref: len={bp_len} de string {bp_id}")
-        log.append(f"  suf:  len={bs_len} de string {bs_id}")
-        log.append(f"  cobertura: {bp_len + bs_len} de {ls}")
+        if log is not None:
+            log.append(f"  pref: len={bp_len} de string {bp_id}")
+            log.append(f"  suf:  len={bs_len} de string {bs_id}")
+            log.append(f"  cobertura: {bp_len + bs_len} de {ls}")
 
         tokens: list[Token] = []
         if bp_len > 0:
@@ -238,11 +192,12 @@ def processar(strings_unicas: list[str], min_len: int = 3
             tokens.append(TokRefSuf(bs_id, bs_len))
 
         tokens_por_string.append(tokens)
-        log.append(f"  tokens: [{' + '.join(repr(t) for t in tokens)}]")
-        log.append("")
+        if log is not None:
+            log.append(f"  tokens: [{' + '.join(repr(t) for t in tokens)}]")
+            log.append("")
 
         if ls >= min_len:
             prefix_index.setdefault(s[:3], []).append(idx)
             suffix_index.setdefault(s[-3:], []).append(idx)
 
-    return tokens_por_string, "\n".join(log)
+    return tokens_por_string, "\n".join(log) if log is not None else None

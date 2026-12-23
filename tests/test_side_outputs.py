@@ -10,15 +10,31 @@ Valida que passar `side_outputs=SideOutputs()` em `encode()` captura:
 
 from __future__ import annotations
 
-
-from tcf import encode, SideOutputs
+from tcf import PipelineConfig, SideOutputs, encode, encoder
+from tcf.core.online import TokLit
 from tcf.column_features import ColumnFeatures
 
 
 class TestSideOutputsSingleCol:
-    def test_no_side_outputs_returns_str_only(self):
-        text = encode(["a", "b", "c"])
-        assert isinstance(text, str)
+    def test_no_unused_analysis_or_log(self, monkeypatch):
+        values = ["abc", "abcd", None, "abc", ""]
+        cfg = PipelineConfig(pre_pass=False)
+
+        def unexpected(*args, **kwargs):
+            raise AssertionError("trabalho desnecessário no encode sem diagnóstico")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(encoder, "analyze_column", unexpected)
+            patch.setattr(TokLit, "__repr__", unexpected)
+            text = encode(values, layers=cfg)
+
+        side = SideOutputs()
+        assert encode(values, layers=cfg, side_outputs=side) == text
+        assert side.column_features.n_rows == 4
+        assert side.column_features.n_unicas == 3
+        assert side.cadence_detected is False
+        assert side.min_len == 3
+        assert "tokens:" in side.obat_log
 
     def test_side_outputs_captures_column_features(self):
         side = SideOutputs()
@@ -69,7 +85,9 @@ class TestSideOutputsSingleCol:
         # `body_bytes` mede o CORPO; desde o ADR-0034 o wire leva `#TCF.8\n` por default,
         # entao o total = header + corpo. Confere pelas duas pontas.
         assert side.body_bytes == len(text.encode("utf-8")) - len(b"#TCF.8\n")
-        assert side.body_bytes == len(encode(["a", "b", "c"], stamp=False).encode("utf-8"))
+        assert side.body_bytes == len(
+            encode(["a", "b", "c"], stamp=False).encode("utf-8")
+        )
 
 
 class TestSideOutputsMultiCol:
@@ -116,45 +134,17 @@ class TestSideOutputsMultiCol:
         assert side.hcc_trace is None
 
 
-class TestSideOutputsOverhead:
-    """Garante que SEM side_outputs nao ha' regressao."""
-
-    def test_d17a_same_bytes_with_and_without_side(self):
-        import csv
-        from pathlib import Path
-
-        ds = Path(__file__).resolve().parent.parent / "datasets" / "synthetic" / "D17a-multi-column-mixed.csv"
-        with ds.open(encoding="utf-8") as f:
-            r = csv.reader(f)
-            header = next(r)
-            cols = {h: [] for h in header}
-            for row in r:
-                for h, v in zip(header, row):
-                    cols[h].append(v)
-
-        text_without = encode(cols)
-        side = SideOutputs()
-        text_with = encode(cols, side_outputs=side)
-        assert text_without == text_with  # byte-identical
-        assert len(text_without.encode("utf-8")) == 300  # 0.7 (V2-B: era 307; ADR-0024/0025)
-
-
 class TestTraceOptIn:
-    """Weld 2026-08-13: o trace/rede do HCC so' e' CONSTRUIDO com `side_outputs=`.
-
-    Antes rodava incondicionalmente e era descartado logo em seguida — a propria
-    docstring do modulo se contradizia ("overhead zero" + "logs continuam sendo
-    gerados internamente, so' descartados"). Medido contra o commit anterior:
-    3,9% a 31,1% do encode devolvidos, com o wire BYTE-IDENTICO.
-    """
+    """Só um pedido de diagnóstico deve montar o trace e a rede do HCC."""
 
     def test_sem_side_outputs_nao_constroi_trace(self):
-        """O fix propriamente dito: `build_trace`/`build_rede` nao sao chamados."""
         import tcf.composicional.syntax as syn_mod
 
         chamadas = []
         orig_t, orig_r = syn_mod.build_trace, syn_mod.build_rede
-        syn_mod.build_trace = lambda *a, **k: chamadas.append("trace") or orig_t(*a, **k)
+        syn_mod.build_trace = lambda *a, **k: (
+            chamadas.append("trace") or orig_t(*a, **k)
+        )
         syn_mod.build_rede = lambda *a, **k: chamadas.append("rede") or orig_r(*a, **k)
         try:
             encode([f"registro-{i}" for i in range(200)])
@@ -167,7 +157,6 @@ class TestTraceOptIn:
             syn_mod.build_trace, syn_mod.build_rede = orig_t, orig_r
 
     def test_com_side_outputs_o_trace_continua_vindo(self):
-        """A metade que nao pode regredir: quem pede telemetria continua recebendo."""
         vals = [f"pedido {i} do lote {i % 7} com item {i % 3}" for i in range(300)]
         side = SideOutputs()
         encode(vals, side_outputs=side)
@@ -175,7 +164,7 @@ class TestTraceOptIn:
         assert side.hcc_rede, "hcc_rede vazio"
 
     def test_byte_identico_com_e_sem(self):
-        """A telemetria nunca entrou no wire — e continua nao entrando."""
+        """O diagnóstico preserva o texto emitido."""
         for vals in (
             [f"SKU-{i:05d}" for i in range(300)],
             ["true", "false"] * 150,

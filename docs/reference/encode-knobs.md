@@ -12,39 +12,30 @@ encode(data, *, schema=None, side_outputs=None, parallel=False,
        name=None, stamp=None, drop_names=False)
 ```
 
-Aplicam-se a **multi-coluna** (`dict[str, list[str]]`). Uma `list[dict]` retangular e plana é
-a mesma tabela escrita de outro jeito, e desde o
-[ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) ela sai em **`#TCF.8R`**,
-o wire multi com o discriminador trocado: os knobs de coluna valem lá igual, com duas
-exceções que **levantam**, `sort_by` e `name`.
+Consulte a [matriz da API](api.md) para escolher opções compatíveis com a
+forma de entrada. Uma coluna textual admite `layers` e `min_len`. Registros
+retangulares usam a rota de tabela e preservam a ordem da lista.
 
-Para single-col (`list[str]`) valem `schema`, `min_len`, `stamp` e `name` (este só junto de
-`schema`, porque ele rotula o header `#TCF.8 nome:spec`). **Todos os outros levantam**, e
-desde 2026-09-01 nenhum é ignorado calado: `fallback`, `min_header`, `drop_names` e
-`parallel` escolhem candidato por coluna, escrevem o meta por coluna, omitem nomes de coluna
-ou paralelizam entre colunas, e uma lista de uma coluna não tem nada disso; o `sort_by` não
-tem coluna nomeada para ordenar; o `name` sem `schema` não tem header para rotular.
+## Esforço de busca
 
-O `min_len` é o único do grupo que **funciona** no single-col, e por isso é o único que
-continua aceito: numa coluna de IDs zero-padded ele leva 46 B a 23 B, e em valores únicos
-longos 363 B a 56 B. A matriz completa de quem vale em que entrada está em [api.md](api.md).
-Output é sempre UTF-8, LF only. `decode(encode(x)) == x`, com o `sort_by` como única
-ressalva (ver abaixo).
+`layers=PipelineConfig(...)` controla o trabalho do encoder. O mesmo leitor
+aceita os textos produzidos pelas combinações dessas opções.
 
-> **Previstos, ainda não implementados** (`.9`): `bn_modo` (`"B"` stream, default de hoje,
-> vs `"C"` lote, [`T-BN-LOTE`](../../tickets/T-BN-LOTE.md)) e os **perfis macro**
-> (`stream`/`lote`/`rapido`/`memoria`/`compacto`/`auto`, hipótese `H-PROFILE-01` do
-> [registry de hipóteses](../../experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md)). A
-> ideia dos perfis é declarar a **intenção** em vez do
-> mecanismo, porque um knob por mecanismo não escala. `PipelineConfig` já é o precedente de
-> agrupador. Esboço:
-> `2026-08-07-flags-modo-bn-e-perfis-macro`.
+| Opção com valor `False` | Trabalho dispensado | Trabalho que continua |
+|---|---|---|
+| `pre_pass` | Detecção de cadência e escolha automática do comprimento mínimo | OBAT usa `min_len` explícito ou 3. A análise de diagnóstico continua disponível em `SideOutputs`. |
+| `obat_shape_preserve` | Tentativa de repetir a estrutura do valor anterior | Busca de prefixos e sufixos. Pode custar mais quando a dica evitaria a busca. |
+| `hcc_seq_rle` | Busca de sequências com delta e periodicidade | Composição do HCC. IDs consecutivos podem ocupar mais espaço. |
+
+As três opções começam ligadas. Desativá-las em conjunto mantém o OBAT e o HCC.
+A opção de tabela `fallback=False` elimina também o candidato literal cru.
+Avalie a política na ordem de entrada da aplicação, incluindo o custo da leitura.
 
 ## Knobs de bytes / layout
 
 | knob | tipo | default | efeito | byte-impact |
 |---|---|---|---|---|
-| `fallback` | bool | `True` | por coluna escolhe `min(tcf, raw, dict, split)` | **zero-regressão** por construção (escolhe o menor) |
+| `fallback` | bool | `True` | por coluna escolhe `min(tcf, raw, dict, split)` | seleciona o corpo mais curto entre os candidatos elegíveis |
 | `min_header` | bool | `True` | header mínimo (meta inline, tamanhos hex, última coluna sem size) | economiza bytes de header |
 | `min_len` | int\|None | `None` (auto) | override do `min_len` do OBAT (afixos com `length < min_len` viram literal) | muda bytes só quando passado |
 | `sort_by` | str\|None | `None` | **autoriza** reordenar as linhas pela coluna nomeada; o encoder emite as duas versões e fica com a menor | **zero-regressão** por construção (escolhe o menor), **order-free** |
@@ -53,19 +44,19 @@ ressalva (ver abaixo).
 | `name` | str\|None | `None` | rótulo do header em single-col **com** `schema` (`#TCF.8 nome:spec`) | soma o tamanho do rótulo; sem `schema` a chamada **levanta**, em vez de ignorar calado |
 
 ### `fallback` (default `True`)
-Cada coluna é encodada por todos os modos disponíveis e fica com o menor: **tcf** (OBAT+HCC),
-**raw** (`!`, V2-A), **dict** (`@`, V2-B), **split** (`%`, estrutural). Como escolhe estritamente o
-menor, ligar nunca aumenta bytes. É o que põe colunas low-card em `@dict` automaticamente (e habilita
-as queries lazy via dict-stream).
-- `fallback=False` → mantém tcf em toda coluna (sem raw/dict/split).
-- O formato continua `#TCF.8M`; o legado `.6/.7` é recuperado via git, não por este knob.
+O encoder calcula o corpo TCF e compara o tamanho com os candidatos
+elegíveis, nesta ordem de desempate. Primeiro vem o literal cru (`!`), depois
+o dicionário (`@`) e a divisão estrutural (`%`). Um empate preserva o candidato
+já escolhido. O dicionário pode executar o núcleo no vocabulário e a divisão
+pode abrir uma tabela de campos. Com `fallback=False`, permanece o corpo TCF,
+ressalvado o marcador obrigatório das colunas de zero linhas.
 
 ### `min_header` (default `True`)
 Header compacto: meta inline após `#TCF.8M`, tamanhos em hexadecimal e **última coluna sem `size`** (corpo até EOF).
 - `min_header=False` → todas as colunas não-anônimas recebem tamanho no meta.
 
 ### `min_len` (int ≥ 1, ou `None`)
-`None` (default) = auto por coluna (`detect_min_len`, ADR-0010): comportamento inalterado.
+`None` (default) = auto por coluna (ADR-0010).
 Um `int` aplica o **mesmo** `min_len` a **todas** as colunas (tuning manual; muda os bytes).
 `min_len < 1` levanta `ValueError`.
 
@@ -116,21 +107,13 @@ O layout contíguo que a [`view()`](lazy-view.md) usa deixou de ser garantia des
 `agg_by` cai sozinho no caminho order-free e nunca levanta por causa disso; o `group_ranges`
 continua estrito, porque ele é o inspetor de layout.
 
-## Knobs relacionados (não-byte)
+## Outras opções
 
-| knob | efeito |
+| Opção | Efeito |
 |---|---|
-| `schema` | specs por coluna: `"cpf"` (name do registry), objeto spec, ou dict nome/posicao→spec; filtro opcional para CPF/CNPJ/IP; o encoder compara o blob completo e mantém a menor representação. Filtros oficiais decodificam sem argumento; customizados exigem o mesmo nome no cabeçalho. Ver [how-to/use-natures](../how-to/use-natures.md). |
-| `parallel` | `True`/`int` paraleliza o encode das colunas (multi-col); **output byte-idêntico** ao serial. |
-| `side_outputs` | captura logs/stats internos (`column_features`, `hcc_trace`, `seq_rle_runs`, `multi_info`, ...) sem custo quando ausente. |
-| `layers` | `PipelineConfig` alternativo (avançado). |
-
-## Notas de versão
-
-O uso sem argumentos produz **0.8** (ADR-0032: projeto é pré-1.0; `#TCF.N` são marcadores de dev, não
-contratos rígidos). Os invariantes byte-canonical (D1-D9 = 1545 B, D17a = 300 B) são pinados em
-[`tests/test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py) e
-re-pináveis só com ADR (ADR-0024/0025).
+| `schema` | Aplica especificações declaradas e compara a representação resultante. Consulte [naturezas](../how-to/use-natures.md). |
+| `parallel` | Distribui colunas entre processos e mantém a ordem de emissão. `False`, 0 e 1 usam o caminho serial. |
+| `side_outputs` | Recebe características, registros de decisões e metadados da execução. |
 
 ## Ver também
 

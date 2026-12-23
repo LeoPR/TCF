@@ -277,9 +277,9 @@ flowchart TB
     IN1["encode(list) : semantica single-column"]
     IN2["encode(dict) : semantica multi-column"]
 
-    subgraph PERCOL["por coluna (no multi-col, 1 passada por coluna)"]
+    subgraph PERCOL["por coluna e candidato"]
         direction TB
-        PRE["PRE-PASS, 1 passada O(N)<br/>analyze_column produz ColumnFeatures (H-DA-11c)<br/>n_rows, n_unicas, avg_len, cardinality, is_numeric, sample<br/>detect_cadence_from_features (ADR-0008)<br/>regra 1: wrapper+counter, LCP/LCS uniforme<br/>regra 2: is_numeric E cardinality acima de 0.5<br/>detect_min_len_from_features (ADR-0010)<br/>heur v3 (avg_len + cardinality + is_numeric), gating a partir de n=100"]
+        PRE["Pré-análise opcional O(N)<br/>analyze_column produz ColumnFeatures (H-DA-11c)<br/>n_rows, n_unicas, avg_len, cardinality, is_numeric, sample<br/>detect_cadence_from_features (ADR-0008)<br/>regra 1: wrapper+counter, LCP/LCS uniforme<br/>regra 2: is_numeric E cardinality acima de 0.5<br/>detect_min_len_from_features (ADR-0010)<br/>heur v3 (avg_len + cardinality + is_numeric), gating a partir de n=100"]
         CAD{"cadencia detectada?"}
         OHINT["OBAT com dica: processar_with_hint (ADR-0011)<br/>shape-preserve per-length"]
         OCAN["OBAT canonical: processar"]
@@ -371,9 +371,11 @@ chamador nao precisa saber se a saida vem como `list` ou `dict`.
 
 ### Camada 0: Pre-pass
 
-Antes de entrar no OBAT, cada coluna passa por análise O(N) que
-produz `ColumnFeatures` + hints heurísticos. Esses hints calibram
-OBAT (shape-preserve ou canonical) e min_len ótimo.
+A análise linear opcional reutiliza a contagem de valores distintos em
+cada chamada. Orienta a detecção de cadência e a escolha do comprimento
+mínimo dos afixos. Com `pre_pass=False`, só um pedido de diagnóstico
+calcula `ColumnFeatures`. Dicionário e divisão estrutural podem acionar
+o pipeline novamente.
 
 Módulos:
 - [`column_features.py`](../../src/tcf/column_features.py): `analyze_column()` (H-DA-11c)
@@ -490,8 +492,8 @@ Campos:
 - Bytes: `body_bytes` (per coluna)
 - Multi-col: `multi_info`, `per_col` (SideOutputs aninhado por coluna)
 
-Sem `side_outputs=`: overhead zero (logs continuam sendo gerados e
-descartados como antes). Doc: [SideOutputs](../../src/tcf/side_outputs.py).
+O encoder monta o log do OBAT e o trace do HCC sob demanda via
+[SideOutputs](../../src/tcf/side_outputs.py).
 
 ## Camadas futuras (registradas, não implementadas)
 

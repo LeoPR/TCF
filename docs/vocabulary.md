@@ -124,8 +124,8 @@ Cross-link: [`algorithms/TCF-format.md`](algorithms/TCF-format.md) secao Version
 ## Pre-tx (pre-transformation)
 
 - **Pre-stage** / **Pre**: etapa antes do OBAT (detecta tipo, gera dica)
-- **Dica generica**: parametro pro OBAT type-agnostic (ex:
-  `prefer_shape_consistency=True`, `byte_window=(X,Y)`). Ver
+- **Dica genérica** orienta o OBAT pela estrutura dos valores, como a
+  cadência que ativa a preservação da forma. Ver
   [ADR-0003](adr/0003-tripartite-pre-obat-hcc.md).
 - **Dica viciada**: parametro que nomeia tipo (`type="date"`). REJEITADA.
 - **Auto-detect cadence**: heuristica que decide se hint deve ser habilitado.
