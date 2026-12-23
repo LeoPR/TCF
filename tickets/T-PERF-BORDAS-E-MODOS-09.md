@@ -215,6 +215,46 @@ por coluna: transformações permitidas, orçamento de busca e modo de execuçã
 Rápido, normal e máximo são pontos de comparação. A escala de esforço de busca
 sozinha não determina pico de memória, latência ou custo de leitura.
 
+<a id="retorno"></a>
+#### Retorno esperado antes da 1.0
+
+Critérios e significado dos [perfis de trabalho](T-STUDY-USE-PROFILES.md#perfis).
+Priorizar alcance nas mensagens reais, benefício líquido e risco de alterar
+contratos. A economia mediana precisa vir acompanhada das perdas por distribuição.
+
+**Mapa do custo no caminho de registros.** O [OBAT](../src/tcf/core/online.py)
+busca afixos nas strings distintas e pode encerrar a busca ao atingir o teto.
+A [dica de forma](../src/tcf/obat_shape.py) tenta reaproveitar a estrutura
+e volta à busca normal quando falha. O [HCC](../src/tcf/composicional/syntax.py)
+também procura relações entre referências, estima, escolhe e emite composições.
+O [seq-RLE](../src/tcf/composicional/hcc_seqrle.py) compara corpos completos,
+inclusive periódicos. O RLE adjacente de quick só agrupa valores idênticos.
+
+O [orquestrador](../src/tcf/multi/core.py) já pagou o núcleo ao entrar em
+`_best_of`. O [dicionário](../src/tcf/multi/dict_v2b.py) filtra cardinalidade e
+pode reencodar o vocabulário. O [split](../src/tcf/multi/split.py) exige
+molde uniforme e pode abrir outra tabela. O mínimo local protege o tamanho
+do corpo entre os candidatos tentados. Não limita o custo das tentativas.
+[PipelineConfig](../src/tcf/pipeline.py) mantém OBAT e HCC base. Mesmo com
+`pre_pass=False`, [a coluna](../src/tcf/encoder.py) ainda calcula características.
+O modelo de passagem única não cobre o caminho completo.
+
+**Fila proposta, confiança A-revalidar.** Parecer, medições e contraprova de ordem
+em `experiments/lab/dirty/2026-12/2026-12-23/2026-12-23-1228-perfis/result.md` (local).
+
+| Ordem | Escopo e esforço provável | Teste que muda a decisão |
+|---|---|---|
+| 1 | F5-1, pequeno. Evitar construir o log detalhado de OBAT quando não solicitado, preservando o caminho com dica e os diagnósticos | Exigir texto idêntico, SideOutputs e ambos os gates. Repetir por cardinalidade e backend. Se a economia ficar no ruído, retirar da fila de desempenho. |
+| 2 | Controle existente, pequeno. Medir `hcc_seq_rle=False` em lotes sem cadência e repetir nos mesmos valores ordenados | Manter a opção explícita se a previsão custar a economia. A série consecutiva D16b impede generalizar o resultado dos lotes aleatórios. |
+| 3 | Maior alcance potencial, esforço médio. Validar o literal de quick com leitura em bloco nas duas pontas | Se a validação geral consumir o ganho, limitar o domínio elegível ou adiar a API. Comparar com JSON e com o pacote sob o mesmo contrato. |
+| 4 | Pesquisa. Limitar a busca dentro de dicionário e split, separando orçamento de tentativas de uma corrida especulativa | Só ampliar se o ganho líquido sobreviver ao custo de decidir, às perdas por erro, às cópias e ao trabalho cancelado. |
+
+Não transformar `fallback=False` em atalho para quick. Ele elimina inclusive
+o literal cru. Desligar todas as opções também retira dicas que evitam busca.
+Compressor externo e leitores repetidos podem inverter a prioridade. O plano
+de [1.0 e 2.0](../ROADMAP.md#metas-para-a-10) separa conclusão de entrega
+incremental e paralelismo por coluna de coordenação global.
+
 <a id="quick"></a>
 #### Primeiro candidato: `quick` (H-PROFILE-01)
 
@@ -248,6 +288,17 @@ JSON colunar isola quanto do efeito vem apenas de evitar a repetição das chave
 A primeira entrega é um lab reproduzível conforme [AGENTS §6](../AGENTS.md),
 com entradas, wires, contraprovas e índice. A decisão sobre expor a opção na
 API vem depois do clean. Preservar o default e os dois gates durante a investigação.
+
+**Candidato para o clean, confiança A-revalidar.** Usar como referência rápida
+o literal colunar com cabeçalho vigente, nulos textuais tratados em bloco e
+leitura especializada. Medir RLE como opção por coluna. Na amostra nova,
+o agrupamento de país compensou, mas o de estado do pedido economizou pouco
+e perdeu a meta de tempo. Validar o custo da decisão, dos escapes e de voltar
+ao leitor geral. O ganho de tempo observado dependeu da execução compilada
+nas duas pontas. Repetir com validação de entrada equivalente à do pacote,
+separando mensagens unitárias, colunas numéricas e cargas com gzip.
+Parecer local e provas em
+`experiments/lab/dirty/2026-12/2026-12-23/2026-12-23-0453-quick/result.md`.
 
 **Experimento inicial.** Medir nos mesmos dados, em ordem original, com o
 decoder vigente e sem mudança do default:
@@ -297,9 +348,10 @@ retirar testes. Repetições de benchmark ficam no instrumento de desempenho.
 
 ### 2. Bench com a topologia REAL (1 encode : N decodes)
 
-O bench atual é 1:1 e **subestima** o TCF na topologia do owner. Refazer com N ∈ {1, 10, 100,
-1000} leituras por escrita, que é o servidor central servindo clientes. A assimetria medida
-(10× a 800× a favor do decode) só aparece assim.
+Comparar uma escrita com N ∈ {1, 10, 100, 1000} leituras, declarando quem
+transmite e quantas vezes. A [triagem local](#retorno) projeta custo serial
+com tempos medidos. Medir separadamente fan-out real, concorrência e filas.
+O efeito de aumentar N depende do leitor de cada alternativa.
 
 ### 3. As bordas, explicitamente
 

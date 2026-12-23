@@ -1133,6 +1133,13 @@ atualizar este rodape, reconciliado agora.
   ser o default e o comportamento de hoje, senão os baselines byte-exatos morrem; enquanto o `min()` decide
   só por byte, perfil não tem em que mandar. Superfície prevista:
   [`encode-knobs.md`](../../../../../docs/reference/encode-knobs.md).
+  **Quick · em-exp, confiança A-revalidar.** Separar a escolha de representação
+  (literal ou RLE por coluna) do custo do leitor e da execução compilada. Ver
+  [candidato, condições e evidência local](../../../../../tickets/T-PERF-BORDAS-E-MODOS-09.md#quick).
+  **Perfis sob restrições.** Escolher por carga e fronteira de Pareto, separando
+  teto de recursos, esforço determinístico e prazo de relógio (H-ENCODE-DEADLINE-01).
+  [Objetivos e contra-argumentos](../../../../../tickets/T-STUDY-USE-PROFILES.md#perfis)
+  e [triagem pré-1.0](../../../../../tickets/T-PERF-BORDAS-E-MODOS-09.md#retorno).
 
 - **H-HIER-SCALAR-01** (escalares especiais no DatasetH, owner 2026-07-13): `null`, `NaN`, `+Infinity` e
   `-Infinity` pertencem ao domínio de folhas da estrutura hierárquica, não ao JSON. Há três alternativas

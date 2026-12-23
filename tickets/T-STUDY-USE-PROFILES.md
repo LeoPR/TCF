@@ -3,7 +3,7 @@ title: T-STUDY-USE-PROFILES, perfis de uso (transmissão × armazenamento) e a c
 status: open
 priority: P3
 created: 2026-08-20
-updated: 2026-09-21
+updated: 2026-12-23
 gate: "estudo (alimenta decisao, sem ciclo proprio) (triagem 2026-09-01)"
 target: ".9 / pré-1.0 (estudo; nenhuma mudança no .8)"
 blocked-by: []
@@ -140,15 +140,76 @@ sendo material para uma decisão, não a decisão.
   este cobre o eixo **transmissão assimétrica**, que aquele não cobre.
 - **Não** toca `src/tcf`.
 
-## Ordem sugerida (e uma discordância registrada)
+<a id="perfis"></a>
+## P2 a P4 · Como escolher um perfil
 
-O owner sugeriu: *"depois de otimizar bem os algoritmos, conseguimos medir melhor as
-situações"*. **Registro a discordância**: o perfil de uso decide **quais** otimizações valem,
-não o contrário, e o `bn-dict-perspectivas` já estabeleceu o padrão ao mandar *"medir a
-latência ANTES de cravar formato"*.
+**Proposta em estudo, H-PROFILE-01.** A unidade de comparação é uma mensagem
+com a mesma semântica, ordem, contrato de leitura e carga de uso. Filtrar
+primeiro por correção, capacidades obrigatórias e limites. Entre as rotas
+restantes, uma domina outra quando cumpre todos os objetivos pelo menos tão
+bem e melhora algum. A fronteira de Pareto reúne as que sobram. Comparar
+diferenças maiores que o ruído e repetir os empates que mudariam a escolha.
 
-Proposta: **P1 e P3 primeiro** (baratos, e P1 usa o bench que já existe). São eles que dizem
-se P2/P4/P5 valem o esforço. Decisão de ordem é do owner.
+### O que cada nome precisa entregar
+
+| Nome de trabalho | Objetivo verificável | Onde pode perder |
+|---|---|---|
+| `quick` | Limitar procura e produzir mensagem compacta com escrita e leitura competitivas frente ao JSON compacto | Entrada unitária, conversão numérica, escapes, retorno ao leitor geral |
+| `max_speed` | Maximizar registros por segundo sustentados com número de trabalhadores, lote, CPU e proporção de leituras declarados | Fila, memória e tempo de resposta de uma mensagem |
+| `low_latency` | Reduzir p95 de conclusão por mensagem sob carga declarada, distinguindo processo frio e quente | Vazão total e tamanho |
+| `low_memory` | Minimizar o maior pico de escrita e de leitura no regime dado, medindo também RSS e cópias | Reprocessamento, mais passagens e tempo |
+| `compact` | Minimizar tamanho final no destino, cru ou recomprimido, sob um orçamento de escrita e leitura | Busca e custo para consultar ou reconstituir |
+| Consulta | Minimizar preparação mais filtros, projeções e agregações para seletividade declarada | Tamanho e custo de organizar os dados |
+
+`max_mem` é ambíguo. Reservar um valor com unidade para o **teto**
+de memória e explicitar se inclui entrada, saída e trabalhadores. Um perfil
+pode usar memória até o teto para reduzir tempo. A expressão “quick de baixa
+latência” combina uma estratégia de pouca busca com um limite de resposta.
+Só dar nome próprio a uma combinação que escolha outro caminho de modo
+recorrente. Se duas políticas coincidirem no regime suportado, oferecer uma.
+Se nenhum caminho atender, explicitar qual limite falhou. A medição de pico
+em um corpus não garante um limite rígido para entradas arbitrárias.
+
+### Como cobrar o custo da escolha
+
+Para uma escrita e N leituras seriais, estimar `E + N × D`. Se houver F
+transmissões do mesmo texto por um enlace de vazão efetiva B em bytes/s, somar
+`F × tamanho / B` com os tempos em segundos. Uma leitura local não exige nova
+transmissão. Contar consultas à parte quando substituem uma leitura completa.
+Incluir transposição, sonda, tentativa descartada, fallback e remontagem.
+Quando houver gzip, medir tempo e tamanho de ambos os codecs na ordem real.
+
+Um encoder mais caro só se paga com reutilização se o custo poupado nas outras
+etapas cobrir o acréscimo. Comparar o leitor de cada alternativa com o da outra.
+A assimetria interna entre escrita e leitura de uma mesma rota é insuficiente.
+Essa soma estima trabalho serial. Para p95, filas, concorrência e tempo até o
+primeiro resultado útil é preciso observar a operação correspondente.
+
+### Onde o orçamento atua
+
+1. **Admissibilidade.** Eliminar rotas incompatíveis com tipos, nulos, ordem,
+   contrato de saída ou operações exigidas. Reservar uma representação válida.
+2. **Poda exata.** Usar limites que provem a impossibilidade de superar o
+   candidato atual, preservando empates. OBAT limita o comprimento de afixos.
+   HCC limita o ganho estimado de uma composição no seu critério interno.
+   Nenhum dos dois prova o menor arquivo global.
+3. **Orçamento de trabalho.** Limitar tentativas ou passos de busca, inclusive
+   em subcolunas. Comparar o custo de prever e errar com o de executar. Uma
+   sonda otimista pode perder oportunidades e mudar o texto. Uma cota fixa de
+   trabalho permite repetição determinística. Um prazo de relógio depende da
+   máquina e exige contrato próprio, como discute H-ENCODE-DEADLINE-01.
+4. **Execução.** Sobrepor sondagem e compressão pode reduzir tempo de parede
+   e aumentar CPU e memória. Medir trabalho cancelado, cópias e coordenação
+   contra o serial. O paralelismo por coluna disponível não executa essa corrida.
+
+O orçamento pode variar em muitos pontos, mas os candidatos, os cabeçalhos e
+as decisões de empate são discretos. Não interpolar resultados que nunca foram
+emitidos. Picos, CPU e latência podem crescer de modos diferentes. Um único
+escore ponderado pode esconder violações ou remover opções úteis da comparação.
+
+O [ticket do ciclo](T-PERF-BORDAS-E-MODOS-09.md#retorno) orienta a avaliação
+pré-1.0. A adoção de perfis que aceitem trocas incompatíveis com a ADR-0002
+requer resolver a decisão arquitetural. Esses nomes não constituem API.
 
 ## P6 (novo, 2026-08-25): a CONSULTA é um quarto eixo, e ela conflita com os outros
 
