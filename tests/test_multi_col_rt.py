@@ -32,12 +32,13 @@ def _meta8(text: str) -> str:
     """Meta INLINE do #TCF.8M: apos o magic (7 chars), ate' a 1a '\\n'."""
     line0 = text.split("\n", 1)[0]
     assert line0.startswith(_MAGIC), f"esperado {_MAGIC!r}: {line0[:12]!r}"
-    return line0[len(_MAGIC):]
+    return line0[len(_MAGIC) :]
 
 
 # ---------------------------------------------------------------------------
 # Round-trip basico
 # ---------------------------------------------------------------------------
+
 
 class TestRoundTripBasic:
     def test_minimal_table(self):
@@ -73,6 +74,7 @@ class TestRoundTripBasic:
 # ---------------------------------------------------------------------------
 # Dispatch por tipo (ADR-0014)
 # ---------------------------------------------------------------------------
+
 
 class TestUnifiedDispatch:
     def test_encode_list_returns_body_no_shebang(self):
@@ -115,6 +117,7 @@ class TestUnifiedDispatch:
 # Default #TCF.8M (ADR-0032): fallback (ADR-0022) + header minimo (ADR-0023)
 # ---------------------------------------------------------------------------
 
+
 class TestDefault08:
     """#TCF.8M e' o default do encode multi-col (ADR-0032): fallback (min(TCF,raw,
     dict,split) por coluna) + header minimo (meta inline, ultima coluna sem size).
@@ -122,10 +125,14 @@ class TestDefault08:
 
     def _table(self):
         return {
-            "hour": [str(i % 24) for i in range(300)],          # baixa-card -> dict (@)
-            "code": [f"{(i * 2654435761) & 0xFFFFFF:06x}"       # all-uniq incompr. -> raw (!)
-                     for i in range(300)],
-            "nome": [f"item_{i:04d}_descricao_longa_unica" for i in range(300)],  # -> tcf
+            "hour": [str(i % 24) for i in range(300)],  # baixa-card -> dict (@)
+            "code": [
+                f"{(i * 2654435761) & 0xFFFFFF:06x}"  # all-uniq incompr. -> raw (!)
+                for i in range(300)
+            ],
+            "nome": [
+                f"item_{i:04d}_descricao_longa_unica" for i in range(300)
+            ],  # -> tcf
         }
 
     def test_default_is_v8(self):
@@ -162,16 +169,19 @@ class TestDefault08:
 
     def test_single_col_unaffected(self):
         text = encode(["abc", "abcd"])
-        assert text.startswith("#TCF.8\n")   # version-stamp, nao o multi '#TCF.8M'
+        assert text.startswith("#TCF.8\n")  # version-stamp, nao o multi '#TCF.8M'
         assert decode(text) == ["abc", "abcd"]
 
-    @pytest.mark.parametrize("table", [
-        {"a": ["1", "2"], "b": ["x", "y"]},
-        {"a": ["", "1", ""], "b": ["p", "q", "r"]},          # vazios
-        {"x": ["uma"], "y": ["linha"]},                      # 1 linha
-        {"only": ["x", "y", "z"]},                           # 1 coluna
-        {"nome": ["Ana", "Bruno"], "cidade": ["SP", "SP"]},  # raw + RLE
-    ])
+    @pytest.mark.parametrize(
+        "table",
+        [
+            {"a": ["1", "2"], "b": ["x", "y"]},
+            {"a": ["", "1", ""], "b": ["p", "q", "r"]},  # vazios
+            {"x": ["uma"], "y": ["linha"]},  # 1 linha
+            {"only": ["x", "y", "z"]},  # 1 coluna
+            {"nome": ["Ana", "Bruno"], "cidade": ["SP", "SP"]},  # raw + RLE
+        ],
+    )
     def test_round_trip_various(self, table):
         assert decode(encode(table)) == table
 
@@ -180,6 +190,7 @@ class TestDefault08:
 # Controles explicitos: fallback/min_header opt-out (Segment 1)
 # ---------------------------------------------------------------------------
 
+
 class TestExplicitControls:
     """fallback/min_header re-expostos como knobs OPT-OUT (default True). Todo
     multi-col sai #TCF.8M (ADR-0032); `min_header` controla so' a omissao do size
@@ -187,9 +198,11 @@ class TestExplicitControls:
 
     def _table(self):
         return {
-            "hour": [str(i % 24) for i in range(120)],          # baixa-card -> dict (@)
-            "code": [f"{(i * 2654435761) & 0xFFFFFF:06x}"       # all-uniq incompr. -> raw (!)
-                     for i in range(120)],
+            "hour": [str(i % 24) for i in range(120)],  # baixa-card -> dict (@)
+            "code": [
+                f"{(i * 2654435761) & 0xFFFFFF:06x}"  # all-uniq incompr. -> raw (!)
+                for i in range(120)
+            ],
             "nome": [f"item_{i:03d}_descricao_unica" for i in range(120)],  # -> tcf
         }
 
@@ -204,8 +217,8 @@ class TestExplicitControls:
         assert text.startswith(_MAGIC)
         meta = _meta8(text)
         assert "!" not in meta
-        assert "@" not in meta                     # dict tambem off (fallback=False)
-        assert "=" not in meta.split(",")[-1]      # ultima sem size (min_header)
+        assert "@" not in meta  # dict tambem off (fallback=False)
+        assert "=" not in meta.split(",")[-1]  # ultima sem size (min_header)
         assert decode(text) == t
 
     def test_min_header_off_keeps_fallback(self):
@@ -236,7 +249,7 @@ class TestExplicitControls:
             with pytest.raises(ValueError, match="VARIAS colunas"):
                 encode(["abc", "abcd"], **kw)
         text = encode(["abc", "abcd"])
-        assert text.startswith("#TCF.8\n")   # version-stamp, nao o multi '#TCF.8M'
+        assert text.startswith("#TCF.8\n")  # version-stamp, nao o multi '#TCF.8M'
         assert decode(text) == ["abc", "abcd"]
         # o `min_len` segue valendo no single-col, e é o que separa os dois casos
         ids = [f"{i:08d}" for i in range(40)]
@@ -262,6 +275,7 @@ class TestExplicitControls:
 # O-FMT-02: sort_by (natural sort, order-free) — Segment #5
 # ---------------------------------------------------------------------------
 
+
 class TestSortBy:
     """`sort_by="col"` AUTORIZA reordenar as linhas pela chave (O-FMT-02, H-14-08).
 
@@ -276,11 +290,14 @@ class TestSortBy:
 
     def test_preserva_o_multiset_de_linhas(self):
         """O contrato de verdade: o CONJUNTO de linhas volta, a ordem nao e' promessa."""
-        t = {"cidade": ["SP", "RJ", "SP", "MG", "RJ", "SP"],
-             "valor":  ["1", "2", "3", "4", "5", "6"]}
+        t = {
+            "cidade": ["SP", "RJ", "SP", "MG", "RJ", "SP"],
+            "valor": ["1", "2", "3", "4", "5", "6"],
+        }
         dec = decode(encode(t, sort_by="cidade"))
-        assert sorted(zip(t["cidade"], t["valor"])) == \
-               sorted(zip(dec["cidade"], dec["valor"]))
+        assert sorted(zip(t["cidade"], t["valor"])) == sorted(
+            zip(dec["cidade"], dec["valor"])
+        )
 
     def test_nunca_pior_que_nao_passar(self):
         """O FLOOR (H-14-08): passar `sort_by` nao pode fazer o wire CRESCER.
@@ -290,13 +307,17 @@ class TestSortBy:
         """
         casos = [
             # companheiras INDEPENDENTES: ordenar piorava
-            {"uf": [["SP", "RJ", "MG"][i % 3] for i in range(60)],
-             "d": [f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(60)],
-             "v": [str(i) for i in range(60)]},
+            {
+                "uf": [["SP", "RJ", "MG"][i % 3] for i in range(60)],
+                "d": [f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(60)],
+                "v": [str(i) for i in range(60)],
+            },
             # companheiras FUNCAO da chave: ordenar paga
-            {"uf": [["SP", "RJ", "MG"][i % 3] for i in range(60)],
-             "reg": [["SE", "SE", "SE"][i % 3] for i in range(60)]},
-            {"k": ["a"], "v": ["1"]},                       # uma linha
+            {
+                "uf": [["SP", "RJ", "MG"][i % 3] for i in range(60)],
+                "reg": [["SE", "SE", "SE"][i % 3] for i in range(60)],
+            },
+            {"k": ["a"], "v": ["1"]},  # uma linha
         ]
         for t in casos:
             com = len(encode(t, sort_by=list(t)[0]).encode("utf-8"))
@@ -305,18 +326,23 @@ class TestSortBy:
 
     def test_quando_ordena_o_decode_vem_agrupado(self):
         """Quando a ordenacao VENCE o FLOOR, a chave volta agrupada, e e' o layout L5."""
-        t = {"k": [["a", "b", "c"][i % 3] for i in range(120)],
-             "v": [["x", "y", "z"][i % 3] for i in range(120)]}   # v e' funcao de k
+        t = {
+            "k": [["a", "b", "c"][i % 3] for i in range(120)],
+            "v": [["x", "y", "z"][i % 3] for i in range(120)],
+        }  # v e' funcao de k
         w = encode(t, sort_by="k")
         assert len(w.encode("utf-8")) < len(encode(t).encode("utf-8"))
         assert decode(w)["k"] == sorted(decode(w)["k"])
 
     def test_sort_can_shrink(self):
         n = 120
-        t = {"k": [["a", "b", "c"][i % 3] for i in range(n)],
-             "v": [["x", "y", "z"][i % 3] for i in range(n)]}    # v correlaciona k
-        assert len(encode(t, sort_by="k").encode("utf-8")) <= \
-               len(encode(t).encode("utf-8"))
+        t = {
+            "k": [["a", "b", "c"][i % 3] for i in range(n)],
+            "v": [["x", "y", "z"][i % 3] for i in range(n)],
+        }  # v correlaciona k
+        assert len(encode(t, sort_by="k").encode("utf-8")) <= len(
+            encode(t).encode("utf-8")
+        )
 
     def test_invalid_column_raises(self):
         with pytest.raises(ValueError, match="sort_by"):
@@ -332,12 +358,17 @@ class TestSortBy:
         ignorar calado". Quem passa `sort_by` numa lista pediu uma coisa e recebia outra."""
         with pytest.raises(ValueError, match="lista de uma coluna"):
             encode(["c", "a", "b"], sort_by="whatever")
-        assert decode(encode(["c", "a", "b"])) == ["c", "a", "b"]   # sem o kwarg, intacto
+        assert decode(encode(["c", "a", "b"])) == [
+            "c",
+            "a",
+            "b",
+        ]  # sem o kwarg, intacto
 
 
 # ---------------------------------------------------------------------------
 # V2-B dicionario/categorico (ADR-0025)
 # ---------------------------------------------------------------------------
+
 
 class TestV2BDict:
     """Coluna low-card vira [tabela de unicos] + [stream de indices], marcador
@@ -348,8 +379,8 @@ class TestV2BDict:
         ufs = ["SP", "RJ", "MG", "BA", "RS", "PR", "SC", "GO", "PE", "CE", "DF", "ES"]
         n = 400
         return {
-            "uf": [ufs[i % len(ufs)] for i in range(n)],     # low-card -> @
-            "id": [f"{i:05d}" for i in range(n)],            # all-unique -> nao dict
+            "uf": [ufs[i % len(ufs)] for i in range(n)],  # low-card -> @
+            "id": [f"{i:05d}" for i in range(n)],  # all-unique -> nao dict
         }
 
     def test_dict_marker_present(self):
@@ -364,7 +395,7 @@ class TestV2BDict:
         side = SideOutputs()
         encode(self._lowcard_table(), side_outputs=side)
         assert "uf" in side.multi_info["dict_cols"]
-        assert "id" not in side.multi_info["dict_cols"]   # all-unique nao vira dict
+        assert "id" not in side.multi_info["dict_cols"]  # all-unique nao vira dict
 
     def test_allunique_no_dict(self):
         # K == N (sem repeticao) -> V2-B nao aplica
@@ -388,17 +419,26 @@ class TestV2BDict:
         without = len(encode(t, fallback=False, min_header=True).encode("utf-8"))
         assert with_dict <= without
 
-    @pytest.mark.parametrize("t", [
-        {"a": ["x", "y", "x", "y", "x", "y"], "b": ["1", "2", "3", "4", "5", "6"]},
-        {"a": ["", "A", "", "A", "", "B"], "b": ["p", "q", "r", "s", "t", "u"]},  # vazios
-        {"u": ["á", "é", "á", "é", "í", "á", "é", "í"],                            # utf-8
-         "v": [str(i) for i in range(8)]},
-    ])
+    @pytest.mark.parametrize(
+        "t",
+        [
+            {"a": ["x", "y", "x", "y", "x", "y"], "b": ["1", "2", "3", "4", "5", "6"]},
+            {
+                "a": ["", "A", "", "A", "", "B"],
+                "b": ["p", "q", "r", "s", "t", "u"],
+            },  # vazios
+            {
+                "u": ["á", "é", "á", "é", "í", "á", "é", "í"],  # utf-8
+                "v": [str(i) for i in range(8)],
+            },
+        ],
+    )
     def test_dict_rt_edge_cases(self, t):
         assert decode(encode(t)) == t
 
     def test_decode_v2b_helper_direct(self):
         import tcf.multi as m
+
         vals = ["A", "B", "C", "A", "B", "A", "C", "C"]
         body = m._v2b_encode(vals, cfg=DEFAULT_PIPELINE, min_len=None)
         assert body is not None
@@ -409,6 +449,7 @@ class TestV2BDict:
 # Split estrutural (ADR-0026, H-STRUCT-01)
 # ---------------------------------------------------------------------------
 
+
 class TestStructSplit:
     """Valor estruturado (decimal/data/datetime/id) -> split em campos (template
     1x) -> cada campo low-card esmagado pelo V2-B. Marcador '%'. Candidato
@@ -417,10 +458,11 @@ class TestStructSplit:
     def _struct_table(self):
         n = 200
         return {
-            "preco": [f"{i * 97}.{i % 100:02d}" for i in range(n)],            # decimal
-            "data": [f"20{10 + i % 9}-{1 + i % 12:02d}-{1 + i % 28:02d}"
-                     for i in range(n)],                                       # data
-            "nome": [f"cliente_{i}_unico" for i in range(n)],                  # free-text
+            "preco": [f"{i * 97}.{i % 100:02d}" for i in range(n)],  # decimal
+            "data": [
+                f"20{10 + i % 9}-{1 + i % 12:02d}-{1 + i % 28:02d}" for i in range(n)
+            ],  # data
+            "nome": [f"cliente_{i}_unico" for i in range(n)],  # free-text
         }
 
     def test_split_marker_present(self):
@@ -439,15 +481,19 @@ class TestStructSplit:
         assert "nome" not in sc
 
     def test_non_uniform_no_split(self):
-        t = {"a": ["1.5", "12.34.56", "2.7", "8", "9.9"] * 40,
-             "b": [str(i) for i in range(200)]}
+        t = {
+            "a": ["1.5", "12.34.56", "2.7", "8", "9.9"] * 40,
+            "b": [str(i) for i in range(200)],
+        }
         side = SideOutputs()
         encode(t, side_outputs=side)
         assert "a" not in side.multi_info["split_cols"]
 
     def test_mixed_signs_no_split(self):
-        t = {"a": [f"{'-' if i % 2 else ''}{i}.{i % 100:02d}" for i in range(200)],
-             "b": [str(i) for i in range(200)]}
+        t = {
+            "a": [f"{'-' if i % 2 else ''}{i}.{i % 100:02d}" for i in range(200)],
+            "b": [str(i) for i in range(200)],
+        }
         side = SideOutputs()
         encode(t, side_outputs=side)
         assert "a" not in side.multi_info["split_cols"]
@@ -465,13 +511,18 @@ class TestStructSplit:
         without = len(encode(t, fallback=False, min_header=True).encode("utf-8"))
         assert with_split <= without
 
-    @pytest.mark.parametrize("vals", [
-        [f"-{i * 131}.{i % 100:02d}" for i in range(200)],                  # negativos
-        [f"R$ {i * 97}.{i % 100:02d}" for i in range(200)],                 # prefixo
-        [f"€ -{i * 53}.{(i * 7) % 100:02d}" for i in range(200)],      # utf8 + neg
-        [f"{(i * 99173) % 1000:03d}.{(i * 7) % 1000:03d}-{i % 100:02d}"
-         for i in range(200)],                                              # id-like
-    ])
+    @pytest.mark.parametrize(
+        "vals",
+        [
+            [f"-{i * 131}.{i % 100:02d}" for i in range(200)],  # negativos
+            [f"R$ {i * 97}.{i % 100:02d}" for i in range(200)],  # prefixo
+            [f"€ -{i * 53}.{(i * 7) % 100:02d}" for i in range(200)],  # utf8 + neg
+            [
+                f"{(i * 99173) % 1000:03d}.{(i * 7) % 1000:03d}-{i % 100:02d}"
+                for i in range(200)
+            ],  # id-like
+        ],
+    )
     def test_split_rt_edge_content(self, vals):
         t = {"v": vals, "k": [str(i) for i in range(len(vals))]}
         assert decode(encode(t)) == t
@@ -484,6 +535,7 @@ class TestStructSplit:
 
     def test_decode_struct_split_helper_direct(self):
         import tcf.multi as m
+
         vals = [f"{i}.{i % 10}" for i in range(20)]
         body = m._struct_split_encode(vals, cfg=DEFAULT_PIPELINE, min_len=None)
         assert body is not None
@@ -493,6 +545,7 @@ class TestStructSplit:
 # ---------------------------------------------------------------------------
 # Edge cases / validacao
 # ---------------------------------------------------------------------------
+
 
 class TestEdgeCases:
     def test_dict_vazio_vira_8h_E(self):
@@ -507,15 +560,22 @@ class TestEdgeCases:
         assert encode(d).startswith("#TCF.8H#O")
         assert decode(encode(d)) == d
 
-    @pytest.mark.parametrize("table", [
-        {"a,b": ["1", "2"], "c": ["x", "y"]},           # virgula
-        {"x=y": ["1", "2"], "z": ["3", "4"]},           # igual
-        {"created:at": ["1", "2"], "v": ["a", "b"]},    # dois-pontos
-        {"!raw": ["1", "2"], "@d": ["3", "4"], "%s": ["5", "6"]},  # prefixos de modo
-        {":": ["1", "2"], "=": ["3", "4"]},             # nome = so' separador
-        {"a:b,c=d": ["1", "2"], "z": ["x", "y"]},       # multi-separador
-        {"lit\\bs": ["1", "2"], "c": ["3", "4"]},       # backslash literal
-    ])
+    @pytest.mark.parametrize(
+        "table",
+        [
+            {"a,b": ["1", "2"], "c": ["x", "y"]},  # virgula
+            {"x=y": ["1", "2"], "z": ["3", "4"]},  # igual
+            {"created:at": ["1", "2"], "v": ["a", "b"]},  # dois-pontos
+            {
+                "!raw": ["1", "2"],
+                "@d": ["3", "4"],
+                "%s": ["5", "6"],
+            },  # prefixos de modo
+            {":": ["1", "2"], "=": ["3", "4"]},  # nome = so' separador
+            {"a:b,c=d": ["1", "2"], "z": ["x", "y"]},  # multi-separador
+            {"lit\\bs": ["1", "2"], "c": ["3", "4"]},  # backslash literal
+        ],
+    )
     def test_col_name_with_separators_escaped_rt(self, table):
         # T-FMT-NAME-ESCAPING (M2): nomes com ,/=/:/!@%/\\ escapados via backslash -> RT
         assert decode(encode(table)) == table
@@ -542,7 +602,7 @@ class TestEdgeCases:
         # de bytes. O `None` segue PRESERVADO (nao vira '').
         table = {"a": ["x", None, "y"]}
         assert encode(table).startswith("#TCF.8M")
-        assert decode(encode(table)) == {"a": ["x", None, "y"]}   # None PRESERVADO
+        assert decode(encode(table)) == {"a": ["x", None, "y"]}  # None PRESERVADO
         # o que E' aninhado continua no `.8H`
         assert encode([{"a": {"b": 1}}]).startswith("#TCF.8H")
 
@@ -562,8 +622,10 @@ class TestEdgeCases:
     def test_decode_hierarchical_welded(self):
         # #TCF.8H agora DECODA (weld T-CODE-TCF8H-WELD): RT de um documento aninhado via
         # a API unica encode()/decode() (Passo 2 — encode rota list[dict] pro .8H).
-        doc = [{"nome": "Ana", "telefones": ["t1", "t2"]},
-               {"nome": "Bruno", "telefones": ["t3"]}]
+        doc = [
+            {"nome": "Ana", "telefones": ["t1", "t2"]},
+            {"nome": "Bruno", "telefones": ["t3"]},
+        ]
         assert decode(encode(doc)) == doc
 
 
@@ -583,18 +645,21 @@ class TestTagDeTipoNoMeta:
         texto = {"a": ["x", "y"], "n": ["1", "2"], "z": ["p", "q"]}
         w, w_txt = encode(t), encode(texto)
         assert w.startswith("#TCF.8M")
-        assert len(w) - len(w_txt) == 1          # so' a tag
+        assert len(w) - len(w_txt) == 1  # so' a tag
         assert "N=n" in w.splitlines()[0]
 
-    @pytest.mark.parametrize("tabela", [
-        {"a": ["x", "y"], "n": [1, 2], "z": ["p", "q"]},          # int
-        {"a": ["x", "y"], "f": [1.5, 2.5], "z": ["p", "q"]},      # float
-        {"a": ["x", "y"], "b": [True, False], "z": ["p", "q"]},   # bool
-        {"a": ["x", "y"], "n": [1, None], "z": ["p", "q"]},       # tipado com nulo
-        {"a": ["x", None], "z": ["p", "q"]},                      # texto com nulo
-        {"n": [1, 2]},                                            # unica coluna, tipada
-        {"a": ["x", "y"], "n": [10, 20]},                         # tipada e ULTIMA
-    ])
+    @pytest.mark.parametrize(
+        "tabela",
+        [
+            {"a": ["x", "y"], "n": [1, 2], "z": ["p", "q"]},  # int
+            {"a": ["x", "y"], "f": [1.5, 2.5], "z": ["p", "q"]},  # float
+            {"a": ["x", "y"], "b": [True, False], "z": ["p", "q"]},  # bool
+            {"a": ["x", "y"], "n": [1, None], "z": ["p", "q"]},  # tipado com nulo
+            {"a": ["x", None], "z": ["p", "q"]},  # texto com nulo
+            {"n": [1, 2]},  # unica coluna, tipada
+            {"a": ["x", "y"], "n": [10, 20]},  # tipada e ULTIMA
+        ],
+    )
     def test_round_trip_preserva_tipo(self, tabela):
         assert decode(encode(tabela)) == tabela
 
@@ -622,6 +687,7 @@ class TestTagDeTipoNoMeta:
     def test_size_hex_canonico(self):
         """A tag so' e' inequivoca porque o size e' hex minusculo canonico."""
         from tcf.multi.core import _hex_size
+
         assert _hex_size("1b") == 27
         for ruim in ("1B", "0x5", "+5", "-5", "5_0", " 5", "05"):
             with pytest.raises(ValueError, match="size"):
@@ -638,7 +704,7 @@ class TestTagEColunaAnonima:
 
     def test_anonima_tipada(self):
         w = encode({"n": [1, 2]}, drop_names=True)
-        assert decode(w) == {"0": [1, 2]}          # posicional, e INT
+        assert decode(w) == {"0": [1, 2]}  # posicional, e INT
         assert view(w).columns == ["0"]
 
     def test_anonima_varias_colunas(self):
@@ -682,17 +748,27 @@ class TestSplitRecusaNulo:
     Lab: `experiments/lab/dirty/2026-08/2026-08-25/2026-08-25-0400-split-e-nulo/`.
     """
 
-    @pytest.mark.parametrize("rotulo,tab", [
-        ("nulo-na-primeira", {"g": ["a", "b"], "v": [None, "a1b2"]}),
-        ("nulo-no-meio", {"g": ["a", "b", "c"], "v": ["a1b2", None, "c3d4"]}),
-        ("nulo-no-fim", {"g": ["a", "b"], "v": ["a1b2", None]}),
-        ("coluna-toda-nula", {"g": ["a", "b"], "v": [None, None]}),
-        ("nulo-com-template-forte",
-         {"g": ["x"] * 50,
-          "v": [f"10.0.{i}.{i}" if i % 5 else None for i in range(50)]}),
-        ("grupo-todo-nulo", {"g": ["a", "a", "b", "b"], "v": [None, None, "1", "2"]}),
-        ("nulo-e-vazio", {"g": ["a", "b", "c"], "v": [None, "", "1a2b"]}),
-    ])
+    @pytest.mark.parametrize(
+        "rotulo,tab",
+        [
+            ("nulo-na-primeira", {"g": ["a", "b"], "v": [None, "a1b2"]}),
+            ("nulo-no-meio", {"g": ["a", "b", "c"], "v": ["a1b2", None, "c3d4"]}),
+            ("nulo-no-fim", {"g": ["a", "b"], "v": ["a1b2", None]}),
+            ("coluna-toda-nula", {"g": ["a", "b"], "v": [None, None]}),
+            (
+                "nulo-com-template-forte",
+                {
+                    "g": ["x"] * 50,
+                    "v": [f"10.0.{i}.{i}" if i % 5 else None for i in range(50)],
+                },
+            ),
+            (
+                "grupo-todo-nulo",
+                {"g": ["a", "a", "b", "b"], "v": [None, None, "1", "2"]},
+            ),
+            ("nulo-e-vazio", {"g": ["a", "b", "c"], "v": [None, "", "1a2b"]}),
+        ],
+    )
     def test_encoda_e_faz_roundtrip(self, rotulo, tab):
         blob = encode(tab)
         assert decode(blob) == tab, rotulo
@@ -705,16 +781,26 @@ class TestSplitRecusaNulo:
         """A guarda é no candidato, não no chamador: ele devolve `None`, não levanta."""
         from tcf.multi.split import _struct_split_encode
         from tcf.pipeline import PipelineConfig
+
         cfg = PipelineConfig()
-        assert _struct_split_encode([None, "a1b2", "c3d4"], cfg=cfg, min_len=None) is None
-        assert _struct_split_encode(["a1b2", None, "c3d4"], cfg=cfg, min_len=None) is None
+        assert (
+            _struct_split_encode([None, "a1b2", "c3d4"], cfg=cfg, min_len=None) is None
+        )
+        assert (
+            _struct_split_encode(["a1b2", None, "c3d4"], cfg=cfg, min_len=None) is None
+        )
         # sem nulo continua concorrendo
-        assert _struct_split_encode(["10.0.1.2", "10.0.3.4", "10.0.5.6"] * 20,
-                                    cfg=cfg, min_len=None) is not None
+        assert (
+            _struct_split_encode(
+                ["10.0.1.2", "10.0.3.4", "10.0.5.6"] * 20, cfg=cfg, min_len=None
+            )
+            is not None
+        )
 
     def test_a_coluna_sem_nulo_nao_muda(self):
         """A guarda não pode tirar o split de quem não tem nulo."""
         from tcf.view import view
+
         col = [f"10.0.{i % 256}.{(i * 7) % 256}" for i in range(600)]
         blob = encode({"c": col, "x": [str(i) for i in range(600)]})
         assert view(blob)._mode["c"] == "split"

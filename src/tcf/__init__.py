@@ -8,9 +8,14 @@ opções está em docs/reference/api.md.
 from tcf.decoder import decode
 from tcf.encoder import encode
 from tcf.natures import (
-    SPEC_CPF, SPEC_CNPJ, SPEC_IP, SPEC_DATA_ISO, SPEC_INT_PAD,
+    SPEC_CPF,
+    SPEC_CNPJ,
+    SPEC_IP,
+    SPEC_DATA_ISO,
+    SPEC_INT_PAD,
     SPEC_REGISTRY,
-    TemplatedCheckedSpec, TemplatedPaddedSpec,
+    TemplatedCheckedSpec,
+    TemplatedPaddedSpec,
 )
 from tcf.pipeline import PipelineConfig
 from tcf.schema import ColumnSchema, TableSchema, build_schema

@@ -4,6 +4,7 @@ O cabeçalho delimita os corpos das colunas. O filtro where seleciona
 posições de linha que select e as agregações podem aplicar às demais
 colunas. A conversão de tipos ocorre ao materializar cada coluna.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,20 +13,25 @@ from collections.abc import Callable
 
 from tcf.multi import (
     MAGIC_MULTI_V3,
-    _decode_v2b, _decode_struct_split, _v2b_width, _V2B_BASE,
-    _decode_raw_body, _parse_meta,
+    _decode_v2b,
+    _decode_struct_split,
+    _v2b_width,
+    _V2B_BASE,
+    _decode_raw_body,
+    _parse_meta,
 )
 from tcf.multi.core import _nomes_resolvidos
 from tcf.decoder import _decode_column
 
 from tcf.wire import MAGIC_HIER_B, MAGIC_RECORDS_B
-MAGIC_HIER = MAGIC_HIER_B    # tabela retangular tambem chega por aqui
+
+MAGIC_HIER = MAGIC_HIER_B  # tabela retangular tambem chega por aqui
 
 
 def _idx_at(stream: bytes, off: int, width: int) -> int:
     """Decoda UM índice base-94 do stream V2-B na posição de byte `off`."""
     k = 0
-    for ch in stream[off:off + width]:
+    for ch in stream[off : off + width]:
         k = k * _V2B_BASE + (ch - 0x21)
     return k
 
@@ -59,7 +65,7 @@ def _n_declarado(cabecalho: bytes):
     if not _RE_BN_CAB.match(cabecalho):
         return None
     # depois de `#TCF.8`: um char opcional de tipo, a letra de rota, a largura, o n
-    resto = cabecalho[len(b"#TCF.8"):]
+    resto = cabecalho[len(b"#TCF.8") :]
     if resto[:1] in (b"n", b"b", b"s") and len(resto) > 1 and resto[1:2] in b"BCb":
         resto = resto[1:]
     return int(resto[2:], 16)
@@ -92,11 +98,11 @@ def _n_somado(corpo: bytes) -> int:
     # E tirar UM `\n`, não todos: `rstrip` comeria também uma última linha legitimamente
     # vazia, e em `b"a\n\n"` (os valores `"a"` e `""`) a contagem saía 1 em vez de 2.
     if not corpo:
-        return 0                       # corpo ausente: nenhuma linha
+        return 0  # corpo ausente: nenhuma linha
     if corpo.endswith(b"\n"):
-        corpo = corpo[:-1]             # o terminador do wire, e só ele
+        corpo = corpo[:-1]  # o terminador do wire, e só ele
     if not corpo:
-        return 1                       # sobrou nada: era UMA linha vazia
+        return 1  # sobrou nada: era UMA linha vazia
     total = 0
     for bruta in corpo.split(b"\n"):
         linha = bruta.decode("utf-8", "surrogateescape")
@@ -105,7 +111,7 @@ def _n_somado(corpo: bytes) -> int:
             total += 1
             continue
         # aninhado `*N+d|*M|`: o segundo contador multiplica o primeiro
-        resto = linha[linha.find("|") + 1:]
+        resto = linha[linha.find("|") + 1 :]
         m = _contador_declarado(resto)
         total += n * m if m else n
     return total
@@ -135,7 +141,7 @@ def _coage_where_value(value, pred, stype: str = "s", strict: bool = False):
     aceitos = _PY_DO_TIPO.get(stype, (str,))
     # bool é subclasse de int: numa coluna `n`, `True` não é 1.
     if isinstance(value, aceitos) and not (stype == "n" and isinstance(value, bool)):
-        return value, None                       # tipo bate: zero cast
+        return value, None  # tipo bate: zero cast
 
     de, para = type(value).__name__, _NOME_DO_TIPO.get(stype, "str")
     convertido, ok = _converte(value, stype)
@@ -174,11 +180,15 @@ def _converte(value, stype: str):
             return None, False
         if stype == "n":
             if isinstance(value, bool):
-                return None, False               # `True` nao e' 1 numa coluna n
-            return (float(value) if "." in str(value) or "e" in str(value).lower()
-                    else int(value)), True
+                return None, False  # `True` nao e' 1 numa coluna n
+            return (
+                float(value)
+                if "." in str(value) or "e" in str(value).lower()
+                else int(value)
+            ), True
         # coluna de TEXTO: a grafia e' a que o encode usaria (`_to_str`)
         from tcf.multi.core import _to_str
+
         return _to_str(value), True
     except (TypeError, ValueError):
         return None, False
@@ -188,21 +198,25 @@ class LazyTCF:
     """View lazy sobre um blob TCF multi-coluna. Nada é descomprimido no __init__."""
 
     def __init__(self, blob: str):
-        self._mode: dict[str, str] = {}        # name -> 'raw'|'dict'|'split'|'tcf'
-        self._nature: dict[str, str] = {}      # name -> nature-id (#TCF.8 :spec)
-        self._body: dict[str, bytes] = {}      # name -> bytes (NÃO decodificado)
+        self._mode: dict[str, str] = {}  # name -> 'raw'|'dict'|'split'|'tcf'
+        self._nature: dict[str, str] = {}  # name -> nature-id (#TCF.8 :spec)
+        self._body: dict[str, bytes] = {}  # name -> bytes (NÃO decodificado)
         self._cache: dict[str, list[str]] = {}  # name -> valores (sob demanda)
-        self._dict_cache: dict[str, tuple] = {}  # A3-O2: (unicas,width,stream) parseado do @dict
+        self._dict_cache: dict[
+            str, tuple
+        ] = {}  # A3-O2: (unicas,width,stream) parseado do @dict
         self._order: list[str] = []
-        self._stype: dict[str, str] = {}       # name -> 's'|'n'|'b' (tipo do dado; `.8H`)
-        self._emask: dict[str, bytes] = {}     # name -> mascara de nulo (`.8H`), sob demanda
-        self._e_hier = False                   # rota `.8H`: as folhas vem ESCAPADAS
-        self._orfao = False                    # wire sem magic (`stamp=False`)
-        self._uniao: set[str] = set()          # colunas de UNIÃO bool+str (`#TCF.8bB`)
-        self._n_checado = False                # cross-check de n_rows ja avisou?
-        self._strict = False                   # modo duro: cast tem de ser explicito
-        self.coercoes: list[str] = []          # telemetria: o que foi convertido, e como
-        self.touched: list[str] = []           # colunas que foram descomprimidas
+        self._stype: dict[str, str] = {}  # name -> 's'|'n'|'b' (tipo do dado; `.8H`)
+        self._emask: dict[
+            str, bytes
+        ] = {}  # name -> mascara de nulo (`.8H`), sob demanda
+        self._e_hier = False  # rota `.8H`: as folhas vem ESCAPADAS
+        self._orfao = False  # wire sem magic (`stamp=False`)
+        self._uniao: set[str] = set()  # colunas de UNIÃO bool+str (`#TCF.8bB`)
+        self._n_checado = False  # cross-check de n_rows ja avisou?
+        self._strict = False  # modo duro: cast tem de ser explicito
+        self.coercoes: list[str] = []  # telemetria: o que foi convertido, e como
+        self.touched: list[str] = []  # colunas que foram descomprimidas
         self._parse(blob)
 
     # ---- parse do header (barato; sem decodificar corpos) ----
@@ -213,7 +227,7 @@ class LazyTCF:
             # discriminador. Para a view a forma de origem não muda nada: o que ela serve
             # são COLUNAS, que é o que o corpo guarda. Normalizar aqui evita que o dispatch
             # abaixo o tome por single-col (ele não começa com `#TCF.8M`) e o leia errado.
-            raw = MAGIC_MULTI_V3 + raw[len(MAGIC_RECORDS_B):]
+            raw = MAGIC_MULTI_V3 + raw[len(MAGIC_RECORDS_B) :]
             blob = raw.decode("utf-8")
         nl1 = raw.find(b"\n")
         line1 = raw if nl1 == -1 else raw[:nl1]
@@ -248,9 +262,9 @@ class LazyTCF:
             # ou o tipo pagava o decode completo (medido: 100% do wire em 9 regimes,
             # lab 2026-08-24-0400). O corpo agora espera o 1º pedido de VALOR.
             nome = "0"
-            self._mode[nome] = "blob"    # o wire inteiro é a coluna; `_col` resolve
+            self._mode[nome] = "blob"  # o wire inteiro é a coluna; `_col` resolve
             self._blob_single = blob
-            self._body[nome] = raw[nl1 + 1:]
+            self._body[nome] = raw[nl1 + 1 :]
             self._order.append(nome)
             # O tipo está DECLARADO no char de índice 6 (`n` número, `b` bool, ausente
             # texto), a mesma tag de 1 byte do `.8M`. Deduzi-lo do primeiro valor JÁ
@@ -273,7 +287,8 @@ class LazyTCF:
                 # '#TCF.' + dígito). Só ela é legado; o resto é dado órfão.
                 raise ValueError(
                     f"não é #TCF.8M multi-col (legado #TCF.6/#TCF.7 cortado, ADR-0032; "
-                    f"git checkout <pre-0.8> pra ler): {line1[:16]!r}")
+                    f"git checkout <pre-0.8> pra ler): {line1[:16]!r}"
+                )
             # ÓRFÃO (`stamp=False`): wire sem magic, que o `decode` lê como coluna
             # única de strings (rota documentada em decoder.py). A view espelha:
             # mode `blob` delega os VALORES ao decode oficial, paridade por
@@ -284,9 +299,9 @@ class LazyTCF:
             self._blob_single = blob
             self._body[nome] = raw
             self._order.append(nome)
-            self._stype[nome] = "s"      # órfão não tem onde declarar tipo
+            self._stype[nome] = "s"  # órfão não tem onde declarar tipo
             return
-        meta = line1[len(MAGIC_MULTI_V3):].decode("utf-8")   # inline
+        meta = line1[len(MAGIC_MULTI_V3) :].decode("utf-8")  # inline
         cursor = nl1 + 1
         # BUG-08 fold (lote 3, paridade com _decode_multi_impl): meta vazio SEM
         # body e' nao-emitivel -> fail-loud (meta vazio COM body e' legitimo).
@@ -307,7 +322,7 @@ class LazyTCF:
         _nomes = _nomes_resolvidos(_pares)
         for i, (size, name, mode, nat_id, tipo) in enumerate(_pares):
             name = _nomes[i]
-            body = raw[cursor:] if size is None else raw[cursor:cursor + size]
+            body = raw[cursor:] if size is None else raw[cursor : cursor + size]
             # BUG-05 (paridade estrutural com o decode): size do header vs bytes
             # disponiveis. O cross-check de n_rows do decode NAO roda aqui —
             # exigiria materializar todas as colunas, quebrando a laziness
@@ -345,14 +360,15 @@ class LazyTCF:
         from tcf.hierarchical import MAGIC as _MAGIC_H
         from tcf.hierarchical import _parse_meta as _parse_meta_h
 
-        resto = line1[len(_MAGIC_H.encode()):].decode("utf-8")
-        if resto.startswith("#O"):          # encode(dict): campo = array de escalares
+        resto = line1[len(_MAGIC_H.encode()) :].decode("utf-8")
+        if resto.startswith("#O"):  # encode(dict): campo = array de escalares
             forma, meta = "objeto", resto[2:]
-        elif resto.startswith("#"):         # #D/#E/#V: escalar solto, vazio, array cru
+        elif resto.startswith("#"):  # #D/#E/#V: escalar solto, vazio, array cru
             raise ValueError(
                 f"`view()` precisa de uma TABELA: este `.8H` tem raiz {resto[:2]!r}, "
-                f"que não é tabela. Use `decode()`.")
-        else:                                # encode(list[dict]): dataset de registros
+                f"que não é tabela. Use `decode()`."
+            )
+        else:  # encode(list[dict]): dataset de registros
             forma, meta = "dataset", resto
 
         schema, ordem, naturezas = _parse_meta_h(meta)
@@ -366,19 +382,21 @@ class LazyTCF:
                 motivo = "opcional (ragged)" if mascarado else "aninhada"
                 raise ValueError(
                     f"`view()` precisa de uma tabela retangular: a coluna {nome!r} é "
-                    f"{motivo}. Use `decode()` para este blob.")
+                    f"{motivo}. Use `decode()` para este blob."
+                )
             self._stype[nome] = stype
 
         cursor = nl1 + 1
-        n_ref = ref = None                 # retangularidade do `#O`, lida dos counts
+        n_ref = ref = None  # retangularidade do `#O`, lida dos counts
         for caminho, kind, size in ordem:
             nome = caminho[0]
-            corpo = raw[cursor:] if size is None else raw[cursor:cursor + size]
+            corpo = raw[cursor:] if size is None else raw[cursor : cursor + size]
             if size is not None and len(corpo) != size:
                 raise ValueError(
                     f"body truncado: coluna {nome!r} declara {size}B no header, "
-                    f"restam {len(corpo)}B no blob")
-            if kind == "emask":            # onde estão os nulos desta coluna
+                    f"restam {len(corpo)}B no blob"
+                )
+            if kind == "emask":  # onde estão os nulos desta coluna
                 self._emask[nome] = corpo
             elif kind == "count":
                 # `count` é o comprimento do array, não dado; no `#O` ele é o juiz da
@@ -391,11 +409,13 @@ class LazyTCF:
                 # slot nulo. E o count de um `#O` tem UMA entrada: mais que isso é
                 # frame adulterado, que o decode também recusa.
                 from tcf.hierarchical import _count as _count_h
+
                 entradas = _decode_column(corpo.decode("utf-8"))
                 if len(entradas) != 1:
                     raise ValueError(
                         f"`#O`: coluna de count de {nome!r} com {len(entradas)} "
-                        f"entrada(s), esperava 1 — blob adulterado?")
+                        f"entrada(s), esperava 1 — blob adulterado?"
+                    )
                 n = _count_h(entradas[0], (nome,))
                 if n_ref is None:
                     n_ref, ref = n, nome
@@ -403,7 +423,8 @@ class LazyTCF:
                     raise ValueError(
                         f"`view()` precisa de uma tabela retangular: a coluna "
                         f"{nome!r} tem {n} linha(s) e {ref!r} tem {n_ref}. "
-                        f"Use `decode()` para este blob.")
+                        f"Use `decode()` para este blob."
+                    )
             else:
                 self._mode[nome] = "tcf"
                 self._body[nome] = corpo
@@ -417,7 +438,8 @@ class LazyTCF:
             cursor += len(corpo)
         if cursor != len(raw):
             raise ValueError(
-                f"bytes excedentes: {len(raw) - cursor}B após a última coluna")
+                f"bytes excedentes: {len(raw) - cursor}B após a última coluna"
+            )
 
     def strict(self) -> "LazyTCF":
         """Liga o modo DURO: o valor do filtro tem de vir no tipo da coluna.
@@ -447,8 +469,10 @@ class LazyTCF:
         if col in self._uniao and isinstance(value, str):
             return value
         import warnings
+
         value, aviso = _coage_where_value(
-            value, pred, self._stype.get(col, "s"), self._strict)
+            value, pred, self._stype.get(col, "s"), self._strict
+        )
         if aviso:
             self.coercoes.append(f"{col}: {aviso}")
             warnings.warn(f"view.where em {aviso}", stacklevel=3)
@@ -514,6 +538,7 @@ class LazyTCF:
             return vals
         from tcf.natures import _resolve_nature_id
         from tcf.natures import decode_value as _nat_de
+
         spec = _resolve_nature_id(nat_id)
         if spec is None:
             # BUG-13b (lote 4, paridade com decode): id desconhecido =
@@ -530,7 +555,7 @@ class LazyTCF:
         if name not in self._mode:
             raise KeyError(f"coluna inexistente: {name!r} (tem: {self._order})")
         if name not in self._cache:
-            self._avisa_n_divergente()       # 1ª materialização também avisa (#12)
+            self._avisa_n_divergente()  # 1ª materialização também avisa (#12)
             mode, body = self._mode[name], self._body[name]
             if mode == "raw":
                 # fonte única com o decode (dedup C0 D3 — paridade por construção)
@@ -544,6 +569,7 @@ class LazyTCF:
                 # as sub-formas. É AQUI que ele roda, no 1º pedido de valor, não na
                 # abertura da view.
                 from tcf.decoder import decode as _decode_blob
+
                 vals = _decode_blob(self._blob_single)
             else:
                 # Corpo AUSENTE é ZERO linha, não uma linha vazia: o mesmo contrato
@@ -561,14 +587,15 @@ class LazyTCF:
                 densos = iter(vals)
                 fim = object()
                 out = []
-                for m in marcas:                 # espelho do `_read_object`: fail-loud
+                for m in marcas:  # espelho do `_read_object`: fail-loud
                     if m == ".":
                         v = next(densos, fim)
                         if v is fim:
                             raise ValueError(
                                 f"coluna {name!r}: a máscara de nulos declara mais "
                                 f"valores presentes do que o corpo tem — blob "
-                                f"truncado/corrompido")
+                                f"truncado/corrompido"
+                            )
                         out.append(v)
                     elif m == "0":
                         out.append(None)
@@ -577,7 +604,8 @@ class LazyTCF:
                 if next(densos, fim) is not fim:
                     raise ValueError(
                         f"coluna {name!r}: corpo com mais valores do que a máscara de "
-                        f"nulos declara — blob adulterado?")
+                        f"nulos declara — blob adulterado?"
+                    )
                 vals = out
             # Nature self-describing (#TCF.8, ADR-0027): reverte LAZY — so' ao
             # materializar a coluna consultada, preservando a laziness (colunas nao
@@ -592,6 +620,7 @@ class LazyTCF:
             stype = self._stype.get(name)
             if stype and stype != "s" and mode != "blob":
                 from tcf.hierarchical import _dec_scalar
+
                 vals = [None if v is None else _dec_scalar(v, stype) for v in vals]
             elif self._e_hier and name not in self._nature:
                 # (coluna com nature fica de fora: o `_reverte_nature` acima já devolveu
@@ -607,6 +636,7 @@ class LazyTCF:
                 # dentro dele para as colunas tipadas, e as rotas `.8M`/single-col nao
                 # escapam folha nenhuma (elas proibem LF no valor, em vez de escapar).
                 from tcf.hierarchical import _unesc_leaf
+
                 vals = [None if v is None else _unesc_leaf(v) for v in vals]
             # BUG-13d (lote 4): cross-check de n_rows INCREMENTAL — compara com
             # qualquer coluna JA' materializada (ints, custo zero, laziness
@@ -621,7 +651,9 @@ class LazyTCF:
                         f"corrompido/truncado (T-QA-8 BUG-13d)"
                     )
             self._cache[name] = vals
-            if name not in self.touched:   # A2: evita dupla contagem (coluna ja' tocada via _dict_parts)
+            if (
+                name not in self.touched
+            ):  # A2: evita dupla contagem (coluna ja' tocada via _dict_parts)
                 self.touched.append(name)
         return self._cache[name]
 
@@ -639,7 +671,7 @@ class LazyTCF:
         ajuste fino de `materialized_bytes` fica para a revisão do `.9`.
         """
         if marcar:
-            self._avisa_n_divergente()       # caminho L4 (where/group_count) também avisa (#12)
+            self._avisa_n_divergente()  # caminho L4 (where/group_count) também avisa (#12)
         cached = self._dict_cache.get(name)
         if cached is not None:
             # `touched` também no acerto de cache: quem parseou antes pode ter sido o
@@ -662,15 +694,18 @@ class LazyTCF:
         # respondem DIRETO da tabelinha, eles inventariam um elemento numa coluna sem
         # nenhuma linha. O `decode` escapava por acidente, porque o stream vazio nao faz
         # o laco rodar. Ver `tickets/BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA.md`.
-        unicas = ([] if ntable == 0
-                  else _decode_column(body[start:start + ntable].decode("utf-8")))
+        unicas = (
+            []
+            if ntable == 0
+            else _decode_column(body[start : start + ntable].decode("utf-8"))
+        )
         # A tabelinha guarda o PAYLOAD; quem consulta (where L4, group_count) compara
         # contra o VALOR. Reverter aqui — nos K unicos, nao nas N linhas — mantem a
         # laziness intacta e fecha a divergencia com `_col` (fonte unica).
         unicas = self._reverte_nature(name, unicas)
         if marcar and name not in self.touched:
             self.touched.append(name)
-        stream = body[start + ntable:]
+        stream = body[start + ntable :]
         width = _v2b_width(len(unicas))
         if len(stream) % width != 0:
             # BUG-13e (paridade estrutural com _decode_v2b): stream desalinhado.
@@ -739,19 +774,22 @@ class LazyTCF:
         for name in self._order:
             try:
                 sc = self._structural_count(name)
-            except ValueError as e:        # slot dict/split corrompido: evidência aqui,
-                counts[name] = f"slot corrompido ({e})"   # o erro real sobe no acesso
+            except ValueError as e:  # slot dict/split corrompido: evidência aqui,
+                counts[name] = f"slot corrompido ({e})"  # o erro real sobe no acesso
                 continue
             if sc is not None:
                 counts[name] = sc
         if len(set(counts.values())) > 1:
             import warnings
+
             warnings.warn(
                 f"view: colunas com n_rows estruturais divergentes {counts} — blob "
                 f"truncado/corrompido; um decode() completo deste blob recusaria. "
                 f"A view segue lazy e responde pela leitura mais barata; valide com "
                 f"decode() (T-QA-8 BUG-05).",
-                UserWarning, stacklevel=4)
+                UserWarning,
+                stacklevel=4,
+            )
 
     @property
     def nrows(self) -> int:
@@ -786,8 +824,10 @@ class LazyTCF:
         stype = self._stype.get(col)
         if stype and stype != "s":
             from tcf.hierarchical import _dec_scalar
-            unicas = [None if u is None or u == "" else _dec_scalar(u, stype)
-                      for u in unicas]
+
+            unicas = [
+                None if u is None or u == "" else _dec_scalar(u, stype) for u in unicas
+            ]
         return unicas
 
     def distinct(self, col, idx=None) -> list:
@@ -843,8 +883,11 @@ class LazyTCF:
             stype = self._stype.get(col)
             if stype and stype != "s":
                 from tcf.hierarchical import _dec_scalar
-                unicas = [None if u is None or u == "" else _dec_scalar(u, stype)
-                          for u in unicas]
+
+                unicas = [
+                    None if u is None or u == "" else _dec_scalar(u, stype)
+                    for u in unicas
+                ]
             # Contagem sobre o stream de índices, e o custo aqui é o do LAÇO, não o da
             # leitura. Havia um `_idx_at` por LINHA, e `_idx_at` é uma função Python com
             # um laço dentro: N chamadas para responder uma pergunta que tem K respostas.
@@ -853,11 +896,12 @@ class LazyTCF:
             # 6,5x mais. Agora o `Counter` conta em C e o `_idx_at` roda K vezes, uma por
             # índice distinto, em vez de N.
             if width == 1:
-                bruto = Counter(stream)          # bytes: itera em C, sem lista intermediária
+                bruto = Counter(stream)  # bytes: itera em C, sem lista intermediária
                 pares = ((b - 0x21, n) for b, n in bruto.items())
             else:
                 bruto = Counter(
-                    stream[off:off + width] for off in range(0, len(stream), width))
+                    stream[off : off + width] for off in range(0, len(stream), width)
+                )
                 pares = ((_idx_at(p, 0, width), n) for p, n in bruto.items())
             # A soma por VALOR, e não a atribuição: dois índices distintos podem virar o
             # mesmo valor depois do cast de tipo (`"1"` e `"01"` são únicos diferentes na
@@ -886,7 +930,8 @@ class LazyTCF:
                 if len(vals) != n:
                     raise ValueError(
                         f"colunas com n_rows divergentes: {cols[0]!r}={n} vs "
-                        f"{c!r}={len(vals)}")
+                        f"{c!r}={len(vals)}"
+                    )
             linhas = range(n) if idx is None else idx
             return [tuple(vals[i] for vals in colunas) for i in linhas]
         col = self._resolve_col(por)
@@ -910,14 +955,15 @@ class LazyTCF:
         if len(chaves) != len(valores):
             raise ValueError(
                 f"colunas com n_rows divergentes: chave={len(chaves)} vs "
-                f"{cnome!r}={len(valores)}")
+                f"{cnome!r}={len(valores)}"
+            )
 
         acumulado: dict = {}
         for chave, v in zip(chaves, valores):
             baldes = acumulado.setdefault(chave, [])
             if v == "" or v is None:
                 continue
-            baldes.append(float(v))   # ValueError em não-numérico, como em `sum()`
+            baldes.append(float(v))  # ValueError em não-numérico, como em `sum()`
 
         out: dict = {}
         for chave, nums in acumulado.items():
@@ -933,8 +979,8 @@ class LazyTCF:
                 out[chave] = sum(nums) / len(nums)
             else:
                 raise ValueError(
-                    f"operação de grupo desconhecida: {op!r} "
-                    f"(use sum, min, max ou avg)")
+                    f"operação de grupo desconhecida: {op!r} (use sum, min, max ou avg)"
+                )
         return out
 
     def group_sum(self, por, col: str, idx=None) -> dict:
@@ -985,8 +1031,10 @@ class LazyTCF:
         stype = self._stype.get(col)
         if stype and stype != "s":
             from tcf.hierarchical import _dec_scalar
-            unicas = [None if u is None or u == "" else _dec_scalar(u, stype)
-                      for u in unicas]
+
+            unicas = [
+                None if u is None or u == "" else _dec_scalar(u, stype) for u in unicas
+            ]
         if pred is not None:
             ids = {i for i, u in enumerate(unicas) if pred(u)}
         else:
@@ -1016,8 +1064,11 @@ class LazyTCF:
             return []
         if len(ids) == k:
             return list(range(len(stream) // width))
-        return [i for i, off in enumerate(range(0, len(stream), width))
-                if _idx_at(stream, off, width) in ids]
+        return [
+            i
+            for i, off in enumerate(range(0, len(stream), width))
+            if _idx_at(stream, off, width) in ids
+        ]
 
     # ---- numérico (contrato: ignora vazios; erra em não-numérico) ----
     def _floats(self, col: str, idx: list[int] | None) -> list[float]:
@@ -1031,7 +1082,7 @@ class LazyTCF:
             # ela um único nulo derrubava a soma da coluna inteira com TypeError.
             if s == "" or s is None:
                 continue
-            out.append(float(s))   # ValueError em não-numérico = intencional
+            out.append(float(s))  # ValueError em não-numérico = intencional
         return out
 
     def _sem_valores(self, col: str, idx: list[int] | None) -> ValueError:
@@ -1048,11 +1099,15 @@ class LazyTCF:
         """
         n = len(idx) if idx is not None else self.nrows
         if n == 0:
-            causa = ("a seleção está vazia: nenhuma linha casou o filtro, então não há "
-                     "sobre o que calcular")
+            causa = (
+                "a seleção está vazia: nenhuma linha casou o filtro, então não há "
+                "sobre o que calcular"
+            )
         else:
-            causa = (f"as {n} linha(s) selecionadas têm {col!r} vazio ou nulo, e vazio e "
-                     f"nulo ficam de fora da conta")
+            causa = (
+                f"as {n} linha(s) selecionadas têm {col!r} vazio ou nulo, e vazio e "
+                f"nulo ficam de fora da conta"
+            )
         return ValueError(
             f"sem valores numéricos em {col!r}: {causa}. Use `count()` para conferir a "
             f"seleção, ou `group_min`/`group_max`/`group_avg`, que devolvem `None` no "
@@ -1145,10 +1200,12 @@ class LazyTCF:
         return {v: fn(col, range(s, e)) for v, (s, e) in ranges.items()}
 
     # ---- filtro: descomprime SÓ a coluna do filtro, devolve view restrita ----
-    def where(self, col: str, value=None, *, pred: Callable[[str], bool] | None = None) -> "Filtered":
+    def where(
+        self, col: str, value=None, *, pred: Callable[[str], bool] | None = None
+    ) -> "Filtered":
         col = self._resolve_col(col)
         value = self._coage(col, value, pred)
-        if self._mode[col] == "dict":           # L4: varre o stream, sem decodar os N valores
+        if self._mode[col] == "dict":  # L4: varre o stream, sem decodar os N valores
             width, stream, ids, k = self._dict_target_ids(col, value, pred)
             return Filtered(self, self._idx_do_dict(width, stream, ids, k))
         vals = self._col(col)
@@ -1159,7 +1216,9 @@ class LazyTCF:
         return Filtered(self, idx)
 
     # ---- linhas alinhadas (decodifica só as colunas pedidas) ----
-    def select(self, cols: list[str] | None = None, idx: list[int] | None = None) -> list[dict]:
+    def select(
+        self, cols: list[str] | None = None, idx: list[int] | None = None
+    ) -> list[dict]:
         # `is not None`, nao truthiness: `select(0)` (posicao 0) era engolido pelo
         # `or` e devolvia TODAS as colunas, calado (lab 2026-08-23-1410). Escalar
         # (str|int) e' sobrecarga de 1 coluna, como no schema=; int resolve pra
@@ -1314,7 +1373,7 @@ class Filtered:
         p = self._p
         col = p._resolve_col(col)
         value = p._coage(col, value, pred)
-        if p._mode[col] == "dict":              # L4: lê só as posições já filtradas no stream
+        if p._mode[col] == "dict":  # L4: lê só as posições já filtradas no stream
             width, stream, ids, k = p._dict_target_ids(col, value, pred)
             # Os mesmos dois extremos do `where` de entrada, agora sobre os índices já
             # filtrados: nenhum único casou, nada sobrevive ao AND; todos casaram, o

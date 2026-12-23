@@ -1,5 +1,4 @@
-"""Controles das etapas opcionais do encoder.
-"""
+"""Controles das etapas opcionais do encoder."""
 
 from __future__ import annotations
 

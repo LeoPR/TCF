@@ -41,7 +41,7 @@ def detect_cadence_from_features(
         info["reason"] = "muito poucas strings (<2)"
         return False, info
 
-    sample = strings_unicas[:min(n_sample, len(strings_unicas))]
+    sample = strings_unicas[: min(n_sample, len(strings_unicas))]
     lengths = [len(s) for s in sample]
     info["lengths"] = lengths
     uniform_length = (len(set(lengths)) == 1) and lengths[0] > 0
@@ -55,8 +55,7 @@ def detect_cadence_from_features(
             lcp = lcp_len(a, b)
             lcs = lcs_len(a, b)
             ratio = (lcp + lcs) / L
-            ratios.append({"pair": i, "lcp": lcp, "lcs": lcs,
-                           "ratio": round(ratio, 3)})
+            ratios.append({"pair": i, "lcp": lcp, "lcs": lcs, "ratio": round(ratio, 3)})
         info["lcp_lcs_ratios"] = ratios
         if ratios and all(r["ratio"] >= threshold for r in ratios):
             avg = sum(r["ratio"] for r in ratios) / len(ratios)

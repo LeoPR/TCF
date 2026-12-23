@@ -41,14 +41,18 @@ def analyze_column(
     n = len(values)
     if n == 0:
         return ColumnFeatures(
-            n_rows=0, n_unicas=0, avg_len=0.0,
-            cardinality=0.0, is_numeric=False, sample=(),
+            n_rows=0,
+            n_unicas=0,
+            avg_len=0.0,
+            cardinality=0.0,
+            is_numeric=False,
+            sample=(),
         )
 
     if n_unicas is None:
         n_unicas = len(set(values))
     avg_len = sum(map(len, values)) / n
-    sample = tuple(values[:min(sample_size, n)])
+    sample = tuple(values[: min(sample_size, n)])
     is_num = all(_is_numeric_string(v) for v in sample) if sample else False
 
     return ColumnFeatures(

@@ -53,8 +53,11 @@ def _lista_flat(data) -> bool:
     envelope `.8H` — que compra generalidade (aninhamento, tipos mistos) que uma coluna de
     string com nulls nao usa. Ganho medido no lab 2026-07-24-2210.
     """
-    return (isinstance(data, list) and bool(data)
-            and all(x is None or isinstance(x, str) for x in data))
+    return (
+        isinstance(data, list)
+        and bool(data)
+        and all(x is None or isinstance(x, str) for x in data)
+    )
 
 
 def _tipo_single_col(data):
@@ -88,7 +91,7 @@ def _tipo_single_col(data):
         from math import isfinite
 
         if any(type(x) is float and not isfinite(x) for x in vals):
-            return None                                  # NaN/±Inf -> .8H -> fail-loud
+            return None  # NaN/±Inf -> .8H -> fail-loud
         return "n", str
     return None
 
@@ -118,7 +121,7 @@ def _registros_flat(data):
     if not chaves or not all(isinstance(k, str) for k in chaves):
         return None
     if any("\n" in k or "\r" in k for k in chaves):
-        return None                                      # nome com quebra -> .8H escapa
+        return None  # nome com quebra -> .8H escapa
     # Mesmas chaves NA MESMA ORDEM: a ordem das colunas do wire e' a de entrada, e um
     # dicionario com as chaves trocadas de lugar descreveria outra tabela.
     if any(list(r) != chaves for r in data[1:]):
@@ -126,9 +129,9 @@ def _registros_flat(data):
     for r in data:
         for v in r.values():
             if isinstance(v, (dict, list)):
-                return None                              # aninhado -> .8H
+                return None  # aninhado -> .8H
             if isinstance(v, str) and ("\n" in v or "\r" in v):
-                return None                              # folha com quebra -> .8H escapa
+                return None  # folha com quebra -> .8H escapa
     return {k: [r[k] for r in data] for k in chaves}
 
 
@@ -146,7 +149,7 @@ def _tabela_flat(data) -> bool:
     if not all(isinstance(v, list) for v in vals):
         return False
     tamanhos = {len(v) for v in vals}
-    if len(tamanhos) != 1:                               # ragged -> .8H
+    if len(tamanhos) != 1:  # ragged -> .8H
         return False
     # ZERO linhas fica no `.8M` (2026-08-26). Antes caia no `.8H` porque o corpo de uma
     # coluna vazia colidia com o de UMA linha vazia: os dois eram 0 byte, e nao havia de
@@ -162,8 +165,7 @@ def _tabela_flat(data) -> bool:
     # dono do que E' aninhado: dict/list dentro da celula e ragged. O 0-linha
     # RETANGULAR saiu dessa lista em 2026-08-26 (ver o comentario acima).
     if not all(
-        x is None or isinstance(x, (str, int, float, bool))
-        for v in vals for x in v
+        x is None or isinstance(x, (str, int, float, bool)) for v in vals for x in v
     ):
         return False
     # HOMOGENEIDADE POR COLUNA, com o MESMO juiz do `.8H` (2026-08-27, onda 0).
@@ -184,20 +186,28 @@ def _tabela_flat(data) -> bool:
     # ficam fora do JSON (RFC 8259), o single e o `.8H` ja' recusavam, e o `.8M` gravava
     # `#TCF.8M!3N=c\nnan`, um wire morto.
     from tcf.hierarchical import HierarchicalError, _scalar_type
+
     for v in vals:
         try:
             _scalar_type([x for x in v if x is not None])
         except HierarchicalError:
-            return False                                 # -> .8H -> fail-loud com a frase dele
+            return False  # -> .8H -> fail-loud com a frase dele
     return True
 
 
 # kwargs SO'-flat (default) -> em rota .8H, se != default = fail-loud (nunca ignorar calado,
 # parecer 2340 §2.4). `side_outputs` e `nature_per_col` VALEM no .8H e nao entram aqui.
 _KWARGS_FLAT_DEFAULT = {
-    "parallel": False, "nature": None, "layers": None, "fallback": True,
-    "min_header": True, "min_len": None, "sort_by": None, "name": None,
-    "stamp": None, "drop_names": False,
+    "parallel": False,
+    "nature": None,
+    "layers": None,
+    "fallback": True,
+    "min_header": True,
+    "min_len": None,
+    "sort_by": None,
+    "name": None,
+    "stamp": None,
+    "drop_names": False,
 }
 
 
@@ -259,18 +269,19 @@ def _encode_lazy_bool(data, side: SideOutputs | None = None) -> "str | None":
     from tcf.multi.core import MAGIC_SINGLE_V3
     from tcf.tipos_internos import TABELA_B2
 
-    w = (3 + len(extras) - 1).bit_length()           # ceil(log2(3 + k)), k >= 1 -> w >= 2
+    w = (3 + len(extras) - 1).bit_length()  # ceil(log2(3 + k)), k >= 1 -> w >= 2
     if w > MAX_W:
         return None
-    idx = {v: i for i, v in enumerate(TABELA_B2)}    # None:0, False:1, True:2
+    idx = {v: i for i, v in enumerate(TABELA_B2)}  # None:0, False:1, True:2
     ex_idx = {e: 3 + i for i, e in enumerate(extras)}
     # `type(x) is str` separa extra da cabeca — evita a colisao de dict "1" vs True.
     packed = pack_w([ex_idx[x] if type(x) is str else idx[x] for x in data], w)
     b64 = base64.b64encode(packed).decode("ascii").rstrip("=")
     _bl = _encode_column([_grafa(e) for e in extras], header="val", side=side)
     bloco = _bl[:-1] if _bl.endswith("\n") else _bl
-    escapado = "\n".join(BS + ln if ln.startswith(MARCADOR) else ln
-                         for ln in bloco.split("\n"))
+    escapado = "\n".join(
+        BS + ln if ln.startswith(MARCADOR) else ln for ln in bloco.split("\n")
+    )
     magic = MAGIC_SINGLE_V3.decode("utf-8")
     return f"{magic}bB{w}{len(data):x}\n{escapado}\n{MARCADOR}{b64}"
 
@@ -320,7 +331,7 @@ def encode(
     # Em schema, uma chave inteira indica posição. A string "0" é um nome.
     nature = None
     nature_per_col = None
-    _alvo_e_tabela = False   # schema escalar apontado a uma tabela de 2+ colunas
+    _alvo_e_tabela = False  # schema escalar apontado a uma tabela de 2+ colunas
     if schema is not None:
         from tcf.natures import resolve_schema
 
@@ -440,8 +451,12 @@ def encode(
         # O `min_len` NAO entra aqui, e a distincao e' o ponto: ele nao se diz multi-col e
         # de fato FUNCIONA no single-col (medido, 46 B -> 23 B numa coluna de IDs e
         # 363 B -> 56 B em unicos longos). Recusa-lo seria tirar uma capacidade real.
-        _so_multi = {"parallel": parallel, "fallback": fallback,
-                     "min_header": min_header, "drop_names": drop_names}
+        _so_multi = {
+            "parallel": parallel,
+            "fallback": fallback,
+            "min_header": min_header,
+            "drop_names": drop_names,
+        }
         _passados = [k for k, v in _so_multi.items() if v != _KWARGS_FLAT_DEFAULT[k]]
         if _passados:
             # As grafias vem do registro da era (`tcf.wire`), nao de literal: a catraca
@@ -509,7 +524,7 @@ def encode(
 
                 for _c in _bn_cands(
                     data, lambda vs: _encode_column(vs, header="val", cfg=cfg), None
-                )[:1]:                                   # so' o modo `B`, como na rota flat
+                )[:1]:  # so' o modo `B`, como na rota flat
                     if len(_c.encode("utf-8")) < len(baseline.encode("utf-8")):
                         baseline = _c
             candidate = header_nat + body_nat
@@ -561,7 +576,9 @@ def encode(
         # coluna de 2000 linhas, lab 2026-07-27-2211). Trocar streaming por 1 byte, calado,
         # seria a decisao errada tomada pelo criterio errado. O `C` fica DECODAVEL (wire
         # produzido por outra ponta le' normalmente) e o opt-in de emissao e' T-BN-LOTE.
-        _bn = _bn_cands(data, lambda vs: _encode_column(vs, header="val", cfg=cfg), None)
+        _bn = _bn_cands(
+            data, lambda vs: _encode_column(vs, header="val", cfg=cfg), None
+        )
         _cands = [magic + sufixo + "\n" + body] + _bn[:1]
         return min(_cands, key=lambda w: len(w.encode("utf-8")))
     if isinstance(data, list) and not data:
@@ -574,9 +591,16 @@ def encode(
         from tcf.multi.core import MAGIC_SINGLE_V3
 
         _rejeita_kwargs_flat_no_8h(
-            parallel=parallel, nature=nature, layers=layers, fallback=fallback,
-            min_header=min_header, min_len=min_len, sort_by=sort_by, name=name,
-            stamp=stamp, drop_names=drop_names,
+            parallel=parallel,
+            nature=nature,
+            layers=layers,
+            fallback=fallback,
+            min_header=min_header,
+            min_len=min_len,
+            sort_by=sort_by,
+            name=name,
+            stamp=stamp,
+            drop_names=drop_names,
         )
         return MAGIC_SINGLE_V3.decode("utf-8") + "\n"
     _tipado = _tipo_single_col(data)
@@ -613,9 +637,14 @@ def encode(
         # O spec entra DEPOIS do `render` (a grafia decimal e' o que ele transforma) e
         # compete no MESMO `min()` — como o bool ja' faz com o denso. Nao e' rota nova.
         _rejeita_kwargs_flat_no_8h(
-            parallel=parallel, layers=layers, fallback=fallback,
-            min_header=min_header, sort_by=sort_by, name=name,
-            stamp=stamp, drop_names=drop_names,
+            parallel=parallel,
+            layers=layers,
+            fallback=fallback,
+            min_header=min_header,
+            sort_by=sort_by,
+            name=name,
+            stamp=stamp,
+            drop_names=drop_names,
         )
         if nature is not None:
             from tcf.natures import _valida_emissao
@@ -625,7 +654,10 @@ def encode(
         tem_nulo = any(x is None for x in data)
         corpo_core = _encode_column(
             [None if x is None else render(x) for x in data],
-            header="val", side=side_outputs, cfg=cfg, min_len=min_len,
+            header="val",
+            side=side_outputs,
+            cfg=cfg,
+            min_len=min_len,
         )
         # POLARIDADE: mais um candidato do MESMO min(), nao um caminho
         # a parte. O sufixo e' pontuacao e a tag e' letra/digito, entao `#TCF.8n!` se le
@@ -677,7 +709,7 @@ def encode(
                 b64 = base64.b64encode(pack_w(idx, 2)).decode("ascii")
                 candidatos.append(f"{magic}b2{len(data):x}\n{b64}")
             else:
-                idx = [1 if x else 0 for x in data]            # dominio implicito FIXO (canonico)
+                idx = [1 if x else 0 for x in data]  # dominio implicito FIXO (canonico)
                 b64 = base64.b64encode(pack_w(idx, 1)).decode("ascii")
                 # `n` em HEX: len(hex(n)) <= len(dec(n)) p/ TODO n >= 0 -- propriedade matematica,
                 # nunca pior, O(1). Parse e' POSICIONAL (modo = 1o char), entao hex nao colide
@@ -693,15 +725,22 @@ def encode(
             from tcf.natures.templated_checked import encode_value as _nat_enc
 
             _grafado = [None if x is None else render(x) for x in data]
-            _pares = [(None, "empty_value") if g is None else _nat_enc(nature, g)
-                      for g in _grafado]
+            _pares = [
+                (None, "empty_value") if g is None else _nat_enc(nature, g)
+                for g in _grafado
+            ]
             _corpo_nat = _encode_column(
-                [p for p, _ in _pares], header="val", cfg=cfg, min_len=min_len,
+                [p for p, _ in _pares],
+                header="val",
+                cfg=cfg,
+                min_len=min_len,
             )
-            candidatos.append(f"{magic}{tag} {name or ''}:{nature.wire_id}\n{_corpo_nat}")
+            candidatos.append(
+                f"{magic}{tag} {name or ''}:{nature.wire_id}\n{_corpo_nat}"
+            )
             if side_outputs is not None:
                 _st = _nature_apply_stats(nature, [s for _, s in _pares])
-                _st["used"] = None            # preenchido apos o min(), abaixo
+                _st["used"] = None  # preenchido apos o min(), abaixo
                 side_outputs.nature_apply = {"val": _st}
 
         # FLOOR: a variavel `modo` = argmin. Empate fica no 1o (core, mais inspecionavel).
@@ -778,6 +817,7 @@ def encode(
             if nature_per_col
             else None
         )
+
         def _emite(_tab):
             return _encode_multi(
                 _tab,
@@ -804,7 +844,7 @@ def encode(
             assert _wire.startswith(MAGIC_MULTI), (
                 f"rota de registros nao emitiu multi: {_wire[:12]!r}"
             )
-            return MAGIC_BASE + DISC_RECORDS + _wire[len(MAGIC_MULTI):]
+            return MAGIC_BASE + DISC_RECORDS + _wire[len(MAGIC_MULTI) :]
         return _wire
     # ROTA LAZY BOOL .8bB (ADR-0039): uniao bool+str(+null) — hoje cai no `.8H` e
     # fail-loud; o lazy e' o unico candidato que preserva o tipo. kwargs so'-flat
@@ -813,9 +853,16 @@ def encode(
     _lazy = _encode_lazy_bool(data, side=side_outputs)
     if _lazy is not None:
         _rejeita_kwargs_flat_no_8h(
-            parallel=parallel, nature=nature, layers=layers, fallback=fallback,
-            min_header=min_header, min_len=min_len, sort_by=sort_by, name=name,
-            stamp=stamp, drop_names=drop_names,
+            parallel=parallel,
+            nature=nature,
+            layers=layers,
+            fallback=fallback,
+            min_header=min_header,
+            min_len=min_len,
+            sort_by=sort_by,
+            name=name,
+            stamp=stamp,
+            drop_names=drop_names,
         )
         # A coluna tem tipos MISTURADOS, e isso e' anomalia de origem, nao capacidade
         # pedida: o TCF preserva os dois tipos aqui (rota lazy, ADR-0039) mas as outras
@@ -823,6 +870,7 @@ def encode(
         # conforme a forma de entrada. Avisar e' o que o formato deve ao chamador; quem
         # quer o silencio higieniza na fonte, que e' onde o problema nasce.
         import warnings
+
         # O `None` e' membro legitimo da uniao e NAO e' booleano: soma-lo aos bools
         # mentia na contagem e, pior, fazia dois perfis diferentes gerarem o MESMO
         # texto, que o `__warningregistry__` do Python deduplica por (mensagem, local).
@@ -837,19 +885,30 @@ def encode(
             f"rota lazy `#TCF.8bB` (single-col), mas a MESMA coluna e' recusada como "
             f"`dict` (`#TCF.8M`) e como dataset (`#TCF.8H`). Separe por tipo na origem, "
             f"ou converta a coluna toda para string.",
-            UserWarning, stacklevel=2)
+            UserWarning,
+            stacklevel=2,
+        )
         return _lazy
     # ROTA HIERARQUICA .8H (dispatch type-coherent, Passo 2, API unica): tudo que NAO e'
     # flat puro — lista vazia/tipada/list[dict], dict objeto/ragged/tipado, escalar solto,
     # `{}`. Simetrico ao decode (que rota pelo magic `#TCF.8H`). kwargs so'-flat = fail-loud.
     _rejeita_kwargs_flat_no_8h(
-        parallel=parallel, nature=nature, layers=layers, fallback=fallback,
-        min_header=min_header, min_len=min_len, sort_by=sort_by, name=name,
-        stamp=stamp, drop_names=drop_names,
+        parallel=parallel,
+        nature=nature,
+        layers=layers,
+        fallback=fallback,
+        min_header=min_header,
+        min_len=min_len,
+        sort_by=sort_by,
+        name=name,
+        stamp=stamp,
+        drop_names=drop_names,
     )
     from tcf.hierarchical import _encode_hierarchical
 
-    return _encode_hierarchical(data, nature_per_col=nature_per_col, side_outputs=side_outputs)
+    return _encode_hierarchical(
+        data, nature_per_col=nature_per_col, side_outputs=side_outputs
+    )
 
 
 def _encode_column(
@@ -877,7 +936,9 @@ def _encode_column(
         features = analyze_column(valores_lit, n_unicas=len(unicas))
         del valores_lit
         if medir_cadencia:
-            cadence_detected, cadence_info = detect_cadence_from_features(features, unicas)
+            cadence_detected, cadence_info = detect_cadence_from_features(
+                features, unicas
+            )
         if escolher_min_len:
             min_len = detect_min_len_from_features(features)
 
@@ -896,7 +957,9 @@ def _encode_column(
         side.column_features = features
         side.cadence_detected = cadence_detected
         side.cadence_info = (
-            cadence_info if medir_cadencia else {"rule_hit": None, "reason": "pre_pass disabled by cfg"}
+            cadence_info
+            if medir_cadencia
+            else {"rule_hit": None, "reason": "pre_pass disabled by cfg"}
         )
         side.min_len = min_len
         side.obat_log = obat_log

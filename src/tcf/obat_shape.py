@@ -17,9 +17,9 @@ from tcf.core.online import (
 )
 
 
-def _try_preserve_shape(s: str, strings: list[str], idx_limit: int,
-                          last_shape: tuple, min_len: int
-                          ) -> tuple[int, int, int, int] | None:
+def _try_preserve_shape(
+    s: str, strings: list[str], idx_limit: int, last_shape: tuple, min_len: int
+) -> tuple[int, int, int, int] | None:
     """Tenta replicar last_shape. Retorna (p_id, p_len, s_id, s_len) ou None."""
     p_src, p_len_old, has_L, s_src, s_len_old = last_shape
     if not has_L:
@@ -82,7 +82,7 @@ def processar_with_hint(
         tokens: list[Token] = []
         if bp_len > 0:
             tokens.append(TokRefPref(bp_id, bp_len))
-        meio = s[bp_len: ls - bs_len]
+        meio = s[bp_len : ls - bs_len]
         if meio:
             tokens.append(TokLit(meio))
         if bs_len > 0:

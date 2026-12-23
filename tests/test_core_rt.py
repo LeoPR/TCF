@@ -237,7 +237,14 @@ class TestColumnFeatures:
         ([f"valor_{i:06d}" for i in range(100)], 6),
         ([f"{i:05d}" for i in range(100)], 6),
     ],
-    ids=["abaixo-limiar", "limiar", "baixa-cardinalidade", "longo", "medio", "numerico"],
+    ids=[
+        "abaixo-limiar",
+        "limiar",
+        "baixa-cardinalidade",
+        "longo",
+        "medio",
+        "numerico",
+    ],
 )
 def test_min_len_automatico(values, expected):
     assert detect_min_len_from_features(analyze_column(values)) == expected

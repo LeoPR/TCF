@@ -13,7 +13,7 @@ class TokLit:
     text: str
 
     def __repr__(self) -> str:
-        return f'L({self.text!r})'
+        return f"L({self.text!r})"
 
 
 @dataclass
@@ -22,7 +22,7 @@ class TokRefPref:
     length: int
 
     def __repr__(self) -> str:
-        return f'P({self.string_id},{self.length})'
+        return f"P({self.string_id},{self.length})"
 
 
 @dataclass
@@ -31,7 +31,7 @@ class TokRefSuf:
     length: int
 
     def __repr__(self) -> str:
-        return f'S({self.string_id},{self.length})'
+        return f"S({self.string_id},{self.length})"
 
 
 Token = TokLit | TokRefPref | TokRefSuf
@@ -185,7 +185,7 @@ def processar(
         tokens: list[Token] = []
         if bp_len > 0:
             tokens.append(TokRefPref(bp_id, bp_len))
-        meio = s[bp_len: ls - bs_len]
+        meio = s[bp_len : ls - bs_len]
         if meio:
             tokens.append(TokLit(meio))
         if bs_len > 0:
