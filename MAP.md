@@ -7,7 +7,7 @@
 
 ```
 TCF/
-├── CLAUDE.md ............. guia pra Claude Code (project scope)
+├── AGENTS.md ............. guia canonico: regras, gates, convencoes
 ├── MAP.md ................ este arquivo
 ├── STATUS.md ............. ponto de entrada bibliografico
 ├── README.md, CHANGELOG.md

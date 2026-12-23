@@ -120,5 +120,5 @@ desbloqueado (abrir H-PERF-06-v2-T01).
   algoritmico futuro
 - Motivado por: Fase A workflow (wf_668f0e90-8ee, 2026-05-30)
 - Filosofia: `feedback_validacao_e_dados` (memória do agente, fora do repo),
-  [checklist 5-perguntas em CLAUDE.md](../CLAUDE.md)
+  [checklist 5-perguntas em AGENTS.md](../AGENTS.md)
 - Custo estimado: 1 sessao (Fase 1+2+3); Fase 4 depende de #15

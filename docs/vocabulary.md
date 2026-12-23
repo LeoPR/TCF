@@ -192,7 +192,7 @@ Cross-link: [`algorithms/TCF-format.md`](algorithms/TCF-format.md) secao Version
 ## Roles e processos
 
 - **User scope memory**: `~/.claude/.../memory/`, preferencias pessoais
-- **Project scope memory**: `/CLAUDE.md` + `/docs/adr/`, partilhado via git
+- **Project scope memory**: `/AGENTS.md` + `/docs/adr/`, partilhado via git
 - **Diario**: `experiments/lab/dirty/notas/diario/YYYY-MM-DD.md`,
   cronologico
 - **Checkpoint**: pausa explicita com instrucoes de retomada;

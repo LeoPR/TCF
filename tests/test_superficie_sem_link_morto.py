@@ -76,7 +76,7 @@ def _paginas() -> list[Path]:
     todas = [RAIZ / n for n in ("README.md", "README.pt-BR.md", "README.pypi.md",
                                 "CONTRIBUTING.md", "CONTRIBUTING.pt-BR.md",
                                 "STATUS.md", "ROADMAP.md", "MAP.md", "AGENTS.md",
-                                "CLAUDE.md", "CHANGELOG.md")]
+                                "CHANGELOG.md")]
     todas += sorted((RAIZ / "docs").rglob("*.md"))
     vistas, saida = set(), []
     for p in todas:
@@ -147,7 +147,11 @@ def test_a_exclusao_dos_adr_e_deliberada_e_tem_tamanho_conhecido():
     """
     achados = _links(sorted((RAIZ / "docs" / "adr").glob("*.md")))
     ignorados = _ignorados([a for a, *_ in achados])
-    mortos = sum(1 for alvo, *_ in achados if _inalcancavel(alvo, ignorados))
+    # O `CLAUDE.md` saiu do repo de proposito (o `AGENTS.md` e' lido direto), e o ADR-0012, que
+    # nao se edita, ainda o linka. A excecao e' nominal para o teto seguir medindo ADR novo.
+    removidos = {"CLAUDE.md"}
+    mortos = sum(1 for alvo, *_ in achados
+                 if alvo not in removidos and _inalcancavel(alvo, ignorados))
     TETO = 67          # MEDIDO em 2026-09-01, não estimado. Catraca: só desce.
     assert mortos <= TETO, (
         f"os ADRs acumularam {mortos} links mortos, e o teto medido e' {TETO}. ADR aceito nao "

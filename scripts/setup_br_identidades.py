@@ -1,7 +1,7 @@
 """Generate the br-identidades SYNTHETIC dataset (Brazilian CPF/CNPJ).
 
 DECLARED BIAS — this is a SYNTHETIC / "built-to-test" dataset (Brunswik 1956
-ecological-validity convention; CLAUDE.md anti-incident checklist Q4). It is
+ecological-validity convention; AGENTS.md anti-incident checklist Q4). It is
 generated to exercise the ADR-0015 opt-in natures (SPEC_CPF / SPEC_CNPJ) and
 the n_compressible>=~50% activation gate. It validates lossless round-trip and
 the opt-in path, but per the project methodology it CANNOT alone justify a

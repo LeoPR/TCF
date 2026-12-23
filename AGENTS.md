@@ -1,8 +1,8 @@
 # TCF: Guia canônico do projeto
 
-> **Fonte única, agent-agnostic.** Os arquivos de marca de IA
-> ([`CLAUDE.md`](CLAUDE.md), [`.github/copilot-instructions.md`](.github/copilot-instructions.md))
-> **só apontam pra cá**, não duplicam conteúdo. Qualquer divergência: este arquivo vence.
+> **Fonte única, agent-agnostic.** As ferramentas de IA leem este arquivo diretamente. O
+> [`.github/copilot-instructions.md`](.github/copilot-instructions.md) **só aponta pra cá**, não
+> duplica conteúdo. Qualquer divergência: este arquivo vence.
 >
 > **Rota**: este guia = *regras* · [`MAP.md`](MAP.md) = *onde fica o quê* ·
 > [`STATUS.md`](STATUS.md) = *estado vigente* · [`ROADMAP.md`](ROADMAP.md) = *o que vem*.
@@ -122,7 +122,7 @@ Strata): mudança pequena não exige.
 ## 1. O projeto em 1 parágrafo
 
 **TCF** (Tabular Compact Format): formato **`#TCF.8` default** (ADR-0032; pacote
-`0.8.1` no PyPI). Compressão de strings tabulares, **textual e inspecionável** (não compete com
+`tcf-format` no PyPI, versão em [`pyproject.toml`](pyproject.toml)). Compressão de strings tabulares, **textual e inspecionável** (não compete com
 gzip/brotli/zstd). Pipeline canonical delta-aware (M10 baseline, ADR-0011):
 
 - **Pré-pass**: `analyze_column` (features) + `detect_cadence` (ADR-0008) + `detect_min_len` (ADR-0010)
@@ -137,6 +137,24 @@ API: `from tcf import encode, decode`.
 Ao citar ganho real-world, **cite a fonte, nunca o número solto**: 9.87% weighted =
 H-DA-11 isolado (ADR-0010); 11.73% = Pacote 1 completo (ADR-0011). Ambos vs M9 puro,
 não conflitam. A prosa aponta; o teste mede.
+
+### Comandos
+
+Da raiz do repo, com o Python do `.venv` (no Windows, `.venv/Scripts/python.exe`):
+
+| para | comando |
+|---|---|
+| preparar o ambiente | `pip install -e ".[dev]"` |
+| suíte completa | `python -m pytest -q` |
+| os dois gates byte-canônicos (§4) | `python -m pytest -q tests/test_regression_v1_baseline.py tests/test_real_world_snapshots.py` |
+| suíte sem os hubs de dados (como o CI) | `python -m pytest -q -m "not requires_data"` |
+| lint do núcleo | `python -m ruff check src/tcf` |
+| hooks sobre os arquivos em stage, antes do commit | `pre-commit run` |
+| índice de tickets em dia | `python scripts/ticket_index.py --check` |
+
+`pre-commit install` recusa instalar quando há um `core.hooksPath` global configurado. Nesse
+caso os hooks não disparam no commit, e o `pre-commit run` manual é o que os roda. No CI, os
+que o repo inteiro já satisfaz são bloqueantes (`.github/workflows/ci.yml`).
 
 ## 2. Onde fica o quê
 
