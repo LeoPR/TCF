@@ -7,6 +7,7 @@ Provides:
   chi2_independence — Chi-square test between two categorical dimensions
   adequacy_check   — Minimum N to detect a given effect size at target power
 """
+
 from __future__ import annotations
 import math
 import random
@@ -17,6 +18,7 @@ from typing import Any
 # ---------------------------------------------------------------------------
 # Wilson score confidence interval
 # ---------------------------------------------------------------------------
+
 
 def wilson_ci(ok: int, n: int, alpha: float = 0.05) -> tuple[float, float]:
     """Wilson score CI for a proportion.
@@ -42,12 +44,15 @@ def _z_score(p: float) -> float:
     t = math.sqrt(-2 * math.log(1 - p))
     c = (2.515517, 0.802853, 0.010328)
     d = (1.432788, 0.189269, 0.001308)
-    return t - (c[0] + c[1] * t + c[2] * t * t) / (1 + d[0] * t + d[1] * t * t + d[2] * t ** 3)
+    return t - (c[0] + c[1] * t + c[2] * t * t) / (
+        1 + d[0] * t + d[1] * t * t + d[2] * t**3
+    )
 
 
 # ---------------------------------------------------------------------------
 # Bootstrap CI
 # ---------------------------------------------------------------------------
+
 
 def bootstrap_ci(
     values: list[float | int | bool],
@@ -63,6 +68,7 @@ def bootstrap_ci(
     if not values:
         return (0.0, 1.0)
     if stat_fn is None:
+
         def stat_fn(xs):
             return sum(xs) / len(xs)
 
@@ -81,6 +87,7 @@ def bootstrap_ci(
 # ---------------------------------------------------------------------------
 # Segment report
 # ---------------------------------------------------------------------------
+
 
 def segment_report(
     records: list[dict],
@@ -104,8 +111,16 @@ def segment_report(
         ok = sum(oks)
         lo, hi = wilson_ci(ok, n, alpha=alpha)
         row = {d: v for d, v in zip(group_dims, key)}
-        row.update({"n": n, "ok": ok, "acc": ok / n if n else 0.0,
-                    "ci_lo": lo, "ci_hi": hi, "ci_width": hi - lo})
+        row.update(
+            {
+                "n": n,
+                "ok": ok,
+                "acc": ok / n if n else 0.0,
+                "ci_lo": lo,
+                "ci_hi": hi,
+                "ci_width": hi - lo,
+            }
+        )
         rows.append(row)
     return rows
 
@@ -113,6 +128,7 @@ def segment_report(
 # ---------------------------------------------------------------------------
 # Chi-square test for independence
 # ---------------------------------------------------------------------------
+
 
 def chi2_independence(
     records: list[dict],
@@ -170,7 +186,9 @@ def _chi2_cdf(x: float, k: int) -> float:
     return _regularized_gamma(k / 2, x / 2)
 
 
-def _regularized_gamma(a: float, x: float, tol: float = 1e-10, max_iter: int = 300) -> float:
+def _regularized_gamma(
+    a: float, x: float, tol: float = 1e-10, max_iter: int = 300
+) -> float:
     """Lower regularized incomplete gamma P(a, x) via series."""
     if x < 0:
         return 0.0
@@ -216,6 +234,7 @@ def _regularized_gamma(a: float, x: float, tol: float = 1e-10, max_iter: int = 3
 # Sample adequacy check
 # ---------------------------------------------------------------------------
 
+
 def adequacy_check(
     n_per_cell: int,
     baseline_acc: float,
@@ -237,10 +256,9 @@ def adequacy_check(
     z_alpha = _z_score(1 - alpha / 2)
     z_beta = _z_score(power)
     required_n = (
-        (z_alpha * math.sqrt(2 * p_bar * (1 - p_bar)) +
-         z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
-        / (p1 - p2) ** 2
-    )
+        z_alpha * math.sqrt(2 * p_bar * (1 - p_bar))
+        + z_beta * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))
+    ) ** 2 / (p1 - p2) ** 2
     required_n = math.ceil(required_n)
 
     # Detectable delta at current N
@@ -256,16 +274,16 @@ def adequacy_check(
 
 def _min_detectable_delta(n: int, p1: float, alpha: float, power: float) -> float:
     """Binary search for minimum detectable delta given n (no recursion)."""
+
     def required_n_for(delta: float) -> int:
         p2 = p1 + delta
         p_bar = (p1 + p2) / 2
         z_a = _z_score(1 - alpha / 2)
         z_b = _z_score(power)
         req = (
-            (z_a * math.sqrt(2 * p_bar * (1 - p_bar)) +
-             z_b * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))) ** 2
-            / (p1 - p2) ** 2
-        )
+            z_a * math.sqrt(2 * p_bar * (1 - p_bar))
+            + z_b * math.sqrt(p1 * (1 - p1) + p2 * (1 - p2))
+        ) ** 2 / (p1 - p2) ** 2
         return math.ceil(req)
 
     lo, hi = 0.0, min(1.0 - p1, p1)
@@ -284,6 +302,7 @@ def _min_detectable_delta(n: int, p1: float, alpha: float, power: float) -> floa
 # Summary printer
 # ---------------------------------------------------------------------------
 
+
 def print_confidence_report(
     records: list[dict],
     primary_dim: str,
@@ -299,26 +318,32 @@ def print_confidence_report(
     total_ok = sum(1 for r in records if r[ok_field])
     lo, hi = wilson_ci(total_ok, total_n, alpha)
     print(f"\n=== Confidence Report (alpha={alpha}) ===")
-    print(f"  Overall: {total_ok}/{total_n} = {total_ok/total_n*100:.1f}%  "
-          f"95% CI [{lo*100:.1f}%, {hi*100:.1f}%]\n")
+    print(
+        f"  Overall: {total_ok}/{total_n} = {total_ok / total_n * 100:.1f}%  "
+        f"95% CI [{lo * 100:.1f}%, {hi * 100:.1f}%]\n"
+    )
 
     # Per primary dim
     rows = segment_report(records, [primary_dim], ok_field=ok_field, alpha=alpha)
     print(f"  Per {primary_dim}:")
     print(f"  {'Value':<24} {'n':>5} {'Acc':>7}  {'95% CI':>20}  {'Width':>7}")
-    print(f"  {'-'*24} {'-'*5} {'-'*7}  {'-'*20}  {'-'*7}")
+    print(f"  {'-' * 24} {'-' * 5} {'-' * 7}  {'-' * 20}  {'-' * 7}")
     for row in rows:
         val = str(row[primary_dim])[:24]
-        print(f"  {val:<24} {row['n']:>5} {row['acc']*100:>6.1f}%  "
-              f"[{row['ci_lo']*100:>5.1f}%, {row['ci_hi']*100:>5.1f}%]  "
-              f"{row['ci_width']*100:>6.1f}pp")
+        print(
+            f"  {val:<24} {row['n']:>5} {row['acc'] * 100:>6.1f}%  "
+            f"[{row['ci_lo'] * 100:>5.1f}%, {row['ci_hi'] * 100:>5.1f}%]  "
+            f"{row['ci_width'] * 100:>6.1f}pp"
+        )
 
     # Chi-square: does primary_dim matter?
     # (Chi-square tests if an outcome depends on a dimension, not univariate)
 
     # Per secondary dims
     for dim in secondary_dims:
-        rows2 = segment_report(records, [primary_dim, dim], ok_field=ok_field, alpha=alpha)
+        rows2 = segment_report(
+            records, [primary_dim, dim], ok_field=ok_field, alpha=alpha
+        )
         print(f"\n  Per ({primary_dim} × {dim}):")
         # Pivot display
         dim_vals = sorted(set(r[primary_dim] for r in records))
@@ -331,7 +356,7 @@ def print_confidence_report(
             for sv in sec_vals:
                 cell = by_key.get((pv, sv))
                 if cell:
-                    row_str += f"  {cell['acc']*100:>4.0f}% ±{cell['ci_width']*100:>3.0f}pp"
+                    row_str += f"  {cell['acc'] * 100:>4.0f}% ±{cell['ci_width'] * 100:>3.0f}pp"
                 else:
                     row_str += f"  {'—':>10}"
             print(row_str)
@@ -340,6 +365,8 @@ def print_confidence_report(
     n_per_cell = total_n // max(1, len(set(r[primary_dim] for r in records)))
     adq = adequacy_check(n_per_cell, total_ok / total_n if total_n else 0)
     print("\n  Adequacy (detect 5pp delta, 80% power):")
-    print(f"    Required N/cell: {adq['required_n']}, current: {adq['current_n']}  "
-          f"{'OK' if adq['adequate'] else 'INSUFFICIENT'}")
+    print(
+        f"    Required N/cell: {adq['required_n']}, current: {adq['current_n']}  "
+        f"{'OK' if adq['adequate'] else 'INSUFFICIENT'}"
+    )
     print(f"    Detectable delta at current N: {adq['detectable_delta_pct']}pp")

@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+
 class NaturalnessLevel(str, Enum):
     N0 = "N0"
     N1 = "N1"
@@ -271,12 +272,9 @@ _CATALOGS: dict[str, tuple[Question, ...]] = {
 def get_catalog(dataset: str) -> tuple[Question, ...]:
     if dataset not in _CATALOGS:
         raise ValueError(
-            f"Unknown dataset {dataset!r}. "
-            f"Known: {sorted(set(_CATALOGS))}"
+            f"Unknown dataset {dataset!r}. Known: {sorted(set(_CATALOGS))}"
         )
     cat = _CATALOGS[dataset]
     if not cat:
-        raise ValueError(
-            f"Catalog for {dataset!r} is empty (not yet defined)."
-        )
+        raise ValueError(f"Catalog for {dataset!r} is empty (not yet defined).")
     return cat

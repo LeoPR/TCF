@@ -13,6 +13,7 @@ Output:
 - experiments/results/m_quality/summary.md
 - experiments/results/m_quality/report.json (estruturado)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,16 +37,19 @@ RESULTS_DIR = ROOT / "experiments" / "results" / "m_quality"
 
 # Manifests in scope (Linha B SQL-generation experiments)
 MANIFESTS = [
-    ("m3_crossdomain",     ROOT / "experiments/results/m3_crossdomain/manifest.jsonl"),
-    ("m5_intermediate",    ROOT / "experiments/results/m5_intermediate/manifest.jsonl"),
-    ("m6_filter",          ROOT / "experiments/results/m6_filter/manifest.jsonl"),
-    ("m6b_having_fix",     ROOT / "experiments/results/m6b_having_fix/manifest.jsonl"),
-    ("m7_complex",         ROOT / "experiments/results/m7_complex/manifest.jsonl"),
-    ("m8_safe_sql",        ROOT / "experiments/results/m8_safe_sql/manifest.jsonl"),
-    ("m8b_safe_sql_combos", ROOT / "experiments/results/m8b_safe_sql_combos/manifest.jsonl"),
-    ("m9_canonical",       ROOT / "experiments/results/m9_canonical/manifest.jsonl"),
-    ("m9_adult",           ROOT / "experiments/results/m9_adult/manifest.jsonl"),
-    ("m_strat",            ROOT / "experiments/results/m_strat/manifest.jsonl"),
+    ("m3_crossdomain", ROOT / "experiments/results/m3_crossdomain/manifest.jsonl"),
+    ("m5_intermediate", ROOT / "experiments/results/m5_intermediate/manifest.jsonl"),
+    ("m6_filter", ROOT / "experiments/results/m6_filter/manifest.jsonl"),
+    ("m6b_having_fix", ROOT / "experiments/results/m6b_having_fix/manifest.jsonl"),
+    ("m7_complex", ROOT / "experiments/results/m7_complex/manifest.jsonl"),
+    ("m8_safe_sql", ROOT / "experiments/results/m8_safe_sql/manifest.jsonl"),
+    (
+        "m8b_safe_sql_combos",
+        ROOT / "experiments/results/m8b_safe_sql_combos/manifest.jsonl",
+    ),
+    ("m9_canonical", ROOT / "experiments/results/m9_canonical/manifest.jsonl"),
+    ("m9_adult", ROOT / "experiments/results/m9_adult/manifest.jsonl"),
+    ("m_strat", ROOT / "experiments/results/m_strat/manifest.jsonl"),
 ]
 
 
@@ -98,10 +102,15 @@ def _resolve_tables_for_record(record: dict, cache: dict) -> dict:
                 tables, _ = load_dataset(source, n_orders=volume, seed=seed)
             else:
                 stratify = "class" if "adult" in source else None
-                tables, _ = load_dataset(source, volume=volume, seed=seed, stratify_by=stratify)
+                tables, _ = load_dataset(
+                    source, volume=volume, seed=seed, stratify_by=stratify
+                )
             cache[cache_key] = tables
         except Exception as e:
-            print(f"  WARN: failed to load {source} seed={seed} vol={volume}: {e}", file=sys.stderr)
+            print(
+                f"  WARN: failed to load {source} seed={seed} vol={volume}: {e}",
+                file=sys.stderr,
+            )
             cache[cache_key] = {}
     return cache[cache_key]
 
@@ -109,6 +118,7 @@ def _resolve_tables_for_record(record: dict, cache: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Main analysis
 # ---------------------------------------------------------------------------
+
 
 def run_analysis(manifests_to_process: list[str] | None = None) -> None:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -147,16 +157,20 @@ def run_analysis(manifests_to_process: list[str] | None = None) -> None:
                 # Still score with empty schema (tables_exist will be False)
 
             quality = score_sql_quality(sql, tables, conn=None)
-            qd = quality.to_dict() if hasattr(quality, "to_dict") else {
-                "has_explicit_join": quality.has_explicit_join,
-                "join_uses_on": quality.join_uses_on,
-                "no_select_star": quality.no_select_star,
-                "single_result_col": quality.single_result_col,
-                "tables_exist": quality.tables_exist,
-                "token_count": quality.token_count,
-                "has_subquery": quality.has_subquery,
-                "has_cte": quality.has_cte,
-            }
+            qd = (
+                quality.to_dict()
+                if hasattr(quality, "to_dict")
+                else {
+                    "has_explicit_join": quality.has_explicit_join,
+                    "join_uses_on": quality.join_uses_on,
+                    "no_select_star": quality.no_select_star,
+                    "single_result_col": quality.single_result_col,
+                    "tables_exist": quality.tables_exist,
+                    "token_count": quality.token_count,
+                    "has_subquery": quality.has_subquery,
+                    "has_cte": quality.has_cte,
+                }
+            )
 
             entry = {
                 "phase": phase,
@@ -171,7 +185,9 @@ def run_analysis(manifests_to_process: list[str] | None = None) -> None:
             all_per_record.append(entry)
             n_processed += 1
 
-        print(f"  {phase}: {n_processed} SQLs scored ({n_skipped_no_sql} no SQL, {n_no_tables} no tables)")
+        print(
+            f"  {phase}: {n_processed} SQLs scored ({n_skipped_no_sql} no SQL, {n_no_tables} no tables)"
+        )
 
     # Persist per-record
     with open(per_record_path, "w", encoding="utf-8") as fh:
@@ -182,7 +198,9 @@ def run_analysis(manifests_to_process: list[str] | None = None) -> None:
 
     # Aggregate analysis
     report = analyze(all_per_record)
-    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    report_path.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     summary_path.write_text(format_summary_md(report), encoding="utf-8")
     print(f"  Report:     {report_path}")
     print(f"  Summary:    {summary_path}\n")
@@ -213,9 +231,18 @@ def analyze(records: list[dict]) -> dict:
         by_model[r["model"]].append(r["quality_score"])
 
     # Quality components prevalence
-    comp_keys = ["has_explicit_join", "join_uses_on", "no_select_star",
-                 "single_result_col", "tables_exist", "has_subquery", "has_cte"]
-    comp_prevalence = {k: sum(1 for r in records if r.get(k)) / max(n_total, 1) for k in comp_keys}
+    comp_keys = [
+        "has_explicit_join",
+        "join_uses_on",
+        "no_select_star",
+        "single_result_col",
+        "tables_exist",
+        "has_subquery",
+        "has_cte",
+    ]
+    comp_prevalence = {
+        k: sum(1 for r in records if r.get(k)) / max(n_total, 1) for k in comp_keys
+    }
 
     # Discrepancies: high quality but failed
     high_q_failed = [r for r in records if not r["ok"] and r["quality_score"] >= 0.85]
@@ -229,7 +256,9 @@ def analyze(records: list[dict]) -> dict:
         "quality_mean_ok": statistics.mean(ok_scores) if ok_scores else 0.0,
         "quality_mean_fail": statistics.mean(fail_scores) if fail_scores else 0.0,
         "quality_std_ok": statistics.stdev(ok_scores) if len(ok_scores) > 1 else 0.0,
-        "quality_std_fail": statistics.stdev(fail_scores) if len(fail_scores) > 1 else 0.0,
+        "quality_std_fail": statistics.stdev(fail_scores)
+        if len(fail_scores) > 1
+        else 0.0,
         "by_phase": {
             phase: {
                 "n_ok": len(d["ok"]),
@@ -251,14 +280,23 @@ def analyze(records: list[dict]) -> dict:
         "discrepancies": {
             "high_quality_failed_count": len(high_q_failed),
             "high_quality_failed_samples": [
-                {"phase": r["phase"], "model": r["model"], "question": r["question"],
-                 "reason": r["reason"], "quality": round(r["quality_score"], 3)}
+                {
+                    "phase": r["phase"],
+                    "model": r["model"],
+                    "question": r["question"],
+                    "reason": r["reason"],
+                    "quality": round(r["quality_score"], 3),
+                }
                 for r in high_q_failed[:5]
             ],
             "low_quality_succeeded_count": len(low_q_succeeded),
             "low_quality_succeeded_samples": [
-                {"phase": r["phase"], "model": r["model"], "question": r["question"],
-                 "quality": round(r["quality_score"], 3)}
+                {
+                    "phase": r["phase"],
+                    "model": r["model"],
+                    "question": r["question"],
+                    "quality": round(r["quality_score"], 3),
+                }
                 for r in low_q_succeeded[:5]
             ],
         },
@@ -268,21 +306,31 @@ def analyze(records: list[dict]) -> dict:
 def format_summary_md(report: dict) -> str:
     lines = ["# M-quality — SQL quality post-hoc analysis", ""]
     lines.append(f"**Total SQLs avaliadas:** {report['n_total']}")
-    lines.append(f"**Accuracy global:** {report['n_ok']}/{report['n_total']} = {report['accuracy']*100:.1f}%")
+    lines.append(
+        f"**Accuracy global:** {report['n_ok']}/{report['n_total']} = {report['accuracy'] * 100:.1f}%"
+    )
     lines.append("")
     lines.append("## Quality score (composto, 0-1)")
     lines.append("")
-    lines.append(f"- **SQLs corretas (n={report['n_ok']}):** mean={report['quality_mean_ok']:.3f}, std={report['quality_std_ok']:.3f}")
-    fails = report['n_total'] - report['n_ok']
-    lines.append(f"- **SQLs erradas (n={fails}):** mean={report['quality_mean_fail']:.3f}, std={report['quality_std_fail']:.3f}")
-    diff = report['quality_mean_ok'] - report['quality_mean_fail']
+    lines.append(
+        f"- **SQLs corretas (n={report['n_ok']}):** mean={report['quality_mean_ok']:.3f}, std={report['quality_std_ok']:.3f}"
+    )
+    fails = report["n_total"] - report["n_ok"]
+    lines.append(
+        f"- **SQLs erradas (n={fails}):** mean={report['quality_mean_fail']:.3f}, std={report['quality_std_fail']:.3f}"
+    )
+    diff = report["quality_mean_ok"] - report["quality_mean_fail"]
     lines.append(f"- **Diff (ok - fail):** {diff:+.3f}")
     if abs(diff) < 0.05:
         lines.append("  ->Quality NÃO discrimina ok vs fail (diferença < 0.05).")
     elif diff > 0:
-        lines.append("  ->Quality CORRELACIONA com accuracy (SQLs corretas têm maior score).")
+        lines.append(
+            "  ->Quality CORRELACIONA com accuracy (SQLs corretas têm maior score)."
+        )
     else:
-        lines.append("  ->Quality é INVERTIDO (SQLs erradas têm mais qualidade aparente — investigar).")
+        lines.append(
+            "  ->Quality é INVERTIDO (SQLs erradas têm mais qualidade aparente — investigar)."
+        )
     lines.append("")
 
     lines.append("## Por fase")
@@ -290,7 +338,9 @@ def format_summary_md(report: dict) -> str:
     lines.append("| Fase | OK | Fail | Quality OK | Quality Fail |")
     lines.append("|------|---:|-----:|-----------:|-------------:|")
     for phase, d in sorted(report["by_phase"].items()):
-        lines.append(f"| {phase} | {d['n_ok']} | {d['n_fail']} | {d['quality_ok_mean']:.3f} | {d['quality_fail_mean']:.3f} |")
+        lines.append(
+            f"| {phase} | {d['n_ok']} | {d['n_fail']} | {d['quality_ok_mean']:.3f} | {d['quality_fail_mean']:.3f} |"
+        )
     lines.append("")
 
     lines.append("## Por modelo")
@@ -298,36 +348,50 @@ def format_summary_md(report: dict) -> str:
     lines.append("| Modelo | N | Quality mean | Quality std |")
     lines.append("|--------|--:|-------------:|------------:|")
     for model, d in sorted(report["by_model"].items()):
-        lines.append(f"| {model} | {d['n']} | {d['quality_mean']:.3f} | {d['quality_std']:.3f} |")
+        lines.append(
+            f"| {model} | {d['n']} | {d['quality_mean']:.3f} | {d['quality_std']:.3f} |"
+        )
     lines.append("")
 
     lines.append("## Prevalência de componentes (% de SQLs com)")
     lines.append("")
     for k, v in report["component_prevalence"].items():
-        lines.append(f"- **{k}**: {v*100:.1f}%")
+        lines.append(f"- **{k}**: {v * 100:.1f}%")
     lines.append("")
 
     disc = report["discrepancies"]
     lines.append("## Discrepâncias")
     lines.append("")
-    lines.append(f"### High quality mas falhou (quality>=0.85, ok=False): {disc['high_quality_failed_count']}")
+    lines.append(
+        f"### High quality mas falhou (quality>=0.85, ok=False): {disc['high_quality_failed_count']}"
+    )
     lines.append("")
     if disc["high_quality_failed_samples"]:
         for s in disc["high_quality_failed_samples"]:
-            lines.append(f"- {s['phase']} / {s['model']} / {s['question']}: quality={s['quality']}, reason={s['reason']}")
+            lines.append(
+                f"- {s['phase']} / {s['model']} / {s['question']}: quality={s['quality']}, reason={s['reason']}"
+            )
     lines.append("")
-    lines.append(f"### Low quality mas acertou (quality<0.5, ok=True): {disc['low_quality_succeeded_count']}")
+    lines.append(
+        f"### Low quality mas acertou (quality<0.5, ok=True): {disc['low_quality_succeeded_count']}"
+    )
     lines.append("")
     if disc["low_quality_succeeded_samples"]:
         for s in disc["low_quality_succeeded_samples"]:
-            lines.append(f"- {s['phase']} / {s['model']} / {s['question']}: quality={s['quality']}")
+            lines.append(
+                f"- {s['phase']} / {s['model']} / {s['question']}: quality={s['quality']}"
+            )
     return "\n".join(lines)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="M-quality — post-hoc SQL quality")
-    parser.add_argument("--phases", nargs="+", default=None,
-                        help="filter to specific phases (e.g. m9_adult m_strat)")
+    parser.add_argument(
+        "--phases",
+        nargs="+",
+        default=None,
+        help="filter to specific phases (e.g. m9_adult m_strat)",
+    )
     args = parser.parse_args()
 
     print("=== M-quality post-hoc analysis ===\n")

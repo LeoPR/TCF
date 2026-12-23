@@ -76,7 +76,10 @@ def _load_canonical(
 # Synthetic loaders (fixture-based, Pipeline A — legacy compat)
 # ---------------------------------------------------------------------------
 
-def _load_synthetic(name: str, n_orders: int = 100, seed: int = 42) -> tuple[dict, dict]:
+
+def _load_synthetic(
+    name: str, n_orders: int = 100, seed: int = 42
+) -> tuple[dict, dict]:
     """Load synthetic dataset via fixture generators.
 
     Kept for backward compatibility with M1-M8 runners and for ablations
@@ -85,12 +88,15 @@ def _load_synthetic(name: str, n_orders: int = 100, seed: int = 42) -> tuple[dic
     """
     if name == "retail_sales":
         from tests.fixtures.synthetic_v2 import retail_sales
+
         return retail_sales(n_orders=n_orders, seed=seed)
     if name == "medical_consultations":
         from tests.fixtures.synthetic_domains import medical_consultations
+
         return medical_consultations(n_orders=n_orders, seed=seed)
     if name == "financial_transactions":
         from tests.fixtures.synthetic_domains import financial_transactions
+
         return financial_transactions(n_orders=n_orders, seed=seed)
     raise ValueError(f"Unknown synthetic dataset: {name!r}")
 
@@ -98,6 +104,7 @@ def _load_synthetic(name: str, n_orders: int = 100, seed: int = 42) -> tuple[dic
 # ---------------------------------------------------------------------------
 # Unified entry point
 # ---------------------------------------------------------------------------
+
 
 def load_dataset(source: str, **kwargs) -> tuple[dict, dict]:
     """Load dataset from any configured source.
@@ -127,7 +134,9 @@ def load_dataset(source: str, **kwargs) -> tuple[dict, dict]:
         return _load_canonical(name, **kwargs)
     if scheme == "synthetic":
         return _load_synthetic(name, **kwargs)
-    raise ValueError(f"Unknown source scheme: {scheme!r} (expected canonical|synthetic)")
+    raise ValueError(
+        f"Unknown source scheme: {scheme!r} (expected canonical|synthetic)"
+    )
 
 
 __all__ = ["load_dataset", "CANONICAL_PROFILES"]

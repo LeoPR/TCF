@@ -6,6 +6,7 @@ Usage:
   python analyze_results.py --manifest .../manifest.jsonl --compare variant --chi2 model
   python analyze_results.py --manifest .../manifest.jsonl --adequacy --target-delta 5
 """
+
 from __future__ import annotations
 import argparse
 import json
@@ -14,7 +15,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from llm_eval.stats import (
-    wilson_ci, chi2_independence, adequacy_check,
+    wilson_ci,
+    chi2_independence,
+    adequacy_check,
     print_confidence_report,
 )
 
@@ -22,6 +25,7 @@ from llm_eval.stats import (
 # ---------------------------------------------------------------------------
 # Loader
 # ---------------------------------------------------------------------------
+
 
 def load_manifest(path: Path) -> list[dict]:
     seen: set[str] = set()
@@ -43,6 +47,7 @@ def load_manifest(path: Path) -> list[dict]:
 # Comparison table: one dim as rows, another as columns
 # ---------------------------------------------------------------------------
 
+
 def comparison_table(
     records: list[dict],
     row_dim: str,
@@ -55,6 +60,7 @@ def comparison_table(
     Each cell: acc% ±CI_half_width_pp
     """
     from collections import defaultdict
+
     by_rc = defaultdict(list)
     for r in records:
         by_rc[(r.get(row_dim, "?"), r.get(col_dim, "?"))].append(bool(r[ok_field]))
@@ -64,7 +70,7 @@ def comparison_table(
 
     header = f"  {'':22} " + " ".join(f"{str(v)[:14]:>16}" for v in col_vals)
     print(header)
-    print(f"  {'-'*22} " + " ".join(f"{'':->16}" for _ in col_vals))
+    print(f"  {'-' * 22} " + " ".join(f"{'':->16}" for _ in col_vals))
 
     for rv in row_vals:
         row_str = f"  {str(rv)[:22]:<22}"
@@ -77,7 +83,7 @@ def comparison_table(
                 ok = sum(oks)
                 lo, hi = wilson_ci(ok, n, alpha=alpha)
                 half = (hi - lo) / 2 * 100
-                row_str += f"  {ok/n*100:>5.1f}% ±{half:>4.1f}pp"
+                row_str += f"  {ok / n * 100:>5.1f}% ±{half:>4.1f}pp"
         print(row_str)
 
 
@@ -85,12 +91,18 @@ def comparison_table(
 # Quality report
 # ---------------------------------------------------------------------------
 
+
 def quality_report(records: list[dict], group_dim: str = "variant") -> None:
     """Report SQL quality scores by group_dim."""
     from collections import defaultdict
-    sql_records = [r for r in records
-                   if r.get("quality") and isinstance(r["quality"], dict)
-                   and r["quality"].get("quality_score") is not None]
+
+    sql_records = [
+        r
+        for r in records
+        if r.get("quality")
+        and isinstance(r["quality"], dict)
+        and r["quality"].get("quality_score") is not None
+    ]
     if not sql_records:
         print("  No quality scores found in manifest.")
         return
@@ -102,9 +114,13 @@ def quality_report(records: list[dict], group_dim: str = "variant") -> None:
         by_group[r.get(group_dim, "?")].append(q)
 
     print(f"  SQL quality by {group_dim}:")
-    print(f"  {'':18} {'score':>7} {'expl_join':>10} {'on_clause':>10} "
-          f"{'no_star':>8} {'1_col':>7} {'tbl_ok':>7} {'tokens':>7} {'sub':>5}")
-    print(f"  {'-'*18} {'-'*7} {'-'*10} {'-'*10} {'-'*8} {'-'*7} {'-'*7} {'-'*7} {'-'*5}")
+    print(
+        f"  {'':18} {'score':>7} {'expl_join':>10} {'on_clause':>10} "
+        f"{'no_star':>8} {'1_col':>7} {'tbl_ok':>7} {'tokens':>7} {'sub':>5}"
+    )
+    print(
+        f"  {'-' * 18} {'-' * 7} {'-' * 10} {'-' * 10} {'-' * 8} {'-' * 7} {'-' * 7} {'-' * 7} {'-' * 5}"
+    )
 
     for group_val in sorted(by_group.keys()):
         qs = by_group[group_val]
@@ -117,27 +133,33 @@ def quality_report(records: list[dict], group_dim: str = "variant") -> None:
                 return sum(vals) / len(vals) * 100
             return sum(vals) / len(vals)
 
-        print(f"  {str(group_val)[:18]:<18} {avg('quality_score'):>6.3f} "
-              f"{avg('has_explicit_join'):>9.0f}% {avg('join_uses_on'):>9.0f}% "
-              f"{avg('no_select_star'):>7.0f}% {avg('single_result_col'):>6.0f}% "
-              f"{avg('tables_exist'):>6.0f}% {avg('token_count'):>7.1f} "
-              f"{avg('has_subquery'):>4.0f}%")
+        print(
+            f"  {str(group_val)[:18]:<18} {avg('quality_score'):>6.3f} "
+            f"{avg('has_explicit_join'):>9.0f}% {avg('join_uses_on'):>9.0f}% "
+            f"{avg('no_select_star'):>7.0f}% {avg('single_result_col'):>6.0f}% "
+            f"{avg('tables_exist'):>6.0f}% {avg('token_count'):>7.1f} "
+            f"{avg('has_subquery'):>4.0f}%"
+        )
 
 
 # ---------------------------------------------------------------------------
 # Latency / efficiency report
 # ---------------------------------------------------------------------------
 
+
 def performance_report(records: list[dict], group_dim: str = "variant") -> None:
     """Latency and prompt efficiency by group."""
     from collections import defaultdict
+
     by_group: dict[str, list] = defaultdict(list)
     for r in records:
         by_group[r.get(group_dim, "?")].append(r)
 
     print(f"\n  Performance by {group_dim}:")
-    print(f"  {'':18} {'N':>5} {'med_llm_ms':>12} {'med_prompt_c':>13} {'c_per_ok':>10}")
-    print(f"  {'-'*18} {'-'*5} {'-'*12} {'-'*13} {'-'*10}")
+    print(
+        f"  {'':18} {'N':>5} {'med_llm_ms':>12} {'med_prompt_c':>13} {'c_per_ok':>10}"
+    )
+    print(f"  {'-' * 18} {'-' * 5} {'-' * 12} {'-' * 13} {'-' * 10}")
 
     for gv in sorted(by_group.keys()):
         rs = by_group[gv]
@@ -156,27 +178,55 @@ def performance_report(records: list[dict], group_dim: str = "variant") -> None:
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Unified results analyzer with confidence intervals")
+    parser = argparse.ArgumentParser(
+        description="Unified results analyzer with confidence intervals"
+    )
     parser.add_argument("--manifest", required=True, help="Path to manifest.jsonl")
-    parser.add_argument("--primary", default="variant",
-                        help="Primary dimension for segmentation")
-    parser.add_argument("--secondary", nargs="*", default=["model", "domain"],
-                        help="Secondary dimensions for cross-tab")
-    parser.add_argument("--compare", nargs=2, metavar=("ROW_DIM", "COL_DIM"),
-                        help="Show comparison table between two dimensions")
-    parser.add_argument("--chi2", nargs="*", default=[],
-                        help="Dimensions to chi-square test against accuracy")
-    parser.add_argument("--adequacy", action="store_true",
-                        help="Show sample adequacy check")
-    parser.add_argument("--target-delta", type=float, default=5.0,
-                        help="Target detectable delta in pp for adequacy check")
-    parser.add_argument("--quality", action="store_true",
-                        help="Show SQL quality report")
-    parser.add_argument("--perf", action="store_true",
-                        help="Show performance/latency report")
-    parser.add_argument("--filter", nargs=2, action="append", metavar=("FIELD", "VALUE"),
-                        help="Filter records: --filter model qwen3:14b")
+    parser.add_argument(
+        "--primary", default="variant", help="Primary dimension for segmentation"
+    )
+    parser.add_argument(
+        "--secondary",
+        nargs="*",
+        default=["model", "domain"],
+        help="Secondary dimensions for cross-tab",
+    )
+    parser.add_argument(
+        "--compare",
+        nargs=2,
+        metavar=("ROW_DIM", "COL_DIM"),
+        help="Show comparison table between two dimensions",
+    )
+    parser.add_argument(
+        "--chi2",
+        nargs="*",
+        default=[],
+        help="Dimensions to chi-square test against accuracy",
+    )
+    parser.add_argument(
+        "--adequacy", action="store_true", help="Show sample adequacy check"
+    )
+    parser.add_argument(
+        "--target-delta",
+        type=float,
+        default=5.0,
+        help="Target detectable delta in pp for adequacy check",
+    )
+    parser.add_argument(
+        "--quality", action="store_true", help="Show SQL quality report"
+    )
+    parser.add_argument(
+        "--perf", action="store_true", help="Show performance/latency report"
+    )
+    parser.add_argument(
+        "--filter",
+        nargs=2,
+        action="append",
+        metavar=("FIELD", "VALUE"),
+        help="Filter records: --filter model qwen3:14b",
+    )
     args = parser.parse_args()
 
     manifest_path = Path(args.manifest)
@@ -215,7 +265,9 @@ def main() -> None:
         if len(set(r.get(dim, "?") for r in records)) > 1:
             result = chi2_independence(records, dim)
             sig = "SIGNIFICANT" if result["significant"] else "not significant"
-            print(f"\n  Chi-square ({dim}): χ²={result['stat']} p={result['p_value']} ({sig})")
+            print(
+                f"\n  Chi-square ({dim}): χ²={result['stat']} p={result['p_value']} ({sig})"
+            )
 
     # Adequacy check
     if args.adequacy:
@@ -227,12 +279,15 @@ def main() -> None:
         for dim in dims_checked:
             vals = set(r.get(dim, "?") for r in records)
             n_per_cell = total_n // max(len(vals), 1)
-            adq = adequacy_check(n_per_cell, base_acc,
-                                 target_delta=args.target_delta / 100)
+            adq = adequacy_check(
+                n_per_cell, base_acc, target_delta=args.target_delta / 100
+            )
             status = "OK" if adq["adequate"] else "INSUFFICIENT"
-            print(f"  {dim:<18} n/cell={n_per_cell:>4}  "
-                  f"req={adq['required_n']:>4}  "
-                  f"detectable={adq['detectable_delta_pct']:>5.1f}pp  {status}")
+            print(
+                f"  {dim:<18} n/cell={n_per_cell:>4}  "
+                f"req={adq['required_n']:>4}  "
+                f"detectable={adq['detectable_delta_pct']:>5.1f}pp  {status}"
+            )
 
     # Quality
     if args.quality:
