@@ -20,7 +20,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent / "s
 from _paths import data_root  # noqa: E402
 from dataset_reader import is_text  # noqa: E402
 
-from ..pipeline import register_strategy
 
 
 CACHE_DIR_NAME = "shaper-cache"
@@ -106,7 +105,7 @@ def _load_or_compute_scores(
     return scores
 
 
-def _apply(reader, tables, request, trace):
+def apply(reader, tables, request, trace):
     cr = request.compressibility_range
     if cr is None:
         return tables  # passthrough
@@ -149,6 +148,3 @@ def _apply(reader, tables, request, trace):
         )
 
     return result
-
-
-register_strategy("compressibility", _apply)

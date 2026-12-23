@@ -28,7 +28,7 @@ UCI_URL = (
 # Beijing PM2.5 schema — sensor decimals + counters.
 BEIJING_SCHEMA = {
     "beijing_pm25": {
-        "pk": "No",
+        "pk": ["No"],
         "fk": {},
         "missing_value_marker": "NA",
         "columns": {

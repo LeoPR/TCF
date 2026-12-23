@@ -57,6 +57,7 @@ from __future__ import annotations
 import json
 import math
 
+from tcf.composicional.syntax import check_max_length, resolve_max_length
 from tcf.decoder import decode as _decode_col   # L1: decode de 1 coluna (body órfão)
 from tcf.encoder import encode as _encode_col    # L1: encode de 1 coluna (lista -> body)
 
@@ -977,9 +978,10 @@ def _find_stype(schema, path, kind):
 
 
 # ============================================================ decode (L1 + L2 rebuild)
-def decode_hierarchical(tcf_text: str):
+def decode_hierarchical(tcf_text: str, *, max_length: int | None = None):
     """Wire `.8H` → raiz ORIGINAL (P4b/J1): o tipo da raiz é restaurado EXATO; o envelope
     `#V` nunca escapa (canonicidade verificada fail-loud). Dataset → list[dict], como sempre."""
+    max_length = resolve_max_length(max_length)
     if not tcf_text.startswith(MAGIC):
         raise HierarchicalError(f"magic inesperado (esperava {MAGIC})")
     if "\r" in tcf_text:
@@ -1002,29 +1004,31 @@ def decode_hierarchical(tcf_text: str):
                 raise HierarchicalError(f"contagem inválida em #D: {linha!r}")
             if sobra:
                 raise HierarchicalError(f"{len(sobra)} bytes após #D — blob adulterado?")
-            return [dict() for _ in range(int(linha))]
+            total = int(linha)
+            check_max_length(total, max_length)
+            return [dict() for _ in range(total)]
         if kind == "E":                              # {} na raiz (definição)
             if resto[2:] not in ("", "\n"):
                 raise HierarchicalError(f"bytes após #E — blob adulterado? {resto[2:]!r}")
             return {}
         if kind == "O":                              # objeto único (dataset de 1, desembrulhado)
-            recs = _decode_dataset(MAGIC + resto[2:])
+            recs = _decode_dataset(MAGIC + resto[2:], max_length)
             if len(recs) != 1:
                 raise HierarchicalError(
                     f"#O (objeto único) com {len(recs)} registros — blob adulterado?")
             return recs[0]
         if kind == "V":                              # valor via envelope [{"": V}]
-            recs = _decode_dataset(MAGIC + resto[2:])
+            recs = _decode_dataset(MAGIC + resto[2:], max_length)
             if len(recs) != 1 or list(recs[0].keys()) != [""]:
                 raise HierarchicalError(
                     f"#V (envelope) não-canônico ({len(recs)} registro(s)) — blob adulterado?")
             return recs[0][""]
         raise HierarchicalError(
             f"root-kind desconhecido '#{kind}' — versão mais nova ou blob adulterado")
-    return _decode_dataset(tcf_text)
+    return _decode_dataset(tcf_text, max_length)
 
 
-def _decode_dataset(tcf_text: str) -> list:
+def _decode_dataset(tcf_text: str, max_length: int) -> list:
     line1 = tcf_text.split("\n", 1)[0]
     schema, order, nat_cols = _parse_meta(line1[len(MAGIC):])
     if not order:
@@ -1059,12 +1063,22 @@ def _decode_dataset(tcf_text: str) -> list:
             if (path, kind) in nat_cols:                    # nature: decode via wire flat
                 if body:
                     wire = "#TCF.8 :" + nat_cols[(path, kind)] + "\n" + body
-                    raw_vals = _decode_col(wire)            # flat auto-resolve o spec pelo registry
+                    raw_vals = _decode_col(wire, max_length=max_length)            # flat auto-resolve o spec pelo registry
                     cols[(path, kind)] = [_esc_leaf(v) for v in raw_vals]  # re-escapa p/ _dec_scalar
                 else:
                     cols[(path, kind)] = []
             else:
-                cols[(path, kind)] = _decode_col(body) if body else []   # L1: decode de coluna
+                vals = _decode_col(body, max_length=max_length) if body else []
+                if kind.startswith("count"):
+                    # Arrays de objetos vazios podem não ter nenhuma folha.
+                    # Limite a soma por caminho e nível antes de remontar a raiz.
+                    total = 0
+                    for i, value in enumerate(vals):
+                        count = _count(value, path)
+                        total += count
+                        check_max_length(total, max_length)
+                        vals[i] = count
+                cols[(path, kind)] = vals
         except Exception as e:                              # QUALQUER coluna corrompida = fail-loud tipado
             grupo = ("controle" if (kind == "mask" or kind.startswith("count")
                                     or kind.startswith("emask")) else "dado")
@@ -1119,7 +1133,7 @@ def _read_object(children: list, prefix: tuple, cols: dict, cur: dict) -> dict:
 def _read_array(node, p: tuple, lvl: int, cols: dict, cur: dict) -> list:
     """Lê UM valor-array num nível: count → por elemento (emask? + folha/filho/nível interno)."""
     kind, _name, _masked, kids, elem_null, stype = node
-    k = _count(_take(cols, cur, (p, "count" + _sfx(lvl))), p)
+    k = _take(cols, cur, (p, "count" + _sfx(lvl)))
     out = []
     for _ in range(k):
         if elem_null:                                       # P3b: element-mask DESTE nível

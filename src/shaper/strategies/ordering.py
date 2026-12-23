@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import random
 
-from ..pipeline import register_strategy
 
 
-def _apply(reader, tables, request, trace):
+def apply(reader, tables, request, trace):
     order = request.order
 
     if order == "natural":
@@ -59,6 +58,3 @@ def _apply(reader, tables, request, trace):
             result[name] = rows
 
     return result
-
-
-register_strategy("orderer", _apply)

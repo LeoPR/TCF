@@ -101,6 +101,84 @@ class TestShapeRequestValidation:
 # Pipeline — Adult (flat, 1 table)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("volume, expected", [(0, 0), (2, 2), (0.25, 25), (120, 100)])
+@pytest.mark.parametrize("preserve_fk", [False, True])
+def test_strata_volume_and_trace(volume, expected, preserve_fk):
+    """A dominant group and many rare groups exercise rounding and exact volume."""
+    from types import SimpleNamespace
+    from shaper.strategies import fk_preserving, stratify, volume as sampler
+
+    request = ShapeRequest(dataset="example", volume=volume, seed=7, stratify_by="group",
+                           fk_preserving=preserve_fk, fact_table="events")
+    rows = [{"id":i, "group":min(i, 19)} for i in range(100)]
+    reader = SimpleNamespace(metadata={"tables":{"events":{}}})
+    tables = {"events":rows}
+    trace = []
+    for step in (stratify, fk_preserving, sampler):
+        tables = step.apply(reader, tables, request, trace)
+    result = tables["events"]
+    assert len(result) == len({r["id"] for r in result}) == expected
+    assert result == sorted(result, key=lambda r: r["id"])
+    if expected >= 20:
+        assert len({r["group"] for r in result}) == 20
+    assert any(f"n_sample={expected}," in line for line in trace)
+
+
+def test_fk_shared_dimension_and_missing_keys():
+    from types import SimpleNamespace
+    from shaper.strategies.fk_preserving import apply
+
+    reader = SimpleNamespace(metadata={"tables": {
+        "orders": {"fk": {"buyer": "people.id", "seller": "people.id", "sku": "items.id"}},
+        "people": {"fk": {"region": "regions.id"}},
+    }})
+    tables = {
+        "people": [{"id": i, "region": i} for i in range(4)],
+        "orders": [{"buyer": 1, "seller": 2, "sku": 7}],
+        "regions": [{"id": i} for i in range(4)],
+    }
+    trace = []
+    req = ShapeRequest(dataset="example", fk_preserving=True)
+    sample = apply(reader, tables, req, trace)
+    assert sample["people"] == tables["people"][1:3]
+    assert sample["regions"] == tables["regions"][1:3]
+    assert any("items not in tables" in line for line in trace)
+    with pytest.raises(ValueError, match="people.id"):
+        apply(reader, {**tables, "people": tables["people"][:2]}, req, [])
+    with pytest.raises(ValueError, match="fact_table"):
+        apply(reader, tables, ShapeRequest(dataset="example", fact_table="people", fk_preserving=True), [])
+
+
+def test_fk_long_chain_and_cycle():
+    from types import SimpleNamespace
+    from shaper.strategies.fk_preserving import apply
+
+    tables = {str(i): [{"id": 0}, {"id": 1}] for i in reversed(range(13))}
+    meta = {str(i): {"fk": {"id": f"{i+1}.id"}} for i in range(12)}
+    reader = SimpleNamespace(metadata={"tables": meta})
+    req = ShapeRequest(dataset="example", fk_preserving=True, volume=1)
+    sample = apply(reader, tables, req, [])
+    assert len(sample["0"]) == 1
+    assert all(rows == sample["0"] for rows in sample.values())
+    meta["12"] = {"fk": {"id": "0.id"}}
+    with pytest.raises(ValueError, match="cycle"):
+        apply(reader, tables, req, [])
+
+
+def test_join_alias_preserves_label_after_prefix():
+    from types import SimpleNamespace
+    from shaper.strategies.join import _build_flat_sql
+
+    reader = SimpleNamespace(metadata={"tables": {
+        "fact": {"fk": {"l_supplier_key": "suppliers.id", "location_key": "cities.id"}},
+        "suppliers": {"columns": {"name": {"type": "string"}}},
+        "cities": {"columns": {"name": {"type": "string"}}},
+    }})
+    sql = _build_flat_sql(reader, ["fact", "suppliers", "cities"], {})
+    assert 'AS "supplier_name"' in sql and 'AS "location_name"' in sql
+
+
+@pytest.mark.requires_data
 class TestShaperAdult:
     @pytest.fixture(autouse=True)
     def _check_db(self):
@@ -117,22 +195,22 @@ class TestShaperAdult:
 
     def test_volume_absolute(self, shaper):
         r = shaper.apply(ShapeRequest(dataset="adult-census", volume=50))
-        assert r.total_rows == 50
+        assert r.total_rows == r.stats["rows_after"] == 50
+        assert r.stats["rows_before"] == 48842
+        assert any(line.startswith("volume: adult") for line in r.trace)
 
     def test_volume_zero(self, shaper):
         r = shaper.apply(ShapeRequest(dataset="adult-census", volume=0))
         assert r.total_rows == 0
 
-    def test_determinism(self, shaper):
-        req = ShapeRequest(dataset="adult-census", volume=20, order="random", seed=42)
-        r1 = shaper.apply(req)
-        r2 = shaper.apply(req)
-        assert r1.tables["adult"] == r2.tables["adult"]
+    def test_seed_controls_sample(self, shaper):
+        def sample(seed):
+            req = ShapeRequest(dataset="adult-census", volume=20, order="random", seed=seed)
+            return shaper.apply(req).tables["adult"]
 
-    def test_different_seeds_differ(self, shaper):
-        r1 = shaper.apply(ShapeRequest(dataset="adult-census", volume=20, order="random", seed=42))
-        r2 = shaper.apply(ShapeRequest(dataset="adult-census", volume=20, order="random", seed=99))
-        assert r1.tables["adult"] != r2.tables["adult"]
+        first = sample(42)
+        assert first == sample(42)
+        assert first != sample(99)
 
     def test_sorted_order(self, shaper):
         r = shaper.apply(ShapeRequest(dataset="adult-census", volume=10, order="sorted:age"))
@@ -144,25 +222,8 @@ class TestShaperAdult:
         ages = [row["age"] for row in r.tables["adult"]]
         assert ages == sorted(ages, reverse=True)
 
-    def test_trace_not_empty(self, shaper):
-        r = shaper.apply(ShapeRequest(dataset="adult-census", volume=5))
-        assert len(r.trace) >= 3  # request + opened + loaded + strategies
 
-    def test_stats_present(self, shaper):
-        r = shaper.apply(ShapeRequest(dataset="adult-census", volume=100))
-        assert "rows_before" in r.stats
-        assert "rows_after" in r.stats
-        assert r.stats["rows_after"] == 100
-
-    def test_never_more_than_requested(self, shaper):
-        r = shaper.apply(ShapeRequest(dataset="adult-census", volume=50))
-        assert r.total_rows <= 50
-
-
-# ---------------------------------------------------------------------------
-# Pipeline — TPC-H (relational, 8 tables)
-# ---------------------------------------------------------------------------
-
+@pytest.mark.requires_data
 class TestShaperTPCH:
     @pytest.fixture(autouse=True)
     def _check_db(self):
@@ -173,10 +234,22 @@ class TestShaperTPCH:
         assert len(r.table_names) == 8
         assert r.total_rows > 80000
 
-    def test_schema_minimal(self, shaper):
-        r = shaper.apply(ShapeRequest(dataset="tpch-sf001", schema="minimal"))
-        assert r.table_names == ["customer"]
-        assert r.total_rows == 1500
+    def test_schema_minimal(self, shaper, monkeypatch):
+        from shaper.pipeline import DatasetReader
+
+        loaded = []
+        rows = DatasetReader.rows
+
+        def record(reader, table):
+            loaded.append(table)
+            return rows(reader, table)
+
+        monkeypatch.setattr(DatasetReader, "rows", record)
+        result = shaper.apply(ShapeRequest(dataset="tpch-sf001", schema="minimal"))
+        assert loaded == result.table_names == ["customer"]
+        assert result.total_rows == 1500
+        assert result.stats["tables_before"] == 8
+        assert result.stats["rows_before"] > 80000
 
     def test_schema_core(self, shaper):
         r = shaper.apply(ShapeRequest(dataset="tpch-sf001", schema="core"))
@@ -207,6 +280,7 @@ class TestShaperTPCH:
 # Stratification (ticket 19)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_data
 class TestShaperStratify:
     @pytest.fixture(autouse=True)
     def _check_db(self):
@@ -257,6 +331,7 @@ class TestShaperStratify:
 # Compressibility (ticket 20)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_data
 class TestShaperCompressibility:
     @pytest.fixture(autouse=True)
     def _check_db(self):
@@ -269,9 +344,12 @@ class TestShaperCompressibility:
         r_hard = shaper.apply(ShapeRequest(
             dataset="adult-census", compressibility_range=(0.8, 1.0),
         ))
-        # Both should return non-empty results
-        assert r_easy.total_rows > 0
-        assert r_hard.total_rows > 0
+        def avg_score(result):
+            summary, = [t for t in result.trace if "avg_score:" in t]
+            return float(summary.rsplit(" -> ", 1)[1].rstrip(")"))
+        assert 0 < r_easy.total_rows < 48842
+        assert 0 < r_hard.total_rows < 48842
+        assert avg_score(r_easy) < avg_score(r_hard)
 
     def test_full_range_returns_all(self, shaper):
         r = shaper.apply(ShapeRequest(
@@ -285,18 +363,12 @@ class TestShaperCompressibility:
         ))
         assert r.total_rows <= 50
 
-    def test_trace_shows_scores(self, shaper):
-        r = shaper.apply(ShapeRequest(
-            dataset="adult-census", compressibility_range=(0.5, 1.0),
-        ))
-        assert any("compressibility" in t for t in r.trace)
-        assert any("avg_score" in t for t in r.trace)
-
 
 # ---------------------------------------------------------------------------
 # Join level (ticket 21)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_data
 class TestShaperJoin:
     @pytest.fixture(autouse=True)
     def _check_db(self):
@@ -324,7 +396,7 @@ class TestShaperJoin:
         flat_name = r.table_names[0]
         cols = list(r.tables[flat_name][0].keys())
         # Should have a resolved customer name column
-        assert any("c_name" in c for c in cols)
+        assert "custkey_c_name" in cols
 
     def test_flat_single_table_passthrough(self, shaper):
         r = shaper.apply(ShapeRequest(
@@ -352,6 +424,7 @@ class TestShaperJoin:
 # Combined / edge cases (ticket 22)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_data
 class TestShaperCombined:
     @pytest.fixture(autouse=True)
     def _check_db(self):

@@ -202,22 +202,26 @@ sai `#TCF.8b` (**single-col tipado**, não `.8H`), e `{"a": ["x", None]}` sai `#
 - **`schema`**: reverse da pré-tx out-of-band (ADR-0015), mesmas formas do encode (incluindo a
   sobrecarga escalar em wire de UMA coluna; em 2+ o escalar é recusado ensinando); o header é
   autoritativo. O schema é **incremental**: só toca o que nomeia.
-- **`max_length`**: **teto de descompressão**. Nome e a convenção `0 == sem teto` vêm do
-  `zlib`/`bz2`/`lzma`. Unidade = **elementos** decodificados (não bytes: é o que a expansão
-  aloca), **por coluna**. `None` → default `10_000_000`.
+- **`max_length`** limita o número de elementos por coluna materializada. Vale para
+  colunas simples, tabelas, registros e estruturas hierárquicas, inclusive colunas
+  de controle. Em arrays aninhados, cada nível de um caminho conta os elementos
+  de todas as linhas juntos. Duas listas de comprimento 2 no mesmo campo consomem
+  quatro posições nesse nível.
+- `None` usa o padrão de 10 milhões de elementos. Um inteiro positivo define o teto.
+  Zero desativa a verificação. Negativos, booleanos, outros tipos e excesso de
+  elementos geram `ValueError`. Uma entrada legítima também pode exceder o teto.
+  A chamada falha sem entregar um resultado parcial.
 
-  Existe porque `*N|` é um repetidor: sem teto, um wire de 15 B pede 1e9 elementos (~8 GB).
-  Wire produzido pelo `encode` **nunca** encosta no teto: só entrada corrompida ou hostil.
-  Estourar é **fail-loud** (um warning sairia depois da alocação, tarde demais); a mensagem
-  nomeia o parâmetro a subir.
-
-  <!-- doctest: skip -->
   ```python
-  decode(wire)                          # teto default
-  decode(wire, max_length=50_000_000)   # afrouxa
-  decode(wire, max_length=0)            # sem teto (convenção zlib)
-  decode(wire, max_length=10_000)       # aperta, p/ entrada não-confiável
+  from tcf import decode, encode
+
+  rows = [{"id": 1}, {"id": 2}]
+  assert decode(encode(rows), max_length=2) == rows
   ```
 
-  O default é generoso para nunca barrar wire legítimo, logo corta o **catastrófico**, não o
-  **caro**: 13 B ainda produzem 10M elementos. Quem processa entrada hostil deve apertar.
+  A convenção de zero segue [zlib no Python](https://docs.python.org/3/library/zlib.html#zlib.Decompress.decompress),
+  que limita bytes por chamada. O [RFC 8878 do Zstandard](https://www.rfc-editor.org/rfc/rfc8878.html#section-3.1.1.1.2)
+  permite recusar janelas de memória excessivas. No TCF, o teto de elementos deixa
+  de fora o tamanho das strings, o total de colunas e o consumo agregado de memória.
+  Ao receber dados externos, limite também o tamanho da entrada e os recursos do processo.
+  `view()` não recebe esse parâmetro.

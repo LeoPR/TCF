@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import os
 
+from tcf.composicional.syntax import check_max_length, resolve_max_length
 from tcf.multi.dict_v2b import _decode_v2b, _v2b_encode
 from tcf.multi.parallel import (
     _encode_columns_parallel,
@@ -683,7 +684,7 @@ def _encode_multi(
 
 
 def _decode_multi_impl(
-    tcf_text: str,
+    tcf_text: str, *, max_length: int | None = None, allow_split: bool = True,
 ) -> tuple[dict[str, list[str]], dict[str, str], dict[str, str]]:
     """Parse + decode multi-col, SEM aplicar natures.
 
@@ -766,13 +767,17 @@ def _decode_multi_impl(
         if mode == "raw":
             # V2-A: fonte única `_decode_raw_body` (dedup C0 D3 — a view
             # consome a mesma função; paridade por construção).
-            result[col] = _decode_raw_body(body_bytes)
+            result[col] = _decode_raw_body(body_bytes, max_length=max_length)
         elif mode == "dict":
-            result[col] = _decode_v2b(body_bytes)  # V2-B (ADR-0025)
+            result[col] = _decode_v2b(body_bytes, max_length=max_length)  # V2-B (ADR-0025)
         elif mode == "split":
-            result[col] = _decode_struct_split(body_bytes)  # ADR-0026
+            # Os campos do template são dígitos puros. Um segundo split
+            # não é emitido e permitiria recursão de profundidade arbitrária.
+            if not allow_split:
+                raise ValueError("slot split aninhado em campo de digitos")
+            result[col] = _decode_struct_split(body_bytes, max_length=max_length)  # ADR-0026
         else:
-            result[col] = _decode_column(body_bytes.decode("utf-8"))
+            result[col] = _decode_column(body_bytes.decode("utf-8"), max_length=max_length)
         if nat_id is not None:
             nature_ids[col] = nat_id
         if tipo is not None:
@@ -815,12 +820,11 @@ def _decode_multi_impl(
     return result, nature_ids, casts_adiados
 
 
-def _decode_multi(tcf_text: str) -> dict[str, list[str]]:
-    """Wrapper compat: decode multi-col retornando so' o dict (natures NAO
-    aplicadas). Usado por `split.py` na recursao de sub-tabela (que nunca tem
-    nature) e re-exportado. `decode()` usa `_decode_multi_impl` pra aplicar as
-    natures do header com a precedencia correta."""
-    result, _ids, casts_adiados = _decode_multi_impl(tcf_text)
+def _decode_multi(tcf_text: str, *, max_length=None, allow_split=True) -> dict[str, list[str]]:
+    """Reconstrói a subtabela de campos sem aplicar naturezas."""
+    result, _ids, casts_adiados = _decode_multi_impl(
+        tcf_text, max_length=max_length, allow_split=allow_split
+    )
     if casts_adiados:
         # Este wrapper NAO aplica nature, entao um cast adiado ficaria pendente pra
         # sempre e a coluna voltaria como grafia da nature. A sub-tabela do `split` nunca
@@ -880,11 +884,14 @@ def _stringify_checked(values, col_name: str | None = None) -> list[str]:
     return out
 
 
-def _decode_raw_body(body_bytes: bytes) -> list[str]:
+def _decode_raw_body(body_bytes: bytes, *, max_length=None) -> list[str]:
     """Body raw (V2-A `!`) -> valores — FONTE ÚNICA decode+view (dedup C0,
     T-CODE-CORE-CONSOLIDATE D3; paridade por CONSTRUÇÃO, mesmo padrão do
     _parse_meta). Split exato por LF: _fallback_safe garantiu no encode que
     nenhum valor tem '\\n' embutido (sem LF terminal — body é join puro)."""
+    limite = resolve_max_length(max_length)
+    if limite and len(body_bytes) >= limite:
+        check_max_length(body_bytes.count(b"\n") + 1, limite)
     return body_bytes.decode("utf-8").split("\n")
 
 

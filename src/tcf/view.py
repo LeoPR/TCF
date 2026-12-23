@@ -72,49 +72,16 @@ def _n_declarado(cabecalho: bytes):
 
 
 def _n_somado(corpo: bytes) -> int:
-    """Soma os contadores declarados de um corpo core.
+    """Conta as linhas com a mesma regra usada antes da expansão do HCC."""
+    from tcf.composicional.hcc_seqrle import _linhas_declaradas
 
-    Cada linha ou abre com um contador (`*N|`, valendo N linhas) ou é uma linha
-    solta (valendo 1). O aninhamento `*N+d|*M|` vale N*M.
-
-    Quem lê o contador é `_contador_declarado`, de `composicional/hcc_seqrle.py`, e
-    é de propósito: a primeira versão daqui usava um regex próprio,
-    `^\\*(\\d+)([+~]\\d+)?\\|`, que **não casa o multi-delta** `*29+0,1|` emitido em
-    qualquer coluna de data ou datetime. O efeito era mudo e grave: numa coluna de
-    1000 datas ISO o `view` respondia 63, e como `select` itera `range(self.nrows)`,
-    a tabela voltava truncada sem erro nenhum. Duas grafias do mesmo marcador, dois
-    leitores, e o mais novo estava errado. Fonte única resolve a classe inteira.
-    """
-    from tcf.composicional.hcc_seqrle import _contador_declarado
-
-    # A ordem destas três linhas é o contrato, e ela já foi errada duas vezes.
-    #
-    # Corpo AUSENTE (`b""`) é zero linha. Corpo `b"\n"` é UMA linha, vazia. Os dois viram
-    # `b""` depois de tirar o terminador, então a distinção tem de ser feita ANTES: por
-    # isso o `if not corpo` de cima, e não só o de baixo. Sem ele, `view(encode([""]))`
-    # contava 0 sobre uma tabela que o `decode` lê com uma linha, e `select()` devolvia
-    # `[]` porque itera `range(nrows)`.
-    #
-    # E tirar UM `\n`, não todos: `rstrip` comeria também uma última linha legitimamente
-    # vazia, e em `b"a\n\n"` (os valores `"a"` e `""`) a contagem saía 1 em vez de 2.
+    # Corpo ausente e uma linha vazia diferem pelo LF estrutural.
     if not corpo:
-        return 0  # corpo ausente: nenhuma linha
-    if corpo.endswith(b"\n"):
-        corpo = corpo[:-1]  # o terminador do wire, e só ele
-    if not corpo:
-        return 1  # sobrou nada: era UMA linha vazia
-    total = 0
-    for bruta in corpo.split(b"\n"):
-        linha = bruta.decode("utf-8", "surrogateescape")
-        n = _contador_declarado(linha)
-        if not n:
-            total += 1
-            continue
-        # aninhado `*N+d|*M|`: o segundo contador multiplica o primeiro
-        resto = linha[linha.find("|") + 1 :]
-        m = _contador_declarado(resto)
-        total += n * m if m else n
-    return total
+        return 0
+    return sum(
+        _linhas_declaradas(raw.decode("utf-8", "surrogateescape"))
+        for raw in corpo.removesuffix(b"\n").split(b"\n")
+    )
 
 
 _PY_DO_TIPO = {"n": (int, float), "b": (bool,), "s": (str,)}

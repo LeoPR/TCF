@@ -72,11 +72,13 @@ def _struct_split_encode(values: list[str], *, cfg: PipelineConfig,
     return str(len(tmpl_blob)).encode() + b"\n" + tmpl_blob + sub_bytes
 
 
-def _decode_struct_split(body_bytes: bytes) -> list[str]:
+def _decode_struct_split(body_bytes: bytes, *, max_length=None) -> list[str]:
     """Decoda slot split estrutural: template + sub-table de campos -> valores."""
     from tcf.multi.core import _decode_multi  # lazy: quebra ciclo core<->split
 
     nl = body_bytes.find(b"\n")
+    if nl < 1 or not body_bytes[:nl].isdigit():
+        raise ValueError("slot split corrompido: tamanho de template invalido")
     ntmpl = int(body_bytes[:nl])
     start = nl + 1
     if start + ntmpl > len(body_bytes):
@@ -91,12 +93,19 @@ def _decode_struct_split(body_bytes: bytes) -> list[str]:
     i = 0
     while i < len(tmpl_blob):
         c = tmpl_blob.find(b":", i)
-        L = int(tmpl_blob[i:c])
-        i = c + 1
-        parts.append(tmpl_blob[i:i + L].decode("utf-8"))
-        i += L
+        if c <= i or not tmpl_blob[i:c].isdigit():
+            raise ValueError("slot split corrompido: tamanho de trecho invalido")
+        end = c + 1 + int(tmpl_blob[i:c])
+        if end > len(tmpl_blob):
+            raise ValueError("slot split corrompido: trecho excede o template")
+        parts.append(tmpl_blob[c + 1:end].decode("utf-8"))
+        i = end  # inclusive um trecho vazio consome o tamanho e o separador
     nf = len(parts) - 1
-    ftable = _decode_multi(sub.decode("utf-8"))
+    if nf < 2:
+        raise ValueError("slot split corrompido: faltam campos de digitos")
+    ftable = _decode_multi(sub.decode("utf-8"), max_length=max_length, allow_split=False)
+    if len(ftable) != nf or any(f"c{k}" not in ftable for k in range(nf)):
+        raise ValueError("slot split corrompido: campos divergem do template")
     fields = [ftable[f"c{k}"] for k in range(nf)]
     nrows = len(fields[0]) if fields else 0
     out = []

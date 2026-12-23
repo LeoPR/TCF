@@ -13,10 +13,17 @@ from __future__ import annotations
 
 import random
 
-from ..pipeline import register_strategy
 
 
-def _apply(reader, tables, request, trace):
+def target_rows(total, volume):
+    if volume is None:
+        return total
+    if isinstance(volume, float):
+        return round(total * volume)
+    return min(total, volume)
+
+
+def apply(reader, tables, request, trace):
     # Skip when FK-preserving strategy is active — it handles volume with integrity
     if getattr(request, "fk_preserving", False):
         trace.append("volume: SKIP (fk_preserving active, handled by fk_preserving strategy)")
@@ -32,10 +39,11 @@ def _apply(reader, tables, request, trace):
     for name, rows in tables.items():
         n_total = len(rows)
 
-        if isinstance(vol, float):
-            n_target = max(0, int(round(n_total * vol)))
-        else:
-            n_target = max(0, int(vol))
+        # Stratification already applied the requested fraction to this table.
+        if rows and request.stratify_by is not None and request.stratify_by in rows[0]:
+            result[name] = rows
+            continue
+        n_target = target_rows(n_total, vol)
 
         if n_target == 0:
             trace.append(f"volume: {name} -> 0 rows (WARNING: empty)")
@@ -54,6 +62,3 @@ def _apply(reader, tables, request, trace):
         trace.append(f"volume: {name} -> {n_target} of {n_total} rows (seed={request.seed})")
 
     return result
-
-
-register_strategy("volume_sampler", _apply)

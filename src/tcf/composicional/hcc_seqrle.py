@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from tcf.composicional.syntax import (
     M8AVirtualRefsSyntax,
-    estouro_max_length,
+    check_max_length,
     resolve_max_length,
     split_lf_body,
 )
@@ -57,6 +57,17 @@ def _contador_declarado(linha: str) -> int:
     while i < len(head) and head[i].isdigit():
         i += 1
     return int(head[:i]) if i else 0
+
+
+def _linhas_declaradas(linha: str) -> int:
+    """Uma sequência de N linhas com RLE interno de M itens representa N × M."""
+    n = _contador_declarado(linha)
+    if not n:
+        return 1
+    bar = linha.find("|")
+    if linha[bar + 1 : bar + 2] == "*" and not linha[1:bar].isdigit():
+        n *= _contador_declarado(linha[bar + 1 :]) or 1
+    return n
 
 
 def _digito_ascii(c: str) -> bool:
@@ -641,36 +652,27 @@ class HCCSeqRLE(M8AVirtualRefsSyntax):
         return corpo
 
     def decode(self, tcf_text, max_length=None):
-        expanded_lines = []
-        # TETO tambem AQUI, nao so' no core: o seq-RLE expande `*N+d|` ANTES do
-        # super().decode(), entao um `*99999999+1|x` estouraria a memoria antes de
-        # qualquer guard la' embaixo. Pre-checa o contador SEM materializar.
         limite = resolve_max_length(max_length)
-        # Contrato LF-only: FONTE ÚNICA em split_lf_body (BUG-14 + dedup C0 —
-        # o fix vivia duplicado aqui e no decode do syntax; ver
-        # T-CODE-CORE-CONSOLIDATE D1).
-        raw_lines = split_lf_body(tcf_text)
+        lines = split_lf_body(tcf_text, limite)
+        # Um corpo avulso vazio representa a linha vazia sem terminador.
+        return self._decode_lines(self._expand_lines(lines or [""], limite), limite)
 
-        for raw in raw_lines:
-            # NAO strip: expand_seq_marker preserva o whitespace do template
-            # (`linha[bar+1:]`). O `raw.strip()` antigo comia o whitespace final do
-            # valor no template -> RT FAIL em trailing-space + seq-RLE
-            # (T-CODE-RT-EDGES bug 1; mesma classe do fix "NAO strip" de 2026-05-18 no
-            # decode do syntax.py, que o wrapper seq-RLE reintroduziu).
-            # Markers comecam com '*' na posicao 0 (compact_body nunca poe leading
-            # whitespace); linha vazia/whitespace-only/nao-marker -> expand=None -> raw.
-            # `startswith` inline ANTES da chamada: este laco e' caminho quente (roda por
-            # linha em todo decode) e so' marcador comeca com '*' — evita call por linha.
-            if limite and raw[:1] == "*":
-                pedido = _contador_declarado(raw)
-                if pedido and len(expanded_lines) + pedido > limite:
-                    raise ValueError(
-                        estouro_max_length(len(expanded_lines) + pedido, limite)
-                    )
+    @staticmethod
+    def _expand_lines(lines, limite):
+        total = 0
+        for raw in lines:
+            if not raw.startswith("*"):
+                total += 1
+                yield raw
+                continue
+
+            # Conte também o RLE das linhas anteriores e do próprio template.
+            # A expansão de deltas deve respeitar o teto antes de gerar valores.
+            if limite:
+                total += _linhas_declaradas(raw)
+                check_max_length(total, limite)
             expanded = expand_seq_marker(raw)
-            if expanded is not None:
-                expanded_lines.extend(expanded)
+            if expanded is None:
+                yield raw
             else:
-                expanded_lines.append(raw)
-        expanded_text = "\n".join(expanded_lines) + "\n"
-        return super().decode(expanded_text, max_length=max_length)
+                yield from expanded

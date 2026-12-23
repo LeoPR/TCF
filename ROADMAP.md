@@ -203,8 +203,10 @@ rege os limites de CPU e o [ADR-0018](docs/adr/0018-v2-format-roadmap.md) rege a
 
 **Critérios de saída propostos para a 1.0**
 
-- [ ] Resolver as falhas de integridade e término do leitor com contraprovas, incluindo
-  equivalência de `view` com os dados originais e limites de expansão documentados.
+- [x] Aplicar o [limite por coluna](docs/reference/api.md) em todas as rotas de
+  `decode`, com [testes de fronteira](tests/test_decode_max_length.py).
+- [ ] Avaliar a [expansão acumulada](tickets/T-FMT-META-STRICT.md) entre colunas e
+  fragmentos. Conferir término e equivalência de `view` também em entradas truncadas.
 - [ ] Registrar a decisão sobre `quick`, o custo das alternativas e os regimes em que
   cada uma é indicada. Uma hipótese refutada também encerra a avaliação.
 - [ ] Conferir a especificação contra vetores de leitura e escrita, inclusive tipos,

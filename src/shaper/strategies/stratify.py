@@ -1,127 +1,78 @@
-"""Stratification strategy — proportional allocation by group.
-
-Per-table stratified sampling: distributes `volume` proportionally across
-distinct values of `stratify_by` column, preserving the original population
-distribution ("general representativeness").
-
-Min 1 row per group when budget allows (preserves categorical coverage).
-
-When `fk_preserving=True`, stratification is delegated to fk_preserving
-strategy (applied to fact table; dims filtered by FK afterwards).
-"""
+"""Proportional stratified sampling of complete rows, shared with FK sampling."""
 
 from __future__ import annotations
 
+import heapq
 import json
 import random
 from collections import defaultdict
-from typing import Any
 
-from ..pipeline import register_strategy
 from .._stratify_metrics import compute_stratification_metrics, format_metrics_summary
+from .volume import target_rows
 
 
-def _apply(reader, tables, request, trace):
-    col = request.stratify_by
-    if col is None:
-        return tables  # passthrough
+def _allocate(sizes, target):
+    """Round quotas to an exact total with one per stratum when feasible."""
+    total = sum(sizes)
+    minimum = int(target >= len(sizes))
+    quotas = [target * n for n in sizes]
+    allocations = [max(minimum, q // total) for q in quotas]
+    diff = target - sum(allocations)
+    if not diff:
+        return allocations
 
-    # When fk_preserving is active, stratification is handled there
-    # (applied to fact table; dims are filtered by FK afterwards).
-    # Running stratify here would duplicate sampling.
-    if getattr(request, "fk_preserving", False):
-        trace.append(
-            f"stratify: SKIP (fk_preserving active, stratify_by='{col}' "
-            f"will be applied to fact table)"
-        )
+    # Correct the largest rounding error first. A dominant group may need to
+    # give up several seats to cover rare groups. Ties follow stable key order.
+    step = 1 if diff > 0 else -1
+    bounds = sizes if step > 0 else [minimum] * len(sizes)
+    heap = [
+        (step * (count * total - quotas[i]), i)
+        for i, count in enumerate(allocations)
+        if count != bounds[i]
+    ]
+    heapq.heapify(heap)
+    for _ in range(abs(diff)):
+        error, i = heapq.heappop(heap)
+        allocations[i] += step
+        if allocations[i] != bounds[i]:
+            heapq.heappush(heap, (error + total, i))
+    return allocations
+
+
+def sample_indices(rows, column, size, seed, trace, table):
+    """Keep row order until the ordering stage. Report the actual selection."""
+    groups = defaultdict(list)
+    for i, row in enumerate(rows):
+        groups[row[column]].append(i)
+    keys = sorted(groups, key=lambda k: (k is None, str(k)))
+    counts = {k: len(groups[k]) for k in keys}
+    targets = _allocate(list(counts.values()), size)
+    rng = random.Random(seed)
+    indices = []
+    for key, n in zip(keys, targets):
+        pool = groups[key]
+        indices.extend(pool if n == len(pool) else rng.sample(pool, n))
+    indices.sort()
+    trace.append(f"stratify: {table} by '{column}' PROPORTIONAL ({len(keys)} groups, {len(indices)}/{len(rows)})")
+    metrics = compute_stratification_metrics(counts, dict(zip(keys, targets)))
+    trace.append(f"stratify_metrics: {format_metrics_summary(metrics)}")
+    trace.append(f"METRICS_JSON: {json.dumps({'stratify_by': column, 'table': table, **metrics})}")
+    return indices
+
+
+def apply(reader, tables, request, trace):
+    column = request.stratify_by
+    if column is None or request.fk_preserving:
         return tables
 
-    result = {}
+    result = dict(tables)
     for name, rows in tables.items():
         if not rows:
-            result[name] = rows
             continue
-
-        if col not in rows[0]:
-            trace.append(f"stratify: WARNING column '{col}' not in {name}, skipping")
-            result[name] = rows
+        if column not in rows[0]:
+            trace.append(f"stratify: WARNING column '{column}' not in {name}, skipping")
             continue
-
-        # Group rows by column value
-        groups: dict[Any, list[dict]] = defaultdict(list)
-        for row in rows:
-            groups[row[col]].append(row)
-
-        n_groups = len(groups)
-        n_total = len(rows)
-
-        # Determine target per group
-        vol = request.volume
-        if vol is None:
-            # No volume limit — return all, grouped
-            sampled = []
-            for key in sorted(groups.keys(), key=lambda k: (k is None, str(k))):
-                sampled.extend(groups[key])
-            result[name] = sampled
-            trace.append(f"stratify: {name} by '{col}' ({n_groups} groups, all rows)")
-            continue
-
-        if isinstance(vol, float):
-            n_target = max(1, int(round(n_total * vol)))
-        else:
-            n_target = max(1, int(vol))
-
-        # Proportional allocation (Neyman-style) with min-1 per group
-        sorted_keys = sorted(groups.keys(), key=lambda k: (k is None, str(k)))
-        targets: dict = {}
-        for key in sorted_keys:
-            pop = len(groups[key])
-            share = round(n_target * pop / n_total)
-            if share == 0 and pop > 0:
-                share = 1
-            targets[key] = min(share, pop)
-
-        # Adjust to match n_target (rounding may produce ±k off)
-        diff = n_target - sum(targets.values())
-        if diff != 0:
-            keys_by_pop = sorted(sorted_keys, key=lambda k: -len(groups[k]))
-            i = 0
-            while diff != 0 and i < len(keys_by_pop) * 2:
-                k = keys_by_pop[i % len(keys_by_pop)]
-                if diff > 0 and targets[k] < len(groups[k]):
-                    targets[k] += 1
-                    diff -= 1
-                elif diff < 0 and targets[k] > 1:
-                    targets[k] -= 1
-                    diff += 1
-                i += 1
-
-        rng = random.Random(request.seed)
-        sampled = []
-        for key in sorted_keys:
-            group_rows = groups[key]
-            n_take = targets[key]
-            if n_take >= len(group_rows):
-                sampled.extend(group_rows)
-            else:
-                indices = sorted(rng.sample(range(len(group_rows)), n_take))
-                sampled.extend(group_rows[i] for i in indices)
-
-        result[name] = sampled
-        summary = ", ".join(f"{k}:{targets[k]}/{len(groups[k])}" for k in sorted_keys)
-        trace.append(
-            f"stratify: {name} by '{col}' PROPORTIONAL "
-            f"({n_groups} groups, {len(sampled)}/{n_total}): {summary}"
-        )
-
-        # Representativeness metrics
-        pop_counts = {k: len(groups[k]) for k in sorted_keys}
-        sample_counts = {k: targets[k] for k in sorted_keys}
-        metrics = compute_stratification_metrics(pop_counts, sample_counts)
-        trace.append(f"stratify_metrics: {format_metrics_summary(metrics)}")
-        trace.append(f"METRICS_JSON: {json.dumps({'stratify_by': col, 'table': name, **metrics})}")
-
+        size = target_rows(len(rows), request.volume)
+        indices = sample_indices(rows, column, size, request.seed, trace, name)
+        result[name] = [rows[i] for i in indices]
     return result
-
-
-register_strategy("stratify", _apply)

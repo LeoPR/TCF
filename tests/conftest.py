@@ -22,16 +22,3 @@ import os
 # ADR-0017 #3: determinismo reproducivel pra suite de regressao byte-canonical.
 # setdefault preserva override explicito do usuario; default = 0.
 os.environ.setdefault("PYTHONHASHSEED", "0")
-
-import pytest
-
-
-def pytest_collection_modifyitems(config, items):
-    """Auto-marca tests que dependem de SQLite hubs externos."""
-    requires_data_marker = pytest.mark.requires_data
-    for item in items:
-        # Convencao: tests em test_shaper precisam SQLite
-        # (test_shaper ja' tem _needs_db helper interno que skipa, mas
-        # marker permite filter via -m "not requires_data" em CI)
-        if "test_shaper" in item.nodeid:
-            item.add_marker(requires_data_marker)

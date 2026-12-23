@@ -10,7 +10,6 @@ Uses metadata.json FK declarations to build JOIN SQL automatically.
 from __future__ import annotations
 
 
-from ..pipeline import register_strategy
 
 
 def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
@@ -39,7 +38,6 @@ def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
         return None  # no FKs to join on
 
     # Build JOIN chain
-    joined = {fact}
     joins = []
     select_cols = []
 
@@ -72,7 +70,9 @@ def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
             continue
 
         # Use FK column name without prefix as alias
-        alias = fk_col.replace("_key", "").lstrip("lops_")
+        alias = fk_col.removesuffix("_key")
+        if alias.startswith(("l_", "o_", "p_", "s_", "c_", "ps_")):
+            alias = alias.partition("_")[2]
         if not alias:
             alias = ref_table
 
@@ -80,7 +80,6 @@ def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
             f'LEFT JOIN "{ref_table}" ON "{fact}"."{fk_col}" = "{ref_table}"."{ref_col}"'
         )
         select_cols.append(f'"{ref_table}"."{label_col}" AS "{alias}_{label_col}"')
-        joined.add(ref_table)
 
     if not joins:
         return None
@@ -89,7 +88,7 @@ def _build_flat_sql(reader, table_names: list[str], tables: dict) -> str | None:
     return sql
 
 
-def _apply(reader, tables, request, trace):
+def apply(reader, tables, request, trace):
     if request.join_level == "normalized":
         trace.append("join: normalized (tables stay separate)")
         return tables
@@ -135,6 +134,3 @@ def _apply(reader, tables, request, trace):
     except Exception as e:
         trace.append(f"join: ERROR building flat table: {e}")
         return tables
-
-
-register_strategy("join_resolver", _apply)

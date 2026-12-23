@@ -11,7 +11,6 @@ Named levels per dataset:
 from __future__ import annotations
 
 
-from ..pipeline import register_strategy
 
 # Per-dataset schema level definitions.
 # Each level maps to a list of table names.
@@ -32,7 +31,7 @@ SCHEMA_LEVELS: dict[str, dict[str, list[str]]] = {
 }
 
 
-def _apply(reader, tables, request, trace):
+def select_tables(tables: list[str], request, trace) -> list[str]:
     schema = request.schema
 
     if isinstance(schema, list):
@@ -51,18 +50,15 @@ def _apply(reader, tables, request, trace):
         keep = set(dataset_levels[schema])
         trace.append(f"schema: level={schema} -> tables={sorted(keep)}")
 
-    filtered = {name: rows for name, rows in tables.items() if name in keep}
+    filtered = [name for name in tables if name in keep]
 
     # Warn about requested tables not found
-    missing = keep - set(tables.keys())
+    missing = keep - set(tables)
     if missing:
         trace.append(f"schema: WARNING tables not found: {sorted(missing)}")
 
-    removed = set(tables.keys()) - keep
+    removed = set(tables) - keep
     if removed:
         trace.append(f"schema: removed tables: {sorted(removed)}")
 
     return filtered
-
-
-register_strategy("schema_filter", _apply)

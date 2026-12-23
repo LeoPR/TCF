@@ -33,14 +33,10 @@ from shaper import ShapeRequest, Shaper  # noqa: E402
 from shaper._stratify_metrics import compute_stratification_metrics  # noqa: E402
 from dataset_reader import DatasetReader  # noqa: E402
 
-# IMPORTANTE: carregar o registry COMPLETO de strategies ANTES de importar
-# qualquer modulo de strategy individual. `_load_builtin_strategies` faz
-# early-return se o registry ja' estiver nao-vazio; importar so' schema.py
-# aqui registraria APENAS schema e silenciaria join/stratify/volume/etc.
-# (fragilidade do lazy-load — anotada em T-SHAPER-CODE-HARDENING A5).
-from shaper.pipeline import _load_builtin_strategies as _load_strats  # noqa: E402
-_load_strats()
 from shaper.strategies.schema import SCHEMA_LEVELS  # noqa: E402
+
+
+pytestmark = pytest.mark.requires_data
 
 
 def _needs_db(name: str):
@@ -78,10 +74,16 @@ class TestP1_FKPreservingIntegrity:
                 if parent in result.tables:
                     yield child, fk_col, parent, pk_col
 
-    def test_no_orphans(self, shaper):
-        r = shaper.apply(ShapeRequest(
-            dataset="tpch-sf001", schema="chain",
-            volume=100, fk_preserving=True, seed=42))
+    @pytest.mark.parametrize("schema", ["chain", "full"])
+    def test_sampled_relations(self, shaper, schema):
+        req = ShapeRequest(dataset="tpch-sf001", schema=schema,
+                           volume=100, fk_preserving=True, seed=42)
+        r = shaper.apply(req)
+        assert len(r.tables["lineitem"]) == 100
+        assert r.tables == shaper.apply(req).tables
+        full = shaper.apply(ShapeRequest(dataset="tpch-sf001", schema=schema))
+        for name, rows in r.tables.items():
+            assert 0 < len(rows) <= len(full.tables[name])
         edges = list(self._fk_edges_in_scope(r))
         assert edges, "esperava >=1 aresta FK in-scope em schema=chain"
         for child, fk_col, parent, pk_col in edges:
@@ -93,30 +95,6 @@ class TestP1_FKPreservingIntegrity:
                 f"FK orfa {child}.{fk_col} -> {parent}.{pk_col}: "
                 f"{len(orphans)} valores sem PK correspondente no parent filtrado"
             )
-
-    def test_no_amplification(self, shaper):
-        full = shaper.apply(ShapeRequest(dataset="tpch-sf001", schema="chain"))
-        samp = shaper.apply(ShapeRequest(
-            dataset="tpch-sf001", schema="chain",
-            volume=100, fk_preserving=True, seed=42))
-        for t in samp.tables:
-            assert len(samp.tables[t]) <= len(full.tables[t]), (
-                f"{t} amplificou: {len(samp.tables[t])} > {len(full.tables[t])}"
-            )
-
-    def test_fact_respects_volume(self, shaper):
-        # fact em chain = lineitem (mais FKs); amostra <= volume
-        r = shaper.apply(ShapeRequest(
-            dataset="tpch-sf001", schema="chain",
-            volume=100, fk_preserving=True, seed=42))
-        assert len(r.tables["lineitem"]) <= 100
-
-    def test_determinism(self, shaper):
-        req = ShapeRequest(dataset="tpch-sf001", schema="chain",
-                           volume=100, fk_preserving=True, seed=42)
-        r1 = shaper.apply(req)
-        r2 = shaper.apply(req)
-        assert r1.table_row_counts() == r2.table_row_counts()
 
 
 # ---------------------------------------------------------------------------

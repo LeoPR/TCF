@@ -5,7 +5,7 @@ no código partindo de um baseline sabidamente verde. Este script roda a popula�
 cada tabela de cada hub pelo pipeline flat (encode→decode) e afirma RT byte-exato.
 
 NÃO publica blob (dados reais efêmeros; só métrica). Complementa bench_evidencia_f4.py (amostral).
-Hubs sem .db são pulados com nota (ex.: beijing-pm25 = bug de metadata pk:"No").
+Hubs sem .db são pulados com nota.
 
 Saída: experiments/results/evidencia-0.8/f4/RESULT-SCALE.md
 """
@@ -36,7 +36,7 @@ HUBS = [
     ("receita-cnpj", None),
     ("wine-quality", None),
     ("online-retail", None),
-    ("beijing-pm25", None),   # provavelmente ausente (bug metadata pk); pulado com nota
+    ("beijing-pm25", None),
 ]
 
 

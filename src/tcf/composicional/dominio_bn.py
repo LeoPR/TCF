@@ -54,6 +54,7 @@ import binascii as _binascii
 import math
 
 from tcf.bitpack import pack_w, unpack_w
+from tcf.composicional.syntax import check_max_length
 
 from tcf.wire import MAGIC_BASE
 MAGIC = MAGIC_BASE
@@ -195,7 +196,7 @@ def _b64_len(n: int, w: int) -> int:
 
 
 def decode_bn(tcf_text: str, disc: str, decode_col,
-              rotulo: "str | None" = None) -> "list[str | None]":
+              rotulo: "str | None" = None, *, max_length: int | None = None) -> "list[str | None]":
     """Le um wire `#TCF.8B…`/`#TCF.8C…`. Fail-loud em cabecalho ou fronteira nao-canonicos.
 
     `rotulo` nomeia o wire NAS MENSAGENS DE ERRO. Default = `#TCF.8<disc>`. Quem delega pra
@@ -228,6 +229,7 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
             f"mesmo valor violariam a canonicidade do wire"
         )
 
+    check_max_length(n, max_length)
     if disc == DISC_LOTE:
         nb = _b64_len(n, w)
         b64, bloco = resto[:nb], resto[nb + 1:]
@@ -257,7 +259,7 @@ def decode_bn(tcf_text: str, disc: str, decode_col,
     # como o irmao de STRING, que tem contrato de retorno diferente (auditoria,
     # achado [4]). Diagnostico que aponta pro mecanismo errado custa depuracao.
     rotulo = rotulo or f"{MAGIC}{disc}"
-    dom = [_le_grafia(s) for s in decode_col(bloco + "\n")]
+    dom = [_le_grafia(s) for s in decode_col(bloco + "\n", max_length=max_length)]
     if not dom:
         raise ValueError("dominio bN vazio — corpo nao-canonico")
     if len(dom) > (1 << w):

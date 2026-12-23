@@ -1,4 +1,4 @@
-"""Regressão de tamanho UTF-8 e round-trip em colunas reais.
+"""Regressão de conteúdo UTF-8, tamanho e round-trip em colunas do varejo e TPC-H.
 
 As amostras versionadas cobrem texto com alta cardinalidade e n_tam_est >= 3,
 regime que os sintéticos D1-D9 e D17a não discriminam sozinhos.
@@ -7,6 +7,7 @@ regime que os sintéticos D1-D9 e D17a não discriminam sozinhos.
 from __future__ import annotations
 
 import csv
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -18,16 +19,18 @@ ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "datasets" / "samples"
 
 
-# Bytes baseline congelados (src/tcf canonical).
-# Cada fixture provou DIVERGIR no candidato #03 (regime n_tam_est>=3) e
-# MANTER no #15 — ver lab 2026-05-31-regression-real-world/REPORT.md.
+# O tamanho mostra a variação de custo. O digest detecta trocas de mesmo tamanho.
 REAL_WORLD_BYTES_FROZEN = {
     "retail-description-2k": (27588, "online-retail/description-2k.csv"),
-    "retail-stockcode-2k":   (11237, "online-retail/stockcode-2k.csv"),
-    "lineitem-comment-2k":   (50605, "tpch-sf001/lcomment-2k.csv"),
+    "retail-stockcode-2k": (11237, "online-retail/stockcode-2k.csv"),
+    "lineitem-comment-2k": (50605, "tpch-sf001/lcomment-2k.csv"),
 }
 
-REAL_WORLD_TOTAL = 89430
+REAL_WORLD_SHA256 = {
+    "retail-description-2k": "042c7a4b1ca021a302c952deb75b86da54f1a8bc84a16a577e4d03e61bb9a951",  # pragma: allowlist secret
+    "retail-stockcode-2k": "5ed2d1190461ef824f3a9542e79844b7eefa0e80b42597533c568717e5136b70",  # pragma: allowlist secret
+    "lineitem-comment-2k": "04ddb0229df141f35775003ed5b05b0bb943d49ab3312648c8294075570955fd",  # pragma: allowlist secret
+}
 
 
 def _load_single_col(rel: str) -> list[str]:
@@ -44,7 +47,7 @@ def _load_single_col(rel: str) -> list[str]:
 
 
 class TestRealWorldByteCanonical:
-    """Snapshot byte-count + RT pra colunas free-text reais (gate n_tam_est>=3)."""
+    """Texto canônico, tamanho e reconstrução para n_tam_est >= 3."""
 
     @pytest.mark.parametrize(
         "name,expected_bytes,rel",
@@ -60,7 +63,4 @@ class TestRealWorldByteCanonical:
             f"(regressao byte-canonical REAL-WORLD — regime n_tam_est>=3; "
             f"investigar src/tcf OU atualizar snapshot com ADR)"
         )
-
-    def test_total_invariant(self):
-        # Cada tamanho é verificado no wire do próprio caso.
-        assert sum(size for size, _ in REAL_WORLD_BYTES_FROZEN.values()) == REAL_WORLD_TOTAL
+        assert sha256(text.encode("utf-8")).hexdigest() == REAL_WORLD_SHA256[name]

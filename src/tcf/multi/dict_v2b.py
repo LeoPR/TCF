@@ -11,6 +11,7 @@ Concern isolado de `multi.core`. Byte-identico.
 """
 from __future__ import annotations
 
+from tcf.composicional.syntax import check_max_length
 from tcf.encoder import _encode_column
 from tcf.pipeline import PipelineConfig
 
@@ -67,7 +68,7 @@ def _v2b_encode(values: list[str], *, cfg: PipelineConfig,
     return f"{len(table_bytes)}\n".encode("utf-8") + table_bytes + stream.encode("utf-8")
 
 
-def _decode_v2b(body_bytes: bytes) -> list[str]:
+def _decode_v2b(body_bytes: bytes, *, max_length=None) -> list[str]:
     """Decoda slot V2-B: <ntable>\\n + table + stream -> lista de valores.
 
     BUG-13e (T-QA-8 lote 4): invariantes internas do slot deduzidas de graca —
@@ -86,6 +87,8 @@ def _decode_v2b(body_bytes: bytes) -> list[str]:
             f"slot V2-B corrompido: falta o LF que separa o tamanho da tabelinha "
             f"(corpo de {len(body_bytes)}B, comeca com {body_bytes[:8]!r}; T-QA-8 BUG-13e)"
         )
+    if not body_bytes[:nl].isdigit():
+        raise ValueError("slot V2-B corrompido: tamanho da tabela invalido")
     ntable = int(body_bytes[:nl])
     start = nl + 1
     if start + ntable > len(body_bytes):
@@ -93,7 +96,7 @@ def _decode_v2b(body_bytes: bytes) -> list[str]:
             f"slot V2-B corrompido: tabela declara {ntable}B, restam "
             f"{len(body_bytes) - start}B (T-QA-8 BUG-13e)"
         )
-    unicas = _decode_column(body_bytes[start:start + ntable].decode("utf-8"))
+    unicas = _decode_column(body_bytes[start:start + ntable].decode("utf-8"), max_length=max_length)
     width = _v2b_width(len(unicas))
     stream = body_bytes[start + ntable:]  # ASCII, len == N*width
     if len(stream) % width != 0:
@@ -101,6 +104,7 @@ def _decode_v2b(body_bytes: bytes) -> list[str]:
             f"slot V2-B corrompido: stream de {len(stream)}B nao e' multiplo "
             f"da largura {width} (T-QA-8 BUG-13e)"
         )
+    check_max_length(len(stream) // width, max_length)
     K = len(unicas)
     out: list[str] = []
     for j in range(0, len(stream), width):

@@ -28,18 +28,8 @@ from tcf.core.online import TokLit, TokRefPref, TokRefSuf
 from tcf.core.syntax_base import Syntax
 
 # --------------------------------------------------------------------------------------
-# TETO DE DESCOMPRESSAO. Nome `max_length` ROUBADO do zlib/bz2/lzma —
-# nada a reinventar, e a convencao `0 == sem teto` vem do zlib tambem.
-#
-# UNIDADE = ELEMENTOS decodificados (linhas), nao bytes: o que a bomba aloca e' a lista
-# (`saida.extend([no] * count)`), entao elementos e' o que protege. Por COLUNA — todas as
-# rotas (single, multi, view, hierarquico) passam pelo mesmo `_decode_column`.
-#
-# Wire produzido pelo `encode` NUNCA encosta nisto: o maior caso ja' medido no projeto e' de
-# ~50k elementos e o gate real-world tem 89 KB. 10M da' ~200x de folga
-# sobre qualquer coisa que o projeto processa, e ainda assim barra o `*999999999|` de 15 B.
-# So' entrada HOSTIL (wire escrito a mao) chega aqui.
-# --------------------------------------------------------------------------------------
+# Teto de elementos por coluna materializada. Zero desativa o limite,
+# seguindo a convenção de zlib.decompressobj().decompress.
 MAX_LENGTH_PADRAO = 10_000_000
 
 # --------------------------------------------------------------------------------------
@@ -73,21 +63,22 @@ def resolve_max_length(max_length):
     """`None` -> default; `0` -> sem teto (convencao do zlib); N>0 -> teto explicito."""
     if max_length is None:
         return MAX_LENGTH_PADRAO
-    if not isinstance(max_length, int) or max_length < 0:
+    if isinstance(max_length, bool) or not isinstance(max_length, int) or max_length < 0:
         raise ValueError(f"max_length deve ser int >= 0 (0 = sem teto), recebido {max_length!r}")
     return max_length
 
 
-def estouro_max_length(pedido, limite):
-    return (
-        f"descompressao excede o teto: o wire pede >= {pedido:,} elementos, "
-        f"max_length={limite:,}. Wire gerado pelo TCF nunca encosta nesse teto — "
-        f"suspeite de corrupcao ou de wire hostil. Para forcar, passe "
-        f"decode(..., max_length=<maior>) ou max_length=0 (sem teto)."
-    )
+def check_max_length(pedido: int, limite: int | None) -> None:
+    """Confere o tamanho conhecido antes de reservar ou expandir a saída."""
+    if limite is None:
+        limite = MAX_LENGTH_PADRAO
+    if limite and pedido > limite:
+        raise ValueError(
+            f"descompressao excede o teto de max_length={limite:,} elementos por coluna"
+        )
 
 
-def split_lf_body(tcf_text: str) -> list[str]:
+def split_lf_body(tcf_text: str, limite: int = 0) -> list[str]:
     """Separa o BODY em linhas — FONTE ÚNICA do contrato LF-only do decode.
 
     BUG-14: o formato é LF-only; `splitlines()` trataria
@@ -100,6 +91,8 @@ def split_lf_body(tcf_text: str) -> list[str]:
     """
     if not tcf_text:
         return []
+    if limite and len(tcf_text) > limite:
+        check_max_length(tcf_text.count("\n") + int(not tcf_text.endswith("\n")), limite)
     if tcf_text.endswith("\n"):
         return tcf_text[:-1].split("\n")
     # NAO-CANONICO: body sem o LF terminador estrutural. Tolerante-COM-WARNING
@@ -823,8 +816,13 @@ class M8AVirtualRefsSyntax(Syntax):
                     refs = []
                     for grp in unit.split("~"):
                         if ".." in grp:
-                            a, b = grp.split("..")
-                            refs.extend(range(int(a), int(b) + 1))
+                            a, b = map(int, grp.split(".."))
+                            # Um intervalo só pode ler fragmentos já declarados.
+                            if not 1 <= a <= b <= prox_idx[0]:
+                                raise ValueError(
+                                    f"intervalo invalido ou fragmento inexistente: {grp!r}"
+                                )
+                            refs.extend(range(a, b + 1))
                         else:
                             refs.append(int(grp))
                     # FAIL-LOUD por referencia PENDENTE. Wire valido
@@ -894,16 +892,15 @@ class M8AVirtualRefsSyntax(Syntax):
         return "".join(partes)
 
     def decode(self, tcf_text, max_length=None):
+        limite = resolve_max_length(max_length)
+        return self._decode_lines(split_lf_body(tcf_text, limite), limite)
+
+    def _decode_lines(self, raw_lines, limite):
+        """Materializa o corpo uma vez, inclusive quando há sequências."""
         frags = {}
         prox_idx = [0]
-        nos_decl = list(_SLOTS_RESERVADOS)   # tabela NASCE pre-alocada (slot 0 = null)
+        nos_decl = list(_SLOTS_RESERVADOS)
         saida = []
-        limite = resolve_max_length(max_length)
-        # Contrato LF-only: FONTE ÚNICA em split_lf_body (BUG-14 + dedup C0 do
-        # T-CODE-CORE-CONSOLIDATE — o fix vivia DUPLICADO aqui e no wrapper
-        # seq-RLE; risco de dessincronização apontado pelo owner).
-        raw_lines = split_lf_body(tcf_text)
-
         for raw in raw_lines:
             # Bug fix (EXP-012 + EXP-013):
             # 1. NAO strip — strip removia leading/trailing whitespace
@@ -964,6 +961,8 @@ class M8AVirtualRefsSyntax(Syntax):
             # (mesma classe do char de modo no indice 7): so' a linha INTEIRA igual a `0` e' o
             # especial — um `0` dentro de composicao (`1~0`, `0..3`) continua sendo FRAGMENTO,
             # entao "compor uma string com null" segue INEXPRIMIVEL na gramatica.
+            if limite and len(saida) + count > limite:
+                check_max_length(len(saida) + count, limite)
             if resto == GRAFIA_NULO:
                 resto = "^0"
             if resto.startswith("^"):
@@ -989,11 +988,6 @@ class M8AVirtualRefsSyntax(Syntax):
             else:
                 s_no = self._parse_decl(resto, frags, prox_idx)
                 nos_decl.append(s_no)
-            # TETO DE DESCOMPRESSAO: checa ANTES do extend — `count` vem do wire e um
-            # `*999999999|x` de 15 B materializaria 1e9 elementos (~8 GB). Acumulado, nao
-            # por marcador: 2000 linhas de `*999|` (counts inocentes) somam 2M.
-            if limite and len(saida) + count > limite:
-                raise ValueError(estouro_max_length(len(saida) + count, limite))
             saida.extend([s_no] * count)
         return saida
 

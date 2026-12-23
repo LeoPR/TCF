@@ -1,71 +1,136 @@
-"""Teto de descompressao (`max_length`) — weld 2026-07-24.
+"""Orçamento de elementos antes de materializar cada coluna e nível de array."""
 
-Achado medido no lab 2026-07-24-2010 (parte D): `*N|` nao tinha teto — 15 B de wire
-materializavam 1e9 elementos (~8 GB). Classe zip-bomb / billion-laughs.
-
-Desenho (owner): "seguir a tradicao, nao reinventar". Nome `max_length` e a convencao
-`0 == sem teto` vem do zlib/bz2/lzma. UNIDADE = elementos decodificados (o que a bomba
-aloca e' a lista), nao bytes. Wire produzido pelo `encode` nunca encosta no teto.
-"""
 import pytest
 
 from tcf import decode, encode
-from tcf.composicional.syntax import MAX_LENGTH_PADRAO
+from tcf.composicional import hcc_seqrle, syntax
+from tcf.multi import _decode_struct_split
 
 
-class TestBombaBarrada:
-    """Os tres vetores medidos no lab, cada um por um caminho de expansao distinto."""
-
-    @pytest.mark.parametrize("wire,vetor", [
-        ("x\n*999999999|y\n",        "core '*N|'"),
-        ("x\n*99999999+1|y\n",       "seq-RLE '*N+d|' (expande ANTES do core)"),
-        ("x\n" + "*9999|x\n" * 3000, "ACUMULADO — cada contador e' inocente (9999)"),
-    ])
-    def test_barra_por_default(self, wire, vetor):
-        assert len(wire) < 30_000, vetor          # wire minusculo => amplificacao
-        with pytest.raises(ValueError, match="excede o teto"):
-            decode(wire)
-
-    def test_mensagem_ensina_o_override(self):
-        """Fail-loud aqui NAO pode ser warning: quando se avisa, a memoria ja' foi. Entao a
-        mensagem tem que dizer qual parametro subir."""
-        with pytest.raises(ValueError, match="max_length"):
-            decode("x\n*999999999|y\n")
+@pytest.mark.parametrize("wire", [
+    "x\n*999999999|y\n",
+    "x\n*99999999+1|y\n",
+])
+def test_limite_padrao(wire):
+    with pytest.raises(ValueError, match="excede o teto.*max_length"):
+        decode(wire)
 
 
-class TestOverride:
-    def test_teto_maior_libera(self):
-        assert len(decode("x\n*2000|y\n", max_length=5_000)) == 2001
-
-    def test_zero_e_sem_teto_convencao_zlib(self):
-        assert len(decode("x\n*2000|y\n", max_length=0)) == 2001
-
-    def test_teto_menor_aperta(self):
-        with pytest.raises(ValueError, match="excede o teto"):
-            decode("x\n*2000|y\n", max_length=100)
-
-    @pytest.mark.parametrize("bad", [-1, "x", 1.5])
-    def test_valor_invalido_fail_loud(self, bad):
-        with pytest.raises(ValueError, match="max_length deve ser int"):
-            decode("a\n", max_length=bad)
+@pytest.mark.parametrize("bad", [-1, "x", 1.5, False, True])
+def test_limite_invalido_antes_de_rotear(bad):
+    with pytest.raises(ValueError, match="max_length deve ser int"):
+        decode(encode([]), max_length=bad)
 
 
-class TestNaoAfetaWireLegitimo:
-    """Garantia do owner: o que o TCF gera nunca encosta no teto."""
+@pytest.mark.parametrize("data, prefix, limit", [
+    (["ok"] * 5000, "#TCF.8\n", 5000),
+    ([f"pedido-2026-{i:05d}" for i in range(5000)], "#TCF.8!", 5000),
+    ([True,False] * 25, "#TCF.8b1", 50),
+    ([None,False,True] * 25, "#TCF.8b2", 75),
+    (["SP","RJ"] * 40, "#TCF.8B", 80),
+    ([1,2] * 60, "#TCF.8nB", 120),
+    ({"a":["a","b","c"],"b":["x","y","z"]}, "#TCF.8M!", 3),
+    ({"a":["SP","RJ"] * 40}, "#TCF.8M@", 80),
+    ({"a":[f"{i*97}.{i%100:02d}" for i in range(80)]}, "#TCF.8M%", 80),
+    ([{"x":i} for i in range(3)], "#TCF.8R", 3),
+    ([{"x":{"y":str(i)}} for i in range(5)], "#TCF.8H", 5),
+    ([{}, {}, {}], "#TCF.8H#D", 3),
+    ({"id":1,"v":[1,2,3]}, "#TCF.8H#O", 3),
+    ([[1,2],[3]], "#TCF.8H#V", 3),
+    ([{"v":[1,2]},{"v":[3,4]}], "#TCF.8H", 4),
+], ids=["rle","seq","bool","ternario","dominio","numeros","raw","dict","split",
+        "registros","aninhado","vazios","objeto","arrays","soma-por-nivel"])
+def test_limite_por_rota(data, prefix, limit):
+    wire = encode(data)
+    assert wire.startswith(prefix)
+    assert decode(wire) == data
+    assert decode(wire, max_length=limit) == data
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=limit - 1)
 
-    def test_default_e_folgado(self):
-        assert MAX_LENGTH_PADRAO >= 1_000_000
 
-    @pytest.mark.parametrize("dados", [
-        ["ok"] * 5000,                                   # RLE denso legitimo
-        [f"pedido-2026-{i:05d}" for i in range(5000)],   # composicao/seq-RLE
-        [i % 3 == 0 for i in range(5000)],               # ramo tipado
-    ])
-    def test_roundtrip_intacto(self, dados):
-        assert decode(encode(dados)) == dados
+def test_dominio_apos_os_indices():
+    from tcf.composicional.dominio_bn import candidatos
+    from tcf.encoder import _encode_column
 
-    def test_multi_col_tambem_protegido(self):
-        """`_decode_column` e' funil unico: multi/view/hierarquico herdam o teto mesmo
-        sem expor o override."""
-        tabela = {"a": ["x"] * 500, "b": [str(i) for i in range(500)]}
-        assert decode(encode(tabela)) == tabela
+    values = ["SP", "MG"] * 8
+    _, wire = candidatos(values, _encode_column, None)
+    assert wire.startswith("#TCF.8C")
+    assert decode(wire, max_length=len(values)) == values
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=len(values)-1)
+
+
+def test_limite_de_uniao_inclui_cabeca_e_extras():
+    data = [True, "sim", None] * 15
+    with pytest.warns(UserWarning, match="MISTOS"):
+        wire = encode(data)
+    assert wire.startswith("#TCF.8bB")
+    assert decode(wire, max_length=len(data)) == data
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=len(data)-1)
+
+
+def test_zero_e_override_maior_chegam_a_subcoluna(monkeypatch):
+    data = {"a": ["x"] * 5, "b": ["y"] * 5}
+    wire = encode(data, fallback=False)
+    monkeypatch.setattr(syntax, "MAX_LENGTH_PADRAO", 4)
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire)
+    for limit in (0, 6):
+        assert decode(wire, max_length=limit) == data
+
+
+@pytest.mark.parametrize("wire", [
+    "*6|x\n*5+1|\\10\n",
+    "*4+1|*3|\\10\n",
+    "*6|x\n*6~1,2|\\10\n",
+])
+def test_preflight_antes_do_primeiro_delta(monkeypatch,wire):
+    def unexpected(*args):
+        pytest.fail("a expansão começou antes da verificação do teto")
+
+    monkeypatch.setattr(hcc_seqrle, "shift_escape_digits", unexpected)
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=10)
+
+
+def test_rle_acumulado():
+    wire = "x\n" + "*9|y\n" * 3
+    assert len(decode(wire, max_length=28)) == 28
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=27)
+
+
+@pytest.mark.parametrize("body", [b"-1\n", b"3\n-3:", b"3\n12:", b"2\n0:"])
+def test_template_split_exige_progresso_e_tamanhos_validos(body):
+    with pytest.raises(ValueError, match="slot split"):
+        _decode_struct_split(body)
+
+
+@pytest.mark.parametrize("invalid", ["3..1", "1..4"])
+def test_intervalo_usa_apenas_fragmentos_declarados(invalid):
+    start = "a\nb\nc\n"
+    assert decode(start + "1..3\n")[-1] == "abc"
+    with pytest.raises(ValueError, match="intervalo"):
+        decode(start + invalid + "\n")
+
+
+def test_teto_antes_da_remontagem(monkeypatch):
+    import tcf.hierarchical as hier
+
+    wire = encode([{}, {}, {}])
+    def unexpected(*args):
+        pytest.fail("a remontagem começou antes da verificação do teto")
+
+    monkeypatch.setattr(hier, "range", unexpected, raising=False)
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=2)
+
+
+def test_subtabela_de_digitos_nao_admite_outro_split():
+    data = {"c0":[f"{i*97}.{i%100:02d}" for i in range(80)], "c1":["1"]*80}
+    sub = encode(data)
+    assert sub.startswith("#TCF.8M%")
+    with pytest.raises(ValueError, match="split aninhado"):
+        _decode_struct_split(b"7\n0:1:.0:" + sub.encode())

@@ -142,25 +142,19 @@ def test_pagina_nao_cita_era_expirada(pagina: Path):
     )
 
 
-def test_avisa_antes_de_a_janela_vencer(capsys):
-    """Trinta dias antes do sunset o teste PASSA e diz o que vai vencer.
-
-    O vermelho continua chegando sozinho na data, mas não chega sem ter avisado. É o único
-    grama de processo que a política adiciona, e ele existe para que a data não pegue a
-    virada no meio de outro trabalho.
-    """
+def _avisa_antes_de_a_janela_vencer(capsys):
     if ERA_EM_SUNSET is None or not ERA_EM_SUNSET.sunset:
-        pytest.skip("nenhuma era em sunset: janela fechada")
+        return
     fim = _dt.date.fromisoformat(ERA_EM_SUNSET.sunset)
     faltam = (fim - HOJE).days
     if 0 <= faltam <= AVISO_DIAS:
         with capsys.disabled():
             print(f"\n  [era] `#TCF.{ERA_EM_SUNSET.n}` deixa de ser citável em {fim} "
                   f"({faltam} dia(s)). Depois disso, toda citação dela reprova.")
-    assert True
 
 
-def test_a_varredura_encontra_o_que_deveria():
+def test_a_varredura_encontra_o_que_deveria(capsys):
     """Se o extrator quebrar, ele passa vazio e mente."""
+    _avisa_antes_de_a_janela_vencer(capsys)
     assert ERA_ATUAL.n >= 8, f"era vigente lida do codigo veio {ERA_ATUAL!r}"
     assert len(_paginas()) >= 30, f"so' {len(_paginas())} paginas varridas; a lista encolheu?"

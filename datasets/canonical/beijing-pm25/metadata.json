@@ -13,7 +13,7 @@
   "missing_values_note": "pm2.5 has NA values (~5% of rows)",
   "tables": {
     "beijing_pm25": {
-      "pk": "No",
+      "pk": ["No"],
       "fk": {},
       "missing_value_marker": "NA",
       "columns": {

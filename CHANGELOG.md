@@ -23,6 +23,15 @@ compositional cycle in
 
 ## Unreleased
 
+- Enforce `decode(max_length=...)` across columns, records and nested arrays.
+  Boolean limits are rejected. Use integer zero to disable the element limit.
+- Verify exact canonical text alongside sizes and round trips. Exercise decoding
+  and queries with complete rows sampled from local datasets.
+- Apply stratified volume once in Shaper, preserve source order until sorting
+  or shuffling, and load only selected tables. Sample membership can change.
+  FK sampling keeps references from all selected children and rejects cycles,
+  non-root fact tables and missing keys in selected dimensions.
+
 - The encoder formats the OBAT log only when diagnostics are requested.
   Column analysis reuses the distinct count and skips unused decisions.
   The public API and encoded text stay unchanged.

@@ -1,51 +1,4 @@
-"""TCF decoder — API publica unificada (ADR-0014).
-
-Wrapper de alto nivel: TCF text -> lista de strings OU dict de colunas.
-
-Dispatch automatico pela linha 1. O formato VIVO e' o `#TCF.8`; o char no indice 6
-discrimina a rota (detalhe em `_V8_MAGIC`, abaixo):
-- `#TCF.8M<meta>` -> multi-column, retorna `dict[str, list[str]]`
-- `#TCF.8H<schema>` -> hierarquico, retorna a estrutura aninhada (ADR-0033)
-- `#TCF.8`, `#TCF.8 <spec>`, `#TCF.8b/n/s...` -> single-column, retorna `list`
-- sem linha de versao -> single-column orfao (body-only), retorna `list[str]`
-
-`#TCF.7 M` e `#TCF.6 M` estao **CORTADOS** (ADR-0032, git-as-compat): fail-loud com
-mensagem que aponta a versao. NAO sao lidos.
-
-Uso minimo:
-
-    from tcf import encode, decode
-
-    # Single
-    text = encode(["abc", "abcd"])
-    values = decode(text)              # -> list[str]
-
-    # Multi
-    text = encode({"id": [...], "name": [...]})
-    table = decode(text)               # -> dict[str, list[str]]
-
-    # Identidade: decode(encode(x)) == x sempre, tanto pra list quanto dict
-
-Internamente delega ao decoder de HCC com seq-RLE near-identical
-(`HCCSeqRLE`, M10/ADR-0011) pra single-col e a `_decode_multi`
-(ADR-0013) pra multi-col.
-
-Backward compat:
-- M9 puro (sem markers near-identical): lido sem mudanca (subset de M10)
-- Outputs de versoes anteriores que nao tinham shebang multi: tratados
-  como single-col (comportamento atual)
-
-Detalhes:
-- `docs/algorithms/HCC.md`, `docs/algorithms/output-convention.md`
-  (convencao sem-brackets / LF-unico implementada aqui e em hcc_seqrle.py)
-- `docs/adr/0011-pacote1-weld-canonical.md`
-- `docs/adr/0013-multi-column-canonical-api.md`
-- `docs/adr/0014-unified-api-side-outputs.md`
-
-Invariante `decode(encode(x)) == x` guardado por `tests/test_core_rt.py`
-(single) + `tests/test_multi_col_rt.py` (multi) +
-`tests/test_real_world_snapshots.py` (real-world).
-"""
+"""Leitura do texto TCF com seleção da rota pelo cabeçalho."""
 
 from __future__ import annotations
 
@@ -53,11 +6,7 @@ import warnings
 
 from tcf.composicional.hcc_seqrle import HCCSeqRLE
 
-# #TCF.8 = formato VIVO/DEFAULT (ADR-0032). O char logo apos '#TCF.8' discrimina:
-# 'M'=multi (#TCF.8M, meta inline), ' '=single+spec (#TCF.8 [nome]:spec),
-# ''=single version-stamp (#TCF.8, magic-number p/ file), 'H'=hierarquico VIVO
-# (codec soldado, ADR-0033 — NAO e' mais reservado/fail-loud), 'b'/'n'/'s'=single-col
-# TIPADO (bool/numero/string-explicita). Legado #TCF.6/#TCF.7 CORTADO (git-as-compat).
+from tcf.composicional.syntax import check_max_length, resolve_max_length
 from tcf.wire import DISC_RECORDS, MAGIC_BASE
 _V8_MAGIC = MAGIC_BASE  # a era vigente (tcf.wire); o disc (char no indice 6) decide
 
@@ -132,39 +81,20 @@ def decode(
     *,
     schema=None,
     max_length: int | None = None,
-) -> list[str] | dict[str, list[str]]:
-    """Decode texto TCF. Roteia pela assinatura de formato (magic).
+) -> list | dict | str | int | float | bool | None:
+    """Reconstrói a entrada conforme o cabeçalho do texto TCF.
 
-    Args:
-        tcf_text: conteudo TCF (texto). Aceita (ADR-0032, #TCF.8 default):
-            - Multi-col: `#TCF.8M<meta>\\n<bodies>` -> `dict[str, list[str]]`
-            - Single + spec: `#TCF.8 [nome]:id\\n<body>` -> `list[str]`
-            - Version-stamp: `#TCF.8\\n<body>` -> `list[str]`
-            - Orfao: body puro (sem magic) -> `list[str]`
-            Legado `#TCF.6/.7` e versoes desconhecidas `#TCF.<N>` -> ValueError
-            (git-as-compat, ADR-0024).
-        schema: os specs OUT-OF-BAND, simetrico ao `schema=` do encode (mesmas
-            formas: str do registry / objeto spec / dict por nome-ou-posicao).
-            O header e' AUTORITATIVO: `:id` do core resolve sozinho; o schema
-            so' entra pra spec de TERCEIRO cujo wire_id coincida com o header, e
-            coluna SEM `:id` e' DEFINITIVAMENTE original (pos-FLOOR) — o schema
-            nunca a toca. Substitui `nature=`/`nature_per_col=` (cortados
-            2026-08-22, mesmo regime do legado .6/.7: git-as-compat).
-
-    Returns:
-        list[str] OU dict[str, list[str]] dependendo do formato.
-
-    Raises:
-        ValueError: multi-col malformado (sem magic, sem meta line).
+    schema complementa as transformações identificadas no cabeçalho.
+    max_length limita os elementos materializados por coluna, inclusive
+    colunas de controle e níveis de arrays. None usa o teto padrão.
+    Zero desativa o teto. Exceder o limite gera ValueError.
     """
     if not isinstance(tcf_text, str):
         # BUG-10d (lote 3): fronteira clara em vez de AttributeError fundo.
         raise TypeError(
             f"decode espera str (conteudo TCF em texto); got {type(tcf_text).__name__}"
         )
-    # `schema=` — simetrico ao encode (owner; substituiu os canais
-    # publicos nature/nature_per_col, agora locais). Chave int (posicao) resolve
-    # no ponto de aplicacao multi-col, onde a ordem das colunas do wire existe.
+    max_length = resolve_max_length(max_length)
     nature = None
     nature_per_col = None
     if schema is not None:
@@ -231,7 +161,7 @@ def decode(
     if disc8 == "H":
         from tcf.hierarchical import decode_hierarchical
 
-        return decode_hierarchical(tcf_text)
+        return decode_hierarchical(tcf_text, max_length=max_length)
     # TIPADO: #TCF.8<tag> (tag in {b,n,s}) — single-col TIPADO (weld #4). Pre-avaliador de
     # apelidos (camada implicita): expande o header tipado -> forma explicita
     # e delega o CORPO ao core (_decode_column), castando pro tipo. A variavel `modo` (o conceito
@@ -246,7 +176,7 @@ def decode(
         from tcf.composicional.dominio_bn import decode_bn
 
         return decode_bn(
-            tcf_text, disc8, lambda b: _decode_column(b, max_length=max_length)
+            tcf_text, disc8, _decode_column, max_length=max_length
         )
     # FAIL-LOUD (ADR-0032 §6): discriminador reservado/desconhecido apos '#TCF.8' NAO
     # pode degradar pra decode orfao silencioso (corrompe).
@@ -264,7 +194,7 @@ def decode(
             # decodifica MULTI. A forma de origem e' assunto desta camada, entao a troca do
             # discriminador se desfaz aqui, e o `multi/core.py` segue sem saber do `R`.
             tcf_text = MAGIC_BASE + "M" + tcf_text[len(MAGIC_BASE) + 1:]
-        result, header_ids, casts_adiados = _decode_multi_impl(tcf_text)
+        result, header_ids, casts_adiados = _decode_multi_impl(tcf_text, max_length=max_length)
 
         def _aplica_casts_adiados():
             """Cast das colunas que tem NATURE e TIPO, DEPOIS de desfeita a nature.
@@ -375,16 +305,7 @@ def decode(
 
 
 def _decode_column(tcf_text: str, max_length: int | None = None) -> "list[str | None]":
-    """Decode body single-col. Cf. _encode_column no encoder.
-
-    `None` no retorno so' aparece via `^0`/`0` (slot 0 pre-alocado = null). O encoder ATUAL
-    nunca emite essas grafias — a rota flat exige `list[str]` e desvia coluna com `None` pro
-    `.8H` —, entao na pratica o retorno segue `list[str]` ate' a rota flat abrir p/ `str|None`.
-
-    FUNIL UNICO de coluna — single-col, `.8M`, `view` e hierarquico passam todos por aqui,
-    entao o teto `max_length` (default em `syntax.MAX_LENGTH_PADRAO`) protege TODAS as rotas
-    mesmo que so' o `decode` publico exponha o override.
-    """
+    """Lê o corpo textual de uma coluna com o limite do chamador."""
     syn = HCCSeqRLE()
     return syn.decode(tcf_text, max_length=max_length)
 
@@ -531,7 +452,7 @@ def _decode_typed(tcf_text: str, tag: str, max_length: int | None = None,
 
         return _cast_tipo(
             decode_bn(_V8_MAGIC + tcf_text[7:], "B",
-                      lambda b: _decode_column(b, max_length=max_length),
+                      _decode_column, max_length=max_length,
                       rotulo=f"{_V8_MAGIC}{tag}B"),
             tag,
         )
@@ -566,6 +487,7 @@ def _decode_typed(tcf_text: str, tag: str, max_length: int | None = None,
             n = None
     if n is None:
         raise ValueError(f"#TCF.8{tag}: header de modo denso invalido: {resto!r} (esperado <modo><n-hex>)")
+    check_max_length(n, max_length)
     return _decode_denso(body, tag, _LARGURA_MODO[modo_c], n)
 
 
@@ -636,6 +558,7 @@ def _decode_lazy_bool(tcf_text: str, max_length: int | None = None) -> list:
     n = int(nhex, 16)
     if f"{n:x}" != nhex:                             # grafia MINIMA: sem zero a esquerda
         raise ValueError(f"#TCF.8bB: contagem nao-canonica: {nhex!r} (canonico: {n:x})")
+    check_max_length(n, max_length)
     linhas = resto.split("\n")
     alvo = next((j for j, ln in enumerate(linhas) if ln.startswith(MARCADOR)), None)
     if alvo is None:
