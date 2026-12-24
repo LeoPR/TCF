@@ -22,7 +22,7 @@ from tcf.schema import ColumnSchema, TableSchema, build_schema
 from tcf.side_outputs import SideOutputs
 from tcf.view import Filtered, LazyTCF, view
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 __all__ = [
     "encode",

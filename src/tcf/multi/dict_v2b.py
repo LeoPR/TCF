@@ -2,7 +2,7 @@
 
 Coluna low-card -> [tabela de unicos: encode(unicas)] + [stream de indices].
 Alfabeto printable 0x21..0x7E (94 chars, exclui '\\n'): K<=94 -> 1 char/linha.
-Marcador '@<size-hex>=<name>' no meta #TCF.8M (ao lado de '!' raw, '%' split
+Marcador '@<size-hex>=<name>' no meta #TCF1M (ao lado de '!' raw, '%' split
 e tcf normal; ADR-0032).
 Slot = b"<ntable>\\n" + table_bytes + stream  (ntable = bytes da tabela ->
 fronteira inequivoca; width derivado de K apos decodar a tabela).

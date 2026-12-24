@@ -2,9 +2,8 @@
 
 History of TCF condensed into logical versions. For commit-level detail see `git log`.
 
-The package follows semantic versioning from 1.0.0. The format signature
-`#TCF.8` is independent of the package version. See
-[ADR-0052](docs/adr/0052-contrato-publico-1.0.md).
+The public format and package have independent versions.
+See [ADR-0053](docs/adr/0053-assinatura-publica.md).
 
 Entries below are dated and append-only: this is where the chronology lives, so the reference
 documentation does not have to carry it. Headings that read "STABLE" or "frozen format" are
@@ -17,6 +16,15 @@ compositional cycle in
 [`experiments/lab/dirty/notas/2026-05/historia-dirty-lab.md`](experiments/lab/dirty/notas/2026-05/historia-dirty-lab.md).
 
 ---
+
+## 1.0.1 (2026-12-24)
+
+- **Breaking file change.** The first public signature is `#TCF1`. The development
+  marker emitted by 1.0.0 is rejected. Upgrade readers first. Decode existing
+  files in their original environment and re-encode with the new package.
+  Do not replace the prefix by hand. See the [migration guide](docs/reference/json-equivalence.md#arquivos-de-controle).
+- Escape HCC lines where a literal and a reference form a version signature.
+  Check the entire numeric version in both `decode` and `view`.
 
 ## 1.0.0 (2026-12-23)
 
@@ -580,6 +588,15 @@ Ciclo "perseguir bytes" (abertura do que era chamado v2.0; agora pré-1.0).
   comportamento (nao muda logica nem byte-output). D1-D9=1523B / D17a=303B intactos.
 
 ---
+
+## 1.0.1 (unreleased)
+
+- **Breaking file change.** The first public signature is `#TCF1`. The development
+  marker emitted by 1.0.0 is rejected. Upgrade readers first. Decode existing
+  files in their original environment and re-encode with the new package.
+  Do not replace the prefix by hand. See the [migration guide](docs/reference/json-equivalence.md#arquivos-de-controle).
+- Escape HCC lines where a literal and a reference form a version signature.
+  Check the entire numeric version in both `decode` and `view`.
 
 ## 1.0.0 (2026-05-27): **STABLE**, format #TCF.6 + API congelados
 

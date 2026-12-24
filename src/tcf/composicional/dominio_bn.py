@@ -3,7 +3,7 @@
 Com `k` valores distintos numa coluna, bastam `w = ceil(log2(k))` bits por linha. O dominio
 viaja uma vez; os indices viajam empacotados.
 
-    #TCF.8                    #TCF.8B178
+    #TCF1                    #TCF1B178
     \\0                        false
     \\1                        true
     ^1                        =CIhmASAEyQvAQQZokA
@@ -211,10 +211,10 @@ def decode_bn(
     *,
     max_length: int | None = None,
 ) -> "list[str | None]":
-    """Le um wire `#TCF.8B…`/`#TCF.8C…`. Fail-loud em cabecalho ou fronteira nao-canonicos.
+    """Le um wire `#TCF1B…`/`#TCF1C…`. Fail-loud em cabecalho ou fronteira nao-canonicos.
 
-    `rotulo` nomeia o wire NAS MENSAGENS DE ERRO. Default = `#TCF.8<disc>`. Quem delega pra
-    ca' com o cabecalho reescrito (a rota tipada `#TCF.8nB`) passa o rotulo original, senao
+    `rotulo` nomeia o wire NAS MENSAGENS DE ERRO. Default = `#TCF1<disc>`. Quem delega pra
+    ca' com o cabecalho reescrito (a rota tipada `#TCF1nB`) passa o rotulo original, senao
     o erro sai assinado com a forma interna e aponta pro mecanismo errado.
     """
     cab, sep, resto = tcf_text.partition("\n")
@@ -225,7 +225,7 @@ def decode_bn(
     # A 1a versao usava `campos[0].isdigit()` e `int(campos[1:], 16)` CRUS. `str.isdigit()`
     # aceita digito Unicode (`٢`), e `int(x, 16)` aceita zero a esquerda, maiuscula,
     # underscore (PEP 515), prefixo `0x` e sinal — uma familia INFINITA de grafias para o
-    # mesmo valor. O irmao no MESMO indice 7 (modo denso, `decoder.py`) ja' rejeitava tudo
+    # mesmo valor. O irmao no MESMO indice 6 (modo denso, `decoder.py`) ja' rejeitava tudo
     # isso, e `test_typed_singlecol.py::test_grafia_nao_canonica_fail_loud` ja' travava o
     # invariante ("duas grafias, mesmo valor, violaria S1.2"). O bN o violava.
     if len(campos) < 2 or campos[0] not in "12345678":
@@ -256,7 +256,7 @@ def decode_bn(
                 f"— corpo nao-canonico (truncado ou editado a mao)"
             )
         # Nada pode vir DEPOIS do bloco de bits: linha extra era
-        # ignorada CALADA, enquanto o irmao no mesmo indice 7 (modo denso) falha alto na
+        # ignorada CALADA, enquanto o irmao no mesmo indice 6 (modo denso) falha alto na
         # mesma sonda. Silencio aqui esconde wire truncado, concatenado ou editado a mao.
         if any(ln for ln in linhas[alvo + 1 :]):
             raise ValueError(
@@ -269,8 +269,8 @@ def decode_bn(
         )
 
     # O rotulo das mensagens de erro identifica o wire QUE O USUARIO MANDOU, nao a forma
-    # interna pra qual ele foi reescrito. A rota tipada (`#TCF.8nB`) chega aqui com o
-    # cabecalho ja' reescrito pra `#TCF.8B` — sem `rotulo` explicito, o erro sairia assinado
+    # interna pra qual ele foi reescrito. A rota tipada (`#TCF1nB`) chega aqui com o
+    # cabecalho ja' reescrito pra `#TCF1B` — sem `rotulo` explicito, o erro sairia assinado
     # como o irmao de STRING, que tem contrato de retorno diferente (auditoria,
     # achado [4]). Diagnostico que aponta pro mecanismo errado custa depuracao.
     rotulo = rotulo or f"{MAGIC}{disc}"

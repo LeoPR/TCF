@@ -11,10 +11,10 @@ object with the same methods, so filters chain.
 
 ## What it reads
 
-`#TCF.8M` (multi-column), `#TCF.8R` (records: the flat rectangular `list[dict]`, which since
+`#TCF1M` (multi-column), `#TCF1R` (records: the flat rectangular `list[dict]`, which since
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) is a multi wire with the
-discriminator swapped), `#TCF.8H` when it is a rectangular table, and the single-column
-route in all of its forms (`#TCF.8`, `#TCF.8n`, `#TCF.8b`, `#TCF.8bB`, `#TCF.8 :spec`, and
+discriminator swapped), `#TCF1H` when it is a rectangular table, and the single-column
+route in all of its forms (`#TCF1`, `#TCF1n`, `#TCF1b`, `#TCF1bB`, `#TCF1 :spec`, and
 the dense `B`/`C`), plus the **orphan** wire without magic (`stamp=False`), read the way
 `decode` reads it. In a single column the name is `"0"`, as in any anonymous column
 ([ADR-0029](../adr/0029-version-format-identification-semi-implicit.md)). Wires written by
@@ -42,7 +42,7 @@ blob = encode(table)          # 70 bytes
 That blob, line by line:
 
 ```
-#TCF.8M!b=uf,aN=valor,11B=ativo   header: name, mode and size per column.
+#TCF1M!b=uf,aN=valor,11B=ativo   header: name, mode and size per column.
                                   `N` and `B` are the type tags, one byte each.
 SP                                body of `uf`: raw mode, one line per value
 SP
@@ -121,7 +121,7 @@ v.where("uf", None)                              # None matches null
 `where` returns an object with the same query methods, restricted to the rows that matched.
 You can count, aggregate, group, project or filter again on it.
 
-**The slice exposes the view's surface, with one exception.** Since 0.8.4 it also answers
+**The slice exposes the view's surface, with one exception.** It also answers
 `columns`, `nrows`, `agg_by`, `strict()` and the whole telemetry (`total_bytes`,
 `column_bytes`, `materialized_bytes`, `report()`), which used to live only on the parent
 view. Telemetry is the one that matters most here, because the filter **is** the query, and
@@ -236,7 +236,7 @@ v.where("valor", 30).count()     # 1   int, because the column is `N`
 v.where("ativo", True).count()   # 3   bool, because the column is `B`
 ```
 
-A typed column does **not** push the table out of `.8M`: the type costs a 1-byte tag in the
+A typed column does **not** push the table out of `#TCF1M`: the type costs a 1-byte tag in the
 header.
 
 ### Soft by default, strict when you want it
@@ -280,7 +280,7 @@ against truthiness holds for text and does not hold for numbers.
 
 ### The UNION column, and the four ways to ask
 
-In a column that mixes bool and string (`#TCF.8bB`, [ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md))
+In a column that mixes bool and string (`#TCF1bB`, [ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md))
 the string is **not** the spelling of a bool: it is a value of the column, as legitimate as
 the boolean next to it. So the cast above does not apply there, and a `str` filter value is
 compared as it is, in both soft and strict modes.
@@ -302,7 +302,7 @@ raises, because `int` is still converted.
 
 > Until 2026-08-29 filtering by a string in that column returned the **boolean**'s row, and
 > the extras were unreachable even though `distinct` and `select` showed them. The view read
-> only the `b` at index 6 of the header and ignored the `B` at index 7, the union marker.
+> only the `b` at index 5 of the header and ignored the `B` at index 6, the union marker.
 
 ## What it does not do
 
@@ -313,10 +313,10 @@ chaining `where` is always AND, but within one column the predicate expresses OR
 
 It does not read what is not a table. Nested, ragged and optional fields make the view
 refuse with a message telling you to use `decode()`; a `dict` of columns with different
-lengths (`#TCF.8H#O`) is refused at opening with the same sentence. Null is **not**
-absence: `encode([{"a": 1}, {"a": None}])` produces a blob (`#TCF.8R5N=a...`) the view
+lengths (`#TCF1H#O`) is refused at opening with the same sentence. Null is **not**
+absence: `encode([{"a": 1}, {"a": None}])` produces a blob (`#TCF1R5N=a...`) the view
 reads as a table, and `select`, `where("a", None)` and `group_count` answer the same as
-the equivalent `.8M` table, because since
+the equivalent `#TCF1M` table, because since
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) that is the route it
 takes. A wire without magic (`stamp=False`) is read too, mirroring `decode`: one column
 `"0"` of strings.

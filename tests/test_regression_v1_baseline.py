@@ -26,9 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATASETS = ROOT / "datasets" / "synthetic"
 
 
-# Superficie de API publica. Sob ADR-0024/0028 (pre-1.0) a adicao e' ADITIVA —
-# atualizar esta lista ao exportar algo novo. Bump de versao (0.7.1 -> 0.8.0,
-# #TCF.8 vira default; ADR-0032/0028) acontece no release, nao a cada export.
+# O conjunto público e a assinatura do formato são contratos independentes.
 EXPECTED_PUBLIC_API = {
     "encode",
     "decode",
@@ -50,7 +48,7 @@ EXPECTED_PUBLIC_API = {
     "LazyTCF",  # A4
     "Filtered",  # A4
     # encode_hierarchical REMOVIDO do publico (Passo 2, API unica 2026-07-23): encode() rota
-    # entrada aninhada pro .8H; o dev usa so' encode/decode (simetrico ao decode).
+    # entrada aninhada pro #TCF1H; o dev usa so' encode/decode (simetrico ao decode).
     # encode_table/decode_table APOSENTADOS 2026-06-24 (T-CODE-LEGACY-PRUNE-PRE-07)
 }
 
@@ -73,12 +71,13 @@ class TestPublicAPISurface:
             assert hasattr(tcf, name), f"tcf.__all__ lista '{name}' mas nao existe"
 
     def test_release_version_and_format(self):
-        from tcf.wire import ERA_ATUAL
+        from tcf.wire import FORMAT_VERSION, MAGIC_BASE
 
         # Package and on-disk format have independent version numbers.
-        assert tcf.__version__ == "1.0.0"
-        assert ERA_ATUAL.base == "#TCF.8"
-        assert encode(["abc", "abcd"]) == "#TCF.8\nabc\n1d\n"
+        assert tcf.__version__ == "1.0.1"
+        assert FORMAT_VERSION == (1, 0)
+        assert MAGIC_BASE == "#TCF1"
+        assert encode(["abc", "abcd"]) == "#TCF1\nabc\n1d\n"
 
     ENCODE_SIGNATURE_FROZEN = [
         ("data", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty),
@@ -120,30 +119,30 @@ class TestPublicAPISurface:
 
 
 D1_D9_BYTES_FROZEN = {
-    "D1-emails-simples": 125,
-    "D2-emails-quote-id": 173,
-    "D3-stress-substring": 184,
-    "D4-caos-mix": 120,
-    "D5-padroes-multiplos": 267,
-    "D6-poucos-em-ruido": 274,
-    "D7-aninhamento": 222,
-    "D8-cabeca-cauda": 107,
-    "D9-frequencia-alta": 73,
+    "D1-emails-simples": 124,
+    "D2-emails-quote-id": 172,
+    "D3-stress-substring": 183,
+    "D4-caos-mix": 119,
+    "D5-padroes-multiplos": 266,
+    "D6-poucos-em-ruido": 273,
+    "D7-aninhamento": 221,
+    "D8-cabeca-cauda": 106,
+    "D9-frequencia-alta": 72,
 }
 
 WIRE_SHA256 = {
-    "D1-emails-simples": "5a5330c130380472fffa92548f7df992f0bcbe20e4610363e6fa4ccf86fbe9e3",  # pragma: allowlist secret
-    "D2-emails-quote-id": "24af767292ff80a39f3f22d7070e0ab7c4bb94e5ebdfc6f6aa908da2d2643e87",  # pragma: allowlist secret
-    "D3-stress-substring": "92fa8e8db283d80d5d5cf8d387a9de9e8f9df87f829d796b918d4a80b63c58f3",  # pragma: allowlist secret
-    "D4-caos-mix": "09a0ad47efe0ff7233757476121f65a003cbf68fc156d79a62b52d76ad90c418",  # pragma: allowlist secret
-    "D5-padroes-multiplos": "c8c6ce8114eaefe551352cfceae33743829cef8fc2b8e1dba188f61c9aedd8f7",  # pragma: allowlist secret
-    "D6-poucos-em-ruido": "39186173d216d37831161c13f1a547eec6b450fb2b74c1997b4db59c6943ecb7",  # pragma: allowlist secret
-    "D7-aninhamento": "c2fa7469566adf9d83c36a92adae9cc615aaebca8c437c7e7f4f3e5518fc3fcf",  # pragma: allowlist secret
-    "D8-cabeca-cauda": "70c7009b345376fa146667322aaa35c45d240c0a92deb888b5ef2e9ae9b35c1c",  # pragma: allowlist secret
-    "D9-frequencia-alta": "8657265dfa88c5696ddfe503d6ea5332ed89762b3ee19710a443c18de2687be0",  # pragma: allowlist secret
-    "D17a": "387aa943d43f38aa279fb7e358bd2a6dadb74a3918b3e60c89e83ffd8890a01d",  # pragma: allowlist secret
+    "D1-emails-simples": "6075873d0f16a98cb86fb2e7bc4eae5117e6e62d119233007e22e9c55971f538",  # pragma: allowlist secret
+    "D2-emails-quote-id": "a38fff5a1f647ee4f434c491d78aff69ccf379f3126ad10e131d2fc0e59fdee9",  # pragma: allowlist secret
+    "D3-stress-substring": "15f1212ee333dfef5a35fd1fe3fe060931b519bf7f136505660fbcebe6838565",  # pragma: allowlist secret
+    "D4-caos-mix": "49c8552248fe4b1d13ffc91b75ca3ac7278af7b276d7960b24522e2a3395aa4d",  # pragma: allowlist secret
+    "D5-padroes-multiplos": "f71358d99f94876c5797305899f7199d4846f63fd5cb5752217dc7165bcbb539",  # pragma: allowlist secret
+    "D6-poucos-em-ruido": "44fd2e9bb0830683e315dcfc7f4ca6f4cfb1a5b05baa558e77809ea48a8b658b",  # pragma: allowlist secret
+    "D7-aninhamento": "ef6636cee1028fd89a820f0ead8c19c0801d9afcf8760f4e974acce70716bf61",  # pragma: allowlist secret
+    "D8-cabeca-cauda": "58616768ecbd032912200f923be976ed42a2ada827222a537bbbdf32ecb1de4f",  # pragma: allowlist secret
+    "D9-frequencia-alta": "59cd95adf05cdeb53918e255a5a9131d94f120181e5b944d23127581f7810c69",  # pragma: allowlist secret
+    "D17a": "2105edaeca92726a64eed8275636af86ee0e39b55d830a23e89aca8cb5790bff",  # pragma: allowlist secret
 }
-D17A_INVARIANT = 300
+D17A_INVARIANT = 299
 
 
 def _load_single_col(name: str) -> list[str]:
@@ -189,14 +188,14 @@ class TestD17AInvariant:
         assert sha256(text.encode("utf-8")).hexdigest() == WIRE_SHA256["D17a"]
         actual = len(text.encode("utf-8"))
         assert actual == D17A_INVARIANT, (
-            f"D17a baseline (300B, #TCF.8M) mudou: obteve {actual}B. Re-pina so' se a "
+            f"D17a baseline (#TCF1M) mudou: obteve {actual}B. Re-pina so' se a "
             f"mudanca de formato for INTENCIONAL (ADR-0024/0025)."
         )
 
-        magic = "#TCF.8M"
+        magic = "#TCF1M"
         line0 = text.split("\n", 1)[0]
         assert line0.startswith(magic), f"shebang invalido: {line0[:12]!r}"
-        # #TCF.8M: meta INLINE (sem prefixo '# '); ultima coluna bare (sem '=')
+        # #TCF1M: meta INLINE (sem prefixo '# '); ultima coluna bare (sem '=')
         meta = line0[len(magic) :]
         assert not meta.startswith("# ")
         pairs = meta.split(",")

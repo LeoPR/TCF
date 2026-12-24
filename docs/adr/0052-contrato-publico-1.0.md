@@ -1,6 +1,8 @@
 # ADR-0052 — Estabilizar a API e a leitura de `#TCF.8` na série 1.x
 
-**Estado** aceito para a versão 1.0.0. O versionamento do pacote passa a ser
+**Estado** aceito para a versão 1.0.0. A decisão sobre assinatura e
+compatibilidade de leitura é substituída pelo [ADR-0053](0053-assinatura-publica.md).
+As regras de API, omissão e limites continuam vigentes. O versionamento do pacote passa a ser
 semântico, conforme [ADR-0024](0024-pre-1.0-versioning-git-as-compat.md).
 O acoplamento do minor ao formato no [ADR-0028](0028-pre-1.0-versioning-minor-format-coupling-release-cadence.md)
 se aplica aos pacotes 0.x.

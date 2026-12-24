@@ -1,321 +1,87 @@
-# TCF: Roadmap
+# TCF · Roadmap
 
-> Visão **organizada por tier** do que fazer (sem ordem fixa dentro de cada tier).
-> Registro granular de hipóteses: [`experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md`](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md).
-> Estado atual sempre em [`STATUS.md`](STATUS.md).
->
-> **Critério recorrente do owner**: preferir o que é **barato** e **não afeta o núcleo
-> com severidade** (exceto bug fix). Invariantes: `src/tcf` só muda com aprovação
-> explícita; **lossless por default**; **GATE real-world** (`tests/test_real_world_snapshots.py`)
-> obrigatório pra qualquer mudança em HCC / pre-pass / prune; nada de weld de natureza/lossy
-> sem medir o **incremento** em ≥2 datasets reais (anti-incidente 2026-05-21).
+[Estado atual](STATUS.md) · [Contrato do arquivo](docs/adr/0053-assinatura-publica.md) ·
+[Fila de trabalho](tickets/README.md) · [Resultados](experiments/results/format1/README.md)
 
-## Série 1.x
+## Formato 1.0
 
-A [política de compatibilidade](docs/adr/0052-contrato-publico-1.0.md)
-protege a API pública e a leitura do formato. A avaliação de perfis de busca,
-a redução de alocações e os testes de confiabilidade continuam no
-[ticket de desempenho](tickets/T-PERF-BORDAS-E-MODOS-09.md).
+`#TCF1` fixa as operações que um leitor precisa entender. O processador pode
+evoluir até a série 2.x emitindo o mesmo formato. Cada mudança deve responder
+a uma pergunta concreta. Um leitor 1.0 consegue reconstruir os dados com a
+mesma semântica? Se a resposta for negativa, abrir uma decisão de formato antes
+de implementar a nova representação.
 
-### O que a medição já estabeleceu
+### Critérios de entrega
 
-| achado | número | consequência |
+- Verificar as assinaturas na wheel instalada. O leitor rejeita versões
+  numéricas desconhecidas, inclusive quando o prefixo coincide com a versão atual.
+- Manter os dois conjuntos de regressão, reconstrução tipada, limites, casos
+  adversariais e equivalência Python/Cython. Usar o Shaper para testes de volume.
+- Divulgar a [conversão dos arquivos de controle](docs/reference/json-equivalence.md#arquivos-de-controle).
+  Atualizar leitores antes de distribuir arquivos a outros consumidores.
+- Conferir a versão do pacote, exemplos, links e resultados antes de publicar.
+
+## Prioridades do processador 1.x
+
+| Ordem | Trabalho | Como decidir |
 |---|---|---|
-| o eixo quente é **cardinalidade**, não volume | `lineitem` 60k = 475 s · `adult` 49k = 3,3 s (**143×**) | otimizar por cardinalidade, não por linhas×colunas |
-| **encode** é mais caro nos casos medidos | razão de **3,6× a 1.060×** (remedido 2026-09-01 na 0.8.4; 20,3× no caso real de 3.000 × 15) | priorizar pela carga e pela topologia; a assimetria não exclui decode ou consultas da otimização |
-| os **bytes já estão lá** | `tcf+brotli` = 2,3% do JSON (metade do `json+brotli`) | falta tempo pra colhê-los |
-| break-even hoje | **1,2 a 36 Mbps** | linear no custo de CPU: encode 10× → ~360 Mbps. Mas o break-even **não é um número por projeto, é um por topologia**: quem paga o encode e quantas vezes muda a conta inteira (`T-STUDY-USE-PROFILES`, nota de 2026-09-01) |
-| borda superior | 500 mil linhas = 53 min de CPU, 1,2 GB, sem terminar | o alvo é volume pequeno; isto é a borda |
+| 1 | Reduzir o custo de leitura de literais e colunas tipadas em `quick` | Comparar leitura completa com JSON e TCF, incluindo Adult, onde o protótipo perde para o padrão. Exigir os mesmos limites e tipos. |
+| 2 | Investigar o custo de busca em texto com muitos valores distintos | Perfilar Online Retail, separar OBAT, HCC e transposição. Comparar atalhos de busca com o mesmo código sem atalho e medir o custo em tamanho. |
+| 3 | Medir a contribuição de cada etapa | Cronometrar o controle de JSON colunar, incluindo transposição nas duas pontas. Isolar literal e RLE adjacente. Variar ordem, semente, cardinalidade e correlação. |
+| 4 | Decidir se `quick` vira uma opção pública | Validar dados independentes, nulos, misturas, entradas inelegíveis, memória de pico e latência de cauda. Definir recusa ou retorno ao padrão e medir o custo dessa decisão. |
+| 5 | Fortalcer consultas e limites | Orçamento global opcional, projeção com validação, contagem por grupos e recorte sem expansão. Exigir equivalência com a leitura completa. |
 
-> **O TCF não é ETL.** Os números de volume acima descrevem uma **borda**, não o alvo, e
-> servem para ordem de grandeza e não para decidir. A decisão é por topologia: cliente
-> encodando e servidor consumindo distribui o lado caro; servidor encodando payload único o
-> concentra no caminho da requisição; e no disco o concorrente deixa de ser CSV e passa a ser
-> Parquet, que ainda não foi medido. A tabela por topologia está em
-> [`a-assimetria-encode-decode.md`](docs/theory/conceitos/a-assimetria-encode-decode.md).
+O [ticket de desempenho](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick) reúne
+os critérios do perfil. O [comparador](scripts/bench_perf/profiles.py)
+mede a política de escrita com o mesmo leitor. O recorte atual inclui um
+sorteio por fonte e tamanho. Não sustenta uma promessa de velocidade geral.
 
-Base: labs `0100`
-e `0300`.
+### Perfis e objetivos
 
-### Eixo 1: desempenho, bordas e modos
+Meça escrita, leitura, memória de pico, latência até o primeiro resultado e
+tamanho final separadamente. Compare uma escrita para muitas leituras com uma
+escrita por requisição, incluindo custo de transporte quando aplicável.
+Use o [estudo de perfis](tickets/T-STUDY-USE-PROFILES.md) para escolher cargas.
 
-Ticket-mestre: [`T-PERF-BORDAS-E-MODOS-09`](tickets/T-PERF-BORDAS-E-MODOS-09.md).
+- **Padrão** continua a comparar representações por coluna.
+- **Quick** explora busca limitada, com o custo da decisão incluído no tempo.
+- **Memória limitada** precisa de orçamento mensurável e comportamento explícito ao excedê-lo.
+- **Baixa latência** precisa de uma medição até o primeiro resultado utilizável.
+- **Compressão máxima** precisa demonstrar ganho em fontes independentes por unidade de CPU.
 
-**Otimização multicamada e multiobjetivo**: arquitetura → algoritmos → implementação na
-linguagem → compiladores/runtime → linguagens auxiliares. Cada camada admite melhorar,
-revisar ou substituir o caminho atual. Comparar memória, velocidade, CPU, latência e
-compressão; preferir ganhos no conjunto ou oferecer perfis para trocas medidas. Direção,
-critérios e limites de incorporação estão no ticket-mestre; nenhum backend está escolhido.
+Os três últimos são objetivos de pesquisa. Evitar nomes de API antes de
+mostrar que as opções cobrem necessidades diferentes. Separar ganho algorítmico
+na mesma linguagem de ganho de implementação no mesmo algoritmo.
 
-- [**Revisão dos algoritmos e testes**](tickets/T-PERF-BORDAS-E-MODOS-09.md#revisao-pre-10).
-  Partir da coluna literal e do RLE adjacente para medir o custo de cada transformação.
-- Comparar uma codificação para N leituras e uma codificação por requisição.
-- **tabela de bordas por eixo**, com cardinalidade separada
-- fechar o **F3-3** (paralelismo byte-idêntico + combos) que a janela de massa não alcançou, no
-  [`T-CODE-PARALLEL-BUDGET`](tickets/T-CODE-PARALLEL-BUDGET.md)
+### Outras melhorias compatíveis
 
-### Eixo 2: armazenamento e ecossistema
+- [Consultas e recortes](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) usam a menor
+  evidência suficiente. Conferir projeções, valores nulos e posições com a
+  leitura completa. Estudar índices derivados antes de persistir metadados.
+- Medir o ganho adicional de filtros por domínio, bN em tabelas, dicionários e
+  divisão estrutural. Usar pelo menos duas fontes adequadas por filtro. As
+  representações novas seguem a decisão de formato.
+- Consolidar testes duplicados pela falha que detectam. Preservar casos de
+  fronteira que não aparecem em dados comuns, incluindo referências, escapes,
+  contagens, expansão e nomes ambíguos.
 
-**O trilho já existe**, não abrir ticket paralelo (**I7**):
+## Processador 2.0 e pesquisa
 
-| registro | o que já decidiu |
+| Frente | Experimento decisivo |
 |---|---|
-| **`O-FMT-20`** ([registry](experiments/lab/dirty/notas/2026-05/futuras-otimizacoes-formato.md)) | registro-'0'/schema-declare para **append**, conversão a **parquet** e **index sidecar `.tcfx`** |
-| **`H-QUERY-04`** (Tier 1 abaixo) | design de índices: *derivável > {in-file inerte / sidecar `.tcfx`} > formato*; escolha **por perfil de uso**: transmissão sem índice, at-rest index-on-arrival |
-| lab `2026-07-13-0156` | composição de compressão **já medida**: em texto livre denso o codec binário sozinho vence e o TCF por baixo **piora (−41%)**; em tabela estruturada vence e compõe. **Quem decide é a estrutura, não o container** |
+| Fluxo incremental | Medir primeiro lote, buffers e cópias. Tratar como problema de formato qualquer enquadramento novo exigido pelo leitor. |
+| [Paralelismo](tickets/T-CODE-PARALLEL-BUDGET.md) | Limitar trabalhadores por chamada e processo, medir saturação, cancelamento e pico. Verificar equivalência determinística. |
+| Backends nativos e WebAssembly | Comparar Python, Cython e protótipos com o mesmo algoritmo, dados e saídas. Incluir a travessia entre linguagens. |
+| Armazenamento e transporte | Medir append, índices derivados, projeção, Parquet e compressão externa em cenários distintos. Avaliar dicionário compartilhado com custo de sincronização. |
 
-Novidade a investigar: [`T-HTTP-QUERY-E-VIEW`](tickets/T-HTTP-QUERY-E-VIEW.md), **QUERY virou
-RFC 10008** (jun/2026): corpo na requisição, safe/idempotente e **resposta cacheável com o
-corpo na chave**. É o envelope que faltava para o `view()`, e conversa direto com at-rest.
+## Projetos auxiliares
 
-Execução de H-QUERY-06/07: [`T-CODE-VIEW-SUBTCF-RECORTE`](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md),
-alvo `.9`. A viabilidade está provada para `.8M`; a API pública depende dos contratos de
-índice, projeção e canonicidade, mais fallback correto para single-column e `.8H`.
+[Shaper](src/shaper/README.md) controla volume, sorteio, dimensão e estratos.
+Acompanhar cobertura de pares de campos em amostras independentes.
+[LLM → SQL](src/llm_query/README.md) avalia o menor contexto suficiente para
+uma pergunta e o menor modelo que mantém a correção da consulta, usando
+metadados por padrão. O diagnóstico multitabular fica em `scripts/schema_gadget/`.
+Esses projetos evoluem fora do pacote TCF.
 
-**Princípio transversal da `view`**: oportunista no custo, determinística na resposta.
-Cada pergunta e cada blob derivado devem usar a menor evidência suficiente já disponível
-no wire, em ordem local: header → estrutura compacta → K únicos/índices → posições e
-colunas pedidas → materialização. Se a estrutura não prova a resposta, faz fallback sem
-mudar a semântica. O `.8` fecha correções e contratos óbvios; fusão, pushdown posicional e
-novas rotas de sub-TCF vão para lab/`.9`. Owners:
-[`DECISAO-GROUPING-SEMANTICA`](tickets/DECISAO-GROUPING-SEMANTICA.md) e
-[`T-CODE-VIEW-SUBTCF-RECORTE`](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md).
-
-### Eixo 3: manutenção
-
-Revisar por funcionalidade, do ponto de entrada até a evidência que a sustenta.
-Aplicar [I1 do guia do projeto](AGENTS.md)
-e verificar a árvore que um novo colaborador recebe ao clonar.
-
-| Superfície | Critério de revisão |
-|---|---|
-| Código e configuração | Conferir chamadas, API pública, imports dinâmicos, build e CI antes de retirar um caminho sem uso. |
-| Testes | Identificar a falha que cada caso detecta. Consolidar duplicatas preservando entradas de fronteira e implementações independentes. |
-| Teoria e documentação | Manter explicações vigentes e hipóteses com pergunta aberta. Conferir exemplos e referências contra o código. |
-| Mapa e índices | Regenerar o índice público, validar links e conferir que os caminhos publicados estão no Git. |
-
-| item | onde |
-|---|---|
-| consolidação do core (C1 rename M8A→HCC, C2 achatar decode) | `T-CODE-CORE-CONSOLIDATE` (declarado "abertura do ciclo pós-release") |
-| descapar V2-B formas B/C | `T-CODE-DESCAPAR-V2B` |
-| quoting/escaping além do backslash interim | `T-FMT-QUOTING-STUDY` · `T-FMT-ESCAPE-COMBINATORIAL-STUDY` |
-| assinatura de contrato (`drop_names`, `sort_by`) | `T-FMT-CONTRACT-SIGNATURE` |
-| perfis de uso / calibração dos vértices | `T-STUDY-USE-PROFILES` |
-| perfis macro (`fast=true`) | sem ticket próprio: hipótese `H-PROFILE-01` do [registry](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md), citada em `T-PERF-BORDAS-E-MODOS-09` e `T-API-SCHEMA-PRESCRITIVO` (casa com os modos do eixo 1) |
-
-### Decisões do owner ainda abertas
-
-- **bN-dense no FLOOR, COMO entrar** (o `T-BN-MULTICOL` citado no ADR-0036; hipótese H-TYPE-04
-  do registry): (a) ligado por padrão, com re-pin de D17a e
-  real-world registrado em ADR, ou (b) atrás de flag desligada (`fallback_bn=False`).
-  Plano pronto, escopo `.8M`, marcador `#` já reservado no registry, nunca-pior por
-  construção (entra no `min()`). Medido: tabela real 1,86x menor, mas o ganho encolhe sob
-  gzip e some com N pequeno. Nada em `src/tcf` foi tocado. Labs `2026-07-23-1857` (v2) e
-  `-1832`.
-- **ruff-format em massa** (68 arquivos): aplicar como commit isolado, ou remover o hook
-- o **`uv.lock`** que entrou no commit da limpeza de comentários
-
-### Registrado, sem casa própria ainda
-
-- **Track 2 L01-L05**: estudos de camada de algoritmo (token-level, detecção de slot,
-  marcadores tipados, balanceamento de árvore, pré-filtro). Adiados explicitamente.
-- **Gate forte do CNPJ**: a nature é confirmada-empírica com **uma** fonte real; subir a
-  confiança pede N >= 5 fontes distintas. Só se houver interesse em fortalecer a claim.
-
-### Metas para a 1.0
-
-A 1.0 fixa o contrato público a partir do código vigente. Adaptações de
-versões experimentais ficam no histórico do git. A [comparação de políticas](scripts/bench_perf/README.md)
-separa custo de busca, implementação do detector e efeito da ordem dos dados.
-
-O [perfil `quick`](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick) fica experimental.
-O candidato prioritário é o literal colunar com o cabeçalho vigente. O RLE
-adjacente precisa pagar o custo adicional de detecção e leitura. A entrada na API
-depende de validar as duas pontas com os mesmos dados e garantias do pacote.
-
-| Frente | Antes de congelar a 1.0 | Pesquisa para a 2.0 |
-|---|---|---|
-| Compressão | Comparar literal, RLE e encoder completo. Validar qualquer perfil aceito no mesmo leitor. | Busca ampliada e novos contratos de representação quando justificados. |
-| Latência | Medir tempo de conclusão, partida e consumo na API que entrega o texto integral. | Entrega incremental, primeiro resultado útil, canais e destinos de saída (V2-J). |
-| Paralelismo | Validar o controle por chamada e a equivalência com o serial, inclusive com nulos. | Avaliar coordenação entre etapas, execução paralela na leitura e orçamento global de CPU. |
-| Memória | Medir pico e cópias durante encode, decode e consultas. | Acesso em disco sem cópia e binarização interna (V2-K e V2-L). |
-
-Os controles avançados são candidatos. [T-CODE-PARALLEL-BUDGET](tickets/T-CODE-PARALLEL-BUDGET.md)
-rege os limites de CPU e o [ADR-0018](docs/adr/0018-v2-format-roadmap.md) rege as frentes de I/O.
-
-**Decisão de lançamento**
-
-A série 1.x mantém o encoder padrão. A [análise de quick](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick)
-identifica ganhos em agrupamentos longos e custos variáveis na detecção e na
-leitura. O ensaio depende de implementação compilada. Faltam evidências para
-oferecer essa opção com a mesma garantia no pacote universal.
-
-A [especificação](docs/algorithms/TCF-format.pt-BR.md) e o
-[contrato de omissões](docs/adr/0052-contrato-publico-1.0.md) regem os gates.
-A [avaliação de limites](tests/test_decode_max_length.py) separa o teto por coluna
-do consumo agregado. Um orçamento global e validação integral optativa na
-`view` são propostas de extensão.
-
-O port completo para Rust depende desse contrato estável. Experimentos com
-trechos compilados podem antecipar a análise de custos.
-
-## Tier 1: melhorias candidatas à série 1.x
-
-Tudo opt-in / gadget / knob; impacto no núcleo nenhum/leve (ou atrás de GATE).
-
-| id | item | custo | impacto núcleo | nota |
-|---|---|---|---|---|
-| **H-QUERY-01** | [Consultas seletivas com `view()`](docs/reference/lazy-view.md) | M | leitura | Disponível no pacote. Validar custo e exatidão por modo, incluindo filtros e agrupamentos. |
-| **H-QUERY-04** | Expansão (design 2026-06-17): **decode-como-DAG**, decode parametrizado (`execute()` pushdown), **índices escondidos** pra grouping | M | nenhum (gadget) | **DESIGN FEITO** (`nota`). Princípio: índices = **derivável > {in-file inerte / sidecar `.tcfx`} > formato**, nunca in-blob por default; decisão de índice **por perfil de uso** (transmissão = sem índice; at-rest = index-on-arrival). Unificação **não-dura** (fazer cada→otimizar→fatorar o comum, não monólito); paralelismo por coluna. Plano fases A/B/C + transversal, barato no gadget. Limite duro: coluna `tcf` é entrelaçada → fallback total (o lazy vive em `@dict`/raw). |
-| LAZY-QUERY-RUNS (=L3) | agregar/contar grupos sem expandir a coluna | - | nenhum | **FEITO via dicionário/raw** (`group_count`/`nrows`). **Achado**: o `*N|` do modo-tcf é entrelaçado (OBAT+HCC, refs entre linhas), **não separável**; o ganho limpo vive no dict/raw. |
-| **FILTRO-NUMERO** | Filtro/nature básico de **número** (além de CPF/CNPJ/IP) | S | leve | **CARACTERIZADO → PARK** (`2026-06-16-number-nature-caracterizacao/`): **weighted na tabela NÃO atinge ≥15% em 2+** (adult 14,5%, receita 7,1%, tpch 3,4%, beijing 1,3%) e **some sob brotli** (≤6%). Ganho per-coluna (fnlwgt −41%) dilui na tabela. dict/seq-RLE/split já cobrem. Reabrir só como **nature opt-in estrita** se houver caso de transporte cru integer-heavy. Variantes (padded-int / scaled-decimal-lossy) → Pacote 10/v2.0. |
-| FILTROS-POPULARES | CEP, telefone, MAC, data-BR + clássicos-BR (PIS/renavam/título/CNH...), barato-primeiro | S | nenhum (CEP/PIS/renavam/título/CNH) ou máquina nova (telefone/RG/placa) | **ALVO .9** (owner 2026-07-12, Opção A do [T-SPEC-STATUS-08](tickets/T-SPEC-STATUS-08.md)): a máquina JÁ cobre 5/7 por construtor (`check_fn` é param livre); o gargalo é DADO: nenhum hub tem a coluna e o gerador só faz cpf/cnpj. Weld só com ganho ≥15% em 2+ reais. A regressão F4 (+7339B em receita real) foi RESOLVIDA pelo FLOOR nature-compete (never-worse, welded 2026-07-12); o que fica pro `.9` é o CEILING abaixo. Pré-reqs: anonimizador §2.3 + gerador estendido (não existem). Um por vez, com dataset real. |
-| **NATURE-DELTA / FIELD-SPLIT** | Nature delta-aware / decomposta em subcódigo (CEILING): corpo-int deltado ou base8Δ\|filial-dict\|DV=0; CNPJ real ordenado medido ~16-17KB vs 32665 baseline (~2×) | M | **médio** (spec estatal por coluna; `encode_value` per-value não expressa) | **ALVO .9/pré-1.0** ([T-SPEC-DEEPDIVE-08](tickets/T-SPEC-DEEPDIVE-08.md) §2/§4-bis/§4-ter, medido com RT no lab `2026-07-12-1917-spec-camadas-v1`, forma S5 sempre-boa em 3/4 regimes). Mesma lógica vale pro CPF (9º díg = região fiscal). Gate real-world + sobrevive-a-brotli antes de weldar. |
-| **H-NAT-MARK-01** | Marcador de nature **auto-descritivo** no header (o SPEC viaja com o TCF) | M | leve | **SHIPADO no `.8` p/ natures core** (verificado 2026-07-13): o `#TCF.8M…:cpf` / `#TCF.8 :cpf` carrega o `:id` no header e o `decode` reverte **sem spec out-of-band** (header autoritativo; RT True). Veio de carona com o FLOOR nature-compete. Resolução **core-only** (CPF/CNPJ/IP); id desconhecido → exige spec out-of-band coincidente (ver [T-API-BOUNDARY-CONTRACTS](tickets/T-API-BOUNDARY-CONTRACTS.md)). ADR-0027 (`accepted`, MVP soldado em 2026-06-24) fica como registro do design; o **registry carregável de terceiros** segue aberto (`.9`/pré-1.0). Substitui o antigo "DESIGN FEITO → PARADO em (A)". |
-| V2-RLE-STREAM | RLE no stream de índices do V2-B (follow-up do 0.7) | S | nenhum | **CLOSED p/ geral; NICHO textual-puro ABERTO (decisão do owner)** (caracterizado 2026-06-19, `lab`). Geral: +1,19% weighted/7 reais, 0/7 ≥15%, −1,39% sob brotli. **Nicho** (payload minúsculo, low-card texto **skewed**, ordem natural, textual-puro): situacao +55%, workclass +22% (2 reais ≥15% no nicho). Achado: **clusterizado flipa p/ tcf-`*N|`** (overlap); stream-RLE só ganha em runs curtos+skewed. Weld = #TCF.8+GATE. Decisão do owner se o nicho "transmissão minúscula" justifica. Registro: [roadmap-hipoteses Pacote 11-bis](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md) (H-V2RLE-01/02); família RLE: `estudo`. |
-| H-INTRA-01/02/03 | Repetição **intra-valor** (fatorar `111.` dentro de um valor) | M | **médio** | Pacote 11 / O-FMT-17. **Medida em 2026-08-14 e adiada**: o núcleo não captura repetição intra-valor, por construção, porque o OBAT compara só as extremidades. Se reabrir: decidir engine (OBAT×HCC), **medir net** com escape de dígito e **overlap** com nature/split. GATE obrigatório, *não atropelar*. |
-| **OMIT-CONTRACT** | Contrato de omissão do formato (deduzir / convenção-default / declarar + fail-loud) | S | nenhum (contrato) | **AVALIAR ANTES DE FECHAR O 1.0** (owner 2026-07-07): [T-FMT-OMIT-OR-DECLARE](tickets/T-FMT-OMIT-OR-DECLARE.md): 4 categorias, invariantes fail-loud + proveniência; generaliza o eixo versão do ADR-0029. |
-| V2B-DESCAPAR-B/C | Descapar V2-B além da forma A: forma B (+skip cadence-aware) e C (sem cap) | M | **médio** (toca min() por coluna) | **ALVO .9** (T-REL-08-CLOSEOUT Passo 1b, 2026-07-10): forma A (cap 8192) welded no .8 (`a201c1e`); estudo/medições das formas B/C vivem em [T-CODE-DESCAPAR-V2B](tickets/T-CODE-DESCAPAR-V2B.md) (closed-parcial). Gate real-world obrigatório. |
-| QUOTING-STUDY | Quoting/escaping de nomes além do backslash interim (CSV-quote / smart) | S | leve (gramática do meta) | **ALVO .9** (T-REL-08-CLOSEOUT Passo 1d, 2026-07-10): interim backslash = entrega do .8 (fuzz-validado); estudo em [T-FMT-QUOTING-STUDY](tickets/T-FMT-QUOTING-STUDY.md) (filho de T-FMT-NAME-ESCAPING); pressão real vem da hierarquia `{}[]`. |
-
-**Lazy-view, em etapas** (a "venda": descomprimir só o suficiente pra responder): L1
-column-pruning + agregadores (PoC) · **L2 medido**: `where(CustomerID=X).sum(Quantity)`
-("qtd comprada por um usuário") toca **7,9%** do blob, `count()` 0,2%, vs `decode()` 100%
-(online-retail 5k×8) · L3 agregar runs (`*N|`) sem expandir · L4 filtro por índice (`@`) ·
-L5 **layout p/ baixa latência** (organizar pra uma query-alvo tocar o mínimo; dimensões
-**memória/velocidade/latência/compressão**). **Não é versão de formato**, lê o `#TCF.8` existente (ADR-0032).
-**L3, L4 e L5 já feitos** no gadget. L3/L4 (via dict/raw): `nrows`/`group_count`/`where`
-contam/agrupam/filtram **sem expandir as N linhas**, varrendo o stream do dicionário
-(`where(workclass='Private')` em 5k toca ~5% do blob, sem cachear a coluna). L5 (`group_ranges`/
-`agg_by`): quando a chave sai contígua, o group-by vira slice (o "qtd por usuário"
-= `agg_by('CustomerID','Quantity','sum')`, verificado), e o `agg_by` cai no caminho
-order-free quando ela não sai, então nunca levanta por layout. Achados: (1) agregar `*N|`
-direto no modo-tcf não é separável (OBAT+HCC entrelaçados): o ganho limpo vive no
-dicionário/raw; (2) o `sort_by` deixou de ser trade-off de bytes no
-[ADR-0050](docs/adr/0050-sort-by-vira-candidato-o-floor-decide.md): ele virou **candidato**,
-o encoder emite as duas versões e fica com a menor, e por isso pedir o layout nunca custa
-bytes e também não garante que ele saia (o `group_ranges` continua estrito, de propósito).
-
-**Filtros modulares (H-NAT-MARK-02, ideia do owner)**: `natures/` vira **pasta de plugins**,
-cada filtro um módulo spec auto-contido (regex + transform + id), com um registry que descobre
-os de terceiros (drop-in), pra outros desenvolverem os seus. **A API/pasta não é versão** (output
-idêntico); só o *spec viajar no header* pra auto-decode por terceiros **é versão (0.8)** = H-NAT-MARK-01.
-**Plano completo (DSL textual → "compilador" → registry → header)**: `filtros-dsl-plano.md`.
-As natures já são paramétricas (`TemplatedCheckedSpec`/`TemplatedPaddedSpec` = dados + `check_fn`), então o
-compilador é um gerador de instâncias (1:1). Fluxo faseado: **F1 ✅ FEITO** (`scripts/natures_compiler/`,
-DSL flat→spec, round-trip obrigatório, **9 testes, zero src/tcf**; regenera CPF/CNPJ/IP do DSL == à mão;
-achado: CEP/MAC precisam spec novo) → **F1.5 ✅ FEITO** (registry gadget, lookup de nature por nome, semeado com cpf/cnpj/ip; 5 testes) →
-**F2 ✅ FEITO no `.8`** (spec viaja no header #TCF.8 = H-NAT-MARK-01; [ADR-0027 `accepted`](docs/adr/0027-nature-mark-header-self-describing.md), MVP soldado em 2026-06-24;
-a escolha do owner de 2026-06-17, de **não implementar agora** porque o magic permanente não se justificaria só por DX, foi revista uma semana depois) → **F4** builder visual (2.0, front-end
-do mesmo compilador). Ressalva: o DSL vale como **infra/DX/explicabilidade**, não garante bytes; gate de ganho antes de weldar.
-
-### Cheap-wins (organizados 2026-06-17)
-
-**Tier A, zero core (infra/docs), feitos:**
-- ✅ **CW-1 release.yml** + Trusted Publishing (tag `v*` → `uv build`+`uv publish` via OIDC, sem
-  token; gate byte-canonical antes de publicar). Pré-req 1x no PyPI: cadastrar o repo como Trusted
-  Publisher de `tcf-format`. [`.github/workflows/release.yml`](.github/workflows/release.yml)
-- ✅ **CW-2 Reference dos knobs** (`fallback`/`min_header`/`min_len`/`sort_by` + trade-offs medidos).
-  [`docs/reference/encode-knobs.md`](docs/reference/encode-knobs.md)
-- ✅ **CW-3 Higiene de comentário CI**: baseline do `D17a` corrigida.
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-
-**Tier B, toca `src/tcf`, exige aprovação (NÃO são cheap-wins puros):**
-- ✅ **CW-4 FEITO** (owner OK, 2026-06-19): docstrings stale alinhados em `src/tcf`, e a
-  baseline do `D17a` corrigida junto. **Só docstring/comentário, zero código** (diff
-  verificado); suíte 379 passed, byte-canonical intacto.
-- ~~**CW-5** "Higiene de header compacto" (O-FMT-11, byte-precise)~~, **FECHADO/subsumido**
-  (verificado 2026-06-19): as reduções concretas já estão welded: O-FMT-16 (dispensa prefixo `# `)
-  + O-FMT-15 (última coluna sem size) via `min_header` (ADR-0023); escaping via name-guard (ADR-0026);
-  flag `M` existe. Single-col já é mínimo (sem header; shebang *adicionaria* bytes). Não sobra byte
-  barato no header multi-col; o restante (espaço do magic, sizes decimais) seria **mudança de
-  formato**, não higiene: fora de escopo cheap-win.
-
-**Parked:**
-- ~~**O-FMT-12**: auto-detect CSV + `encode_file()`~~, **PARK** (owner 2026-06-16): leitura-de-input
-  é fora-do-core por design; `encode(dict)`+`DictReader` bastam (0 bytes). `levantamento`
-
-### Plano dos filtros (sem atropelar)
-Ordem barata-primeiro: **(1)** `FILTRO-NUMERO`, **caracterizado 2026-06-16**: nicho restrito
-(integer alta-card, ganho cru que some sob brotli; decimais exigem variante lossy). Weld só se
-houver caso de transporte cru integer-heavy; senão o dict/seq-RLE já cobrem; **(2)** demais populares (CEP/telefone/MAC/data-BR) reusando o framework
-existente, **um por vez**; **(3)** `H-NAT-MARK-01` (marcador no header) como camada ortogonal
-que faz o decode reconhecer a nature sozinho. Critério de weld por candidato: **ganho ≥15% em
-2+ datasets reais**; todos opt-in, sem tocar HCC/pre-pass/prune. Nada avança sem medir incremento.
-
----
-
-## Tier 2: 2.0 (depois de uma 1.0 sólida)
-
-- **Lossy** (Pacote 10, `loss-taxonomia.md`); 0.7 fica lossless-puro:
-  - `H-LOSS-00` meta-camada de **contrato** (pré-requisito de toda perda).
-  - `H-LOSS-02` **cross-coluna / DERIVED-DROP** (`valor = soma(parcelas)`): maior teto, owner prioriza.
-  - `H-LOSS-01` resíduo-redistribuído (perda por-linha, **soma exata** no agregado). PoC OK.
-  - `V2-C-LOSSY` round/quantização/truncamento + naturezas lossy (nicho ~1.5%). Sob GATE N≥5.
-- **Streaming / binário** (ADR-0018): `V2-J` streaming low-latency, `V2-K` disco zero-copy + column-pruning, `V2-L` binarização interna (header textual mantido, ainda explicável).
-- `META-TYPE-ENCODERS` Pacote 7 (templated/checksummed/composite) + schema-builder Fase 3: reabre com caracterização real-world (ganho ≥15% em 2+).
-- Infra de streaming: output-sinks + encoder-manager Fases 2-4 + plan-contract + per-channel headers (pré-req de V2-J).
-- Perf residual: counter incremental HCC (H-PERF-05d, divergência byte-canonical em datetime); Patricia trie como índice OBAT.
-- Bundles de menor prioridade: ordenação avançada (O-FMT-01/03/04), **cross-column dict** + type-aware (O-FMT-06/07 = **[H-GDICT-01](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md)**, "dicionário global no header", ideia do owner 2026-06-19; distinta do V2-RLE-STREAM) + header desacoplável (O-FMT-14).
-- **Dicionário de assunto, ENTRE blobs** (vértice colaborativo, ideia do owner 2026-08-31, magnitude corrigida por ele 2026-09-01; quinta linha da tabela de topologia em [T-STUDY-USE-PROFILES](tickets/T-STUDY-USE-PROFILES.md) desde 2026-09-21). Tier intermediário entre o `H-GDICT-01` acima, que é **dentro** de um blob, e o `H-CODEBOOK-01`, que é tabela externa pré-acordada e **não aprende**: este aprende do tráfego e serve um assunto. Teto medido 2026-09-20, de −76,1% a −31,5%, **crescendo quando o payload encolhe**; a ressalva medida no mesmo dia é que o concorrente de uso geral também treina dicionário, então o teto não é exclusivo do formato. **Bloqueio é contrato, não byte** (nome do container, concordância entre as pontas, invalidação, e o auto-contido da `.8`). Sem lab, sem trabalho aberto.
-- Suporte: fixtures de dados edge (T-DATA-3) pro schema gadget; shaper hardening (>100k).
-
----
-
-## Tier 3: Pesquisa / spin-off (talvez 2.0+, muita pesquisa)
-
-Big bets, custo XL, **paralelos** ao Python (não substituem o canonical no curto prazo).
-Pré-requisitos comuns: **API pública estável + 1.0 sólida** antes de portar, e **equivalência
-byte-canonical** como critério de aceite. Spin-off em repo separado recomendado.
-
-- **TCF-RUST**: core nativo (speed-first dentro do espaço textual). Base dos demais.
-- **TCF-WASM-WEB**: codec no browser; queries client-side em `.tcf` local (sinergia com H-QUERY-01). Depende do Rust.
-- **TCF-PARQUET-POLARS**: embutir como camada estilo Parquet **ou** módulo no Polars pra acelerar leitura; TCF como backend de I/O. Integração externa ao core.
-
-### Ferramentas auxiliares (gadgets: integração leve, sem dependência dura)
-O perfilador pode consumir `SideOutputs`. As ferramentas mantêm dados de origem intactos.
-- **Qualidade/Schema** (owner #4): o schema gadget multi-tabela **já está completo**
-  (`scripts/schema_gadget/`, ALERT-ONLY). O elo novo pedido (*identifica dado → gera SPEC
-  automático → marca no header*) **é exatamente o H-NAT-MARK-01** (Tier 1) acoplado ao gadget:
-  o gadget vira fonte do SPEC, o header vira veículo.
-- [Shaper](src/shaper/README.md) fornece recortes reprodutíveis para benchmarks.
-- [LLM → SQL](src/llm_query/README.md) é um projeto candidato independente do formato.
-  Consulta metadados declarados, usa um glossário e avalia SQL localmente em amostras
-  do Shaper. A [qualificação de modelos](tickets/T-RECOVER-LLM-SCHEMA-MODE.md) tem
-  ciclo próprio e não bloqueia a 1.0.
-
----
-
-## Fechados / não retomar (têm veredito)
-- **V2-D** strip de afixo: refutado (subsumido pelo OBAT, 0.11%); o ganho real era o split estrutural.
-- **H-PERF-04** trigrama de meio: não preserva byte-canonical; coberto por Patricia (Tier 2).
-- **H-HCC-01/02** detector de subconta (Re-Pair): closed-insufficient-gain (teto 1.30%, cauda longa, risco alto no core).
-- **H-LOSS-03** round isolado: nicho ~1.5% (só wine); absorvido em V2-C-LOSSY.
-- **O-FMT-10 / Pacote 2** escape-dedução: refutada real-world (<1.13%). Manter fechada salvo demanda.
-
----
-
-## Notas de pesquisa (medidas, 2026-06-16)
-
-- **TCF + brotli são complementares em ESCALA** (`2026-06-16-staged-and-ordering-brotli/`):
-  em multi-coluna real (3k linhas, 4 datasets), `tcf-0.7+brotli` **vence** `csv+brotli`
-  (Adult −28%), e **quanto mais TCF, menor o pós-brotli**. Refuta "menos TCF ajuda o brotli";
-  TCF cheio é o melhor pré-processo. (O cadastro minúsculo do README vendia o contrário:
-  artefato de 4 linhas; corrigido.) "TCF pela metade" (`tcf-lite`) chega a ser pior que CSV+brotli.
-- **Ordenação é codec-dependente**: a melhor chave de `sort_by` p/ TCF-sozinho ≠ a melhor p/
-  TCF+brotli em 3/4 datasets. Ganho ≤5%. Lever pequeno; se welder auto-`sort_by`, considerar o
-  modo (com/sem compressão a jusante). Baixa prioridade (2.0).
-- **Guia de transmissão por API: onde o TCF importa** (pesquisa 2026-06-21,
-  `transmissao-api-onde-tcf-importa.md`):
-  honesto: a prática é JSON pequeno+gzip/brotli (TCF não ajuda na maioria); o nicho do TCF é
-  **~5-15%** (batch/export tabular **grande+repetitivo** como pré-processo do brotli; lazy/consulta
-  seletiva). **Teste decisivo PENDENTE**: `TCF+brotli` **vs `NDJSON+brotli`** (só comparamos com
-  CSV+brotli; NDJSON é o concorrente textual real, padrão em BigQuery/Elasticsearch/X). Cenários
-  T1-T6 (NDJSON-baseline, break-even por volume, cardinalidade, lazy×Parquet, CPU, cap de resposta)
-  no guia, candidatos a lab antes de qualquer narrativa de transmissão. Header byte-size: economico
-  em tabela real (0,01-0,03% do blob); só pesa em payload minúsculo (O-FMT-18 base-94, ~3%).
-
----
-
-*Reorg crítica de 2026-06-16 (132 itens → ~55 únicos). Detalhe granular e proveniência:
-[`roadmap-hipoteses.md`](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md).*
+Para investir em uma hipótese, consulte os [registros de algoritmos](experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md)
+e de [formato](experiments/lab/dirty/notas/2026-05/futuras-otimizacoes-formato.md).

@@ -44,7 +44,7 @@ python -c "from tcf import encode, decode; print('TCF OK')"
 Let's start with three strings that share common prefixes. Open a Python terminal or create a file `hello_tcf.py`:
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 data = ["abc", "abcd", "abcde"]
 text = encode(data)
@@ -66,15 +66,15 @@ Expected output:
 ```
 Original data: ['abc', 'abcd', 'abcde']
 TCF text:
-#TCF.8
+#TCF1
 abc
 1d
 1,2e
 
-Repr: '#TCF.8\nabc\n1d\n1,2e\n'
+Repr: '#TCF1\nabc\n1d\n1,2e\n'
 ```
 
-The first line, `#TCF.8`, is the **version stamp**. It has been emitted by default
+The first line, `#TCF1`, is the **version stamp**. It has been emitted by default
 since [ADR-0034](../adr/0034-header-default-100-porcento-single-col.md): it is what lets a decoder know
 which format it is reading instead of guessing.
 
@@ -126,7 +126,7 @@ starting with data that repeats, which is what compression needs:
 
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 emails = [
     "joao@gmail.com",
@@ -140,6 +140,7 @@ emails = [
 encoded = encode(emails)
 
 # Raw size
+assert decode(encoded) == emails
 raw_bytes = sum(len(e) + 1 for e in emails)
 tcf_bytes = len(encoded.encode('utf-8'))
 
@@ -153,9 +154,9 @@ Expected output:
 
 ```
 Raw (newline-delimited): 100 bytes
-TCF encoded:              71 bytes
-Compression ratio:        71.0%
-Savings:                  29 bytes (29.0%)
+TCF encoded:              70 bytes
+Compression ratio:        70.0%
+Savings:                  30 bytes (30.0%)
 ```
 
 With data that shares common prefixes and suffixes, TCF shrinks the size. The two layers (OBAT + HCC) detect and exploit these patterns automatically.
@@ -165,12 +166,13 @@ With data that shares common prefixes and suffixes, TCF shrinks the size. The tw
 The same measurement on three short strings with nothing in common:
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 data = ["abc", "abcd", "abcde"]
 text = encode(data)
 
 # Compute raw size (newline-delimited)
+assert decode(text) == data
 raw_bytes = sum(len(s) + 1 for s in data)  # each string + 1 newline
 tcf_bytes = len(text.encode('utf-8'))
 
@@ -184,12 +186,12 @@ Expected output:
 
 ```
 Raw (newline-delimited): 15 bytes
-TCF encoded:              19 bytes
-Compression ratio:        126.7%
-Savings:                  -4 bytes
+TCF encoded:              18 bytes
+Compression ratio:        120.0%
+Savings:                  -3 bytes
 ```
 
-**TCF grew here, and that is the honest result.** On 15 bytes of input, the 7-byte
+**TCF grew here, and that is the honest result.** On 15 bytes of input, the 6-byte
 version stamp costs more than the core saves. Compression needs *repetition to exploit*,
 and three short strings do not supply it. The emails above, which do repeat, are where the
 sign flips. A format that only ever showed you its favorable case would be advertising,
@@ -229,7 +231,7 @@ Original table:
 {'id': ['1', '2', '3'], 'name': ['Alice', 'Bob', 'Charlie']}
 
 TCF text:
-'#TCF.8M!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
+'#TCF1M!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
 
 Decoded:
 {'id': ['1', '2', '3'], 'name': ['Alice', 'Bob', 'Charlie']}
@@ -239,7 +241,7 @@ Round-trip OK? True
 
 Notice the structure of the multi-column TCF text:
 
-- **Line 1**: `#TCF.8M!5=id,!name`, the format signature and inline metadata. `M` means multi-column;
+- **Line 1**: `#TCF1M!5=id,!name`, the format signature and inline metadata. `M` means multi-column;
     sizes are hexadecimal; `!` means raw mode (V2-A); the last column has no size and runs to EOF.
 - **Following bytes**: the column bodies are concatenated byte-by-byte; the decoder slices the first
     body by its declared size and assigns the remainder to the last body. Details: [TCF-format.md](../algorithms/TCF-format.md).
@@ -267,19 +269,19 @@ cols = encode({"id": ["1", "2", "3"], "name": ["Alice", "Bob", "Charlie"]})
 print("TCF text:     ", repr(wire))
 print("Decoded:      ", decode(wire))
 print("Round-trip OK?", decode(wire) == rows)
-print("Same body?    ", wire[7:] == cols[7:], "| header:", cols[:7], "->", wire[:7])
+print("Same body?    ", wire[len("#TCF1R"):] == cols[len("#TCF1R"):], "| header:", cols[:len("#TCF1R")], "->", wire[:len("#TCF1R")])
 ```
 
 Expected output:
 
 ```
-TCF text:      '#TCF.8R!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
+TCF text:      '#TCF1R!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
 Decoded:       [{'id': '1', 'name': 'Alice'}, {'id': '2', 'name': 'Bob'}, {'id': '3', 'name': 'Charlie'}]
 Round-trip OK? True
-Same body?     True | header: #TCF.8M -> #TCF.8R
+Same body?     True | header: #TCF1M -> #TCF1R
 ```
 
-Two things to read there. The header says `#TCF.8R`, where `R` stands for **records**, and
+Two things to read there. The header says `#TCF1R`, where `R` stands for **records**, and
 `decode` gives the list of dicts back, not the column dict. And everything after the header is
 byte for byte the body of the table above: the only difference in the whole wire is the seventh
 character, `M` for columns and `R` for records. The shape you wrote is metadata, not another
@@ -287,7 +289,7 @@ format ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)).
 
 The `R` route asks for a rectangular and flat table: the same keys in every record, and a scalar
 in every cell. Records that are ragged, nested, or that carry an array in a cell go to
-`#TCF.8H`, the hierarchical family, and round-trip there just the same. The full sieve is in
+`#TCF1H`, the hierarchical family, and round-trip there just the same. The full sieve is in
 [`api.md`](../reference/api.md).
 
 ## Step 5: Query the table without fully materializing it
@@ -330,16 +332,6 @@ You covered the fundamentals:
 - **[TCF format](../algorithms/TCF-format.md)**: the format specification, in full.
 - **[Algorithms](../algorithms/)**: OBAT (Online Bidirectional Affix Tokenizer) and HCC (Hierarchical Compositional Coding).
 
-### Benchmarks and validation
+### Benchmarks
 
-TCF has been validated on multiple datasets:
-
-- **Synthetic D1-D9**: 1545 bytes (51.8% ratio), round-trip 9/9.
-- **Real-world Adult+TPC-H**: 57 columns, -33% weighted vs raw, -31% vs naive single-column.
-- **Benchmark vs csv/jsonl + gzip/brotli/zstd**: TCF wins 7/9 datasets.
-
-See [`README.md`](../../README.md) and [`docs/algorithms/`](../algorithms/) for details.
-
----
-
-**Questions?** Open an issue at [LeoPR/TCF](https://github.com/LeoPR/TCF/issues).
+[JSON, TCF, quick](../../experiments/results/format1/README.md)

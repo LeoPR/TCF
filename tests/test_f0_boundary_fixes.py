@@ -35,21 +35,21 @@ class TestBug01EmptyColName:
     def test_empty_name_is_preserved_no_warning(self):
         table = {"": ["x", "y"], "b": ["p", "q"]}
         with warnings.catch_warnings():
-            warnings.simplefilter("error")          # NENHUM warning agora
+            warnings.simplefilter("error")  # NENHUM warning agora
             blob = encode(table)
-        assert decode(blob) == table                # RT exato: '' volta ''
+        assert decode(blob) == table  # RT exato: '' volta ''
         _parity(blob)
 
     def test_empty_name_single_column_table(self):
         blob = encode({"": ["a", "b"]})
-        assert blob.split("\n", 1)[0] == "#TCF.8M!\\z"
+        assert blob.split("\n", 1)[0] == "#TCF1M!\\z"
         assert decode(blob) == {"": ["a", "b"]}
 
     def test_empty_name_meta_uses_z_sentinel(self):
-        # o meta carrega exatamente `\z` — o sentinela do .8H (ADR-0033), inemitível por dado.
+        # o meta carrega exatamente `\z` — o sentinela do #TCF1H (ADR-0033), inemitível por dado.
         blob = encode({"": ["x", "y"], "b": ["p", "q"]})
         meta = blob.split("\n", 1)[0]
-        assert "=\\z" in meta                       # '' não-última: '<size>=\z'
+        assert "=\\z" in meta  # '' não-última: '<size>=\z'
         # e um nome LITERAL '\z' sai com a barra dobrada — não colide
         blob2 = encode({"\\z": ["x", "y"], "b": ["p", "q"]})
         assert "=\\\\z" in blob2.split("\n", 1)[0]
@@ -66,13 +66,13 @@ class TestBug01EmptyColName:
         # nome terminando em backslash SOLTO (cauda ímpar = escape de nada): o
         # encoder nunca emite ('\' legítimo sai '\\', cauda par) -> corrupção.
         # Obs: '\,' NÃO é erro (vírgula escapada legítima de um nome com ',').
-        corrupt = "#TCF.8M!1=b,a\\\nxy"  # último token: 'a\' (dangling)
+        corrupt = "#TCF1M!1=b,a\\\nxy"  # último token: 'a\' (dangling)
         with pytest.raises(ValueError, match="corromp|dangling|solto"):
             decode(corrupt)
 
     def test_decode_declared_empty_name_is_error(self):
         # '<size>=' (nome DECLARADO mas vazio): encoder nunca emite -> corrupção
-        corrupt = "#TCF.8M1=,!b\nxy"
+        corrupt = "#TCF1M1=,!b\nxy"
         with pytest.raises(ValueError, match="corrup|vazio"):
             decode(corrupt)
 
@@ -94,7 +94,7 @@ class TestMetaColisaoNomePosicional:
     # anônima na posição 0 (decoda '0') + coluna NOMEADA '0'; 3 valores por coluna
     _C0, _C1, _C2 = "x\ny\nz", "a\nb\nc", "f\ni\nm"
     WIRE = (
-        f"#TCF.8M!{len(_C0.encode()):x},!{len(_C1.encode()):x}=0,!fim\n{_C0}{_C1}{_C2}"
+        f"#TCF1M!{len(_C0.encode()):x},!{len(_C1.encode()):x}=0,!fim\n{_C0}{_C1}{_C2}"
     )
 
     def test_decode_colisao_posicional_fail_loud(self):
@@ -114,7 +114,7 @@ class TestMetaColisaoNomePosicional:
             encode({"a": vals, "b": vals, "c": vals}),
             encode({"a": vals, "b": vals}, drop_names=True),
             encode({"a": vals, "b": vals}, min_header=False),
-            encode({"0": vals, "1": vals}),          # nomes numéricos EXPLÍCITOS, sem anônima
+            encode({"0": vals, "1": vals}),  # nomes numéricos EXPLÍCITOS, sem anônima
         ):
             decode(blob)
             view(blob)
@@ -124,11 +124,11 @@ class TestPolaridadeComeNome:
     """T-POLARIDADE-COME-NOME (item C1) — RT quebrado CALADO.
 
     A polaridade é camada de BORDA, a primeira coisa do decode: rodava
-    `_separa_sufixo_polaridade(line1[6:])` em TODO wire `#TCF.8`. No `.8M` esse
-    `line1[6:]` é `M<meta>`, e o fim do meta é o NOME DA ÚLTIMA COLUNA (forma
-    `min_header`) — então `#TCF.8Mobs.` separava `('Mobs', '.')` e a coluna decodava
+    `_separa_sufixo_polaridade(line1[len("#TCF1") :])` em TODO wire `#TCF1`. No `#TCF1M` esse
+    `line1[len("#TCF1") :]` é `M<meta>`, e o fim do meta é o NOME DA ÚLTIMA COLUNA (forma
+    `min_header`) — então `#TCF1Mobs.` separava `('Mobs', '.')` e a coluna decodava
     como `obs`. Com pontuação dobrada, os VALORES também corrompiam. 48/64 nomes no
-    `.8M`, 38/64 no `.8H`, **zero warnings**.
+    `#TCF1M`, 38/64 no `#TCF1H`, **zero warnings**.
 
     FIX (opção B, aprovada pelo owner): escopo de discriminador — o pré-passe não age
     em `M`/`H`. O encode NUNCA polariza essas rotas (`encoder.py:489` declara, e os 3
@@ -139,7 +139,8 @@ class TestPolaridadeComeNome:
     VALS = [f"v{i}" for i in range(26)]
 
     @pytest.mark.parametrize(
-        "nome", ["obs.", "obs..", "ab!", "ab!!", "qtd.", ".", "..", "a.", "valor_r$", "id#"]
+        "nome",
+        ["obs.", "obs..", "ab!", "ab!!", "qtd.", ".", "..", "a.", "valor_r$", "id#"],
     )
     def test_nome_terminado_em_pontuacao_faz_rt(self, nome):
         d = {nome: list(self.VALS)}
@@ -157,21 +158,21 @@ class TestPolaridadeComeNome:
         for p in string.punctuation:
             for nome in (f"ab{p}", f"ab{p}{p}"):
                 d = {nome: list(self.VALS)}
-                assert decode(encode(d)) == d, f".8M quebrou em {nome!r}"
+                assert decode(encode(d)) == d, f"#TCF1M quebrou em {nome!r}"
                 recs = [{nome: v} for v in self.VALS]
-                assert decode(encode(recs)) == recs, f".8H quebrou em {nome!r}"
+                assert decode(encode(recs)) == recs, f"#TCF1H quebrou em {nome!r}"
 
     def test_single_col_polarizado_nao_regride(self):
         # CONTRA-PROVA: as rotas que USAM a polaridade de verdade não podem mudar
         from tcf.decoder import _separa_sufixo_polaridade as _sep
 
         casos = [
-            [f"{i:02d}.{i:02d}-{i:03d}" for i in range(30)],   # flat -> '#TCF.8!'
-            [i + 0.5 for i in range(30)],                       # tipado -> '#TCF.8n!!'
+            [f"{i:02d}.{i:02d}-{i:03d}" for i in range(30)],  # flat -> '#TCF1!'
+            [i + 0.5 for i in range(30)],  # tipado -> '#TCF1n!!'
         ]
         for vals in casos:
             blob = encode(vals)
-            _tag, suf = _sep(blob.split("\n", 1)[0][6:])
+            _tag, suf = _sep(blob.split("\n", 1)[0][len("#TCF1") :])
             assert suf, "pré-condição: este caso DEVE ser polarizado"
             assert decode(blob) == vals
 
@@ -180,13 +181,17 @@ class TestPolaridadeComeNome:
         from tcf.decoder import _separa_sufixo_polaridade as _sep
 
         cols = {
-            "a": [f"{i:02d}.{i:02d}-{i:03d}" for i in range(8)],   # atrai polaridade
+            "a": [f"{i:02d}.{i:02d}-{i:03d}" for i in range(8)],  # atrai polaridade
             "b": [str(i) for i in range(8)],
         }
         for dado in (cols, [dict(zip(cols, t)) for t in zip(*cols.values())]):
             line1 = encode(dado).split("\n", 1)[0]
-            assert line1[6:7] in ("M", "H", "R"), "pré-condição: rota M/H"
-            assert _sep(line1[6:]) == ("", ""), "encode NÃO deve polarizar M/H"
+            assert line1[len("#TCF1") : len("#TCF1M")] in ("M", "H", "R"), (
+                "pré-condição: rota M/H"
+            )
+            assert _sep(line1[len("#TCF1") :]) == ("", ""), (
+                "encode NÃO deve polarizar M/H"
+            )
 
 
 class TestAnonLastColGrammar:
@@ -239,7 +244,7 @@ class TestBug02ViewParity:
         # -> último token do meta é VAZIO. view crashava (IndexError); decode ok.
         table = {"a": [str(i) for i in range(20)], "b": list(VALS_TCF)}
         blob = encode(table, drop_names=True)
-        meta = blob.split("\n", 1)[0][len("#TCF.8M") :]
+        meta = blob.split("\n", 1)[0][len("#TCF1M") :]
         assert meta.split(",")[-1] == "", "pré-condição: último token vazio (modo tcf)"
         _parity(blob)
 
@@ -269,7 +274,7 @@ def _body_slices(blob: str) -> list[int]:
     """Tamanho REAL do body de cada coluna, medido pelo header (fonte: formato)."""
     raw = blob.encode("utf-8")
     nl = raw.find(b"\n")
-    meta = raw[:nl].decode("utf-8")[len("#TCF.8M") :]
+    meta = raw[:nl].decode("utf-8")[len("#TCF1M") :]
     total_body = len(raw) - (nl + 1)
     sizes = []
     for tok in meta.split(","):
@@ -345,25 +350,25 @@ class TestBug03ZeroRows:
 
     def test_encode_empty_list_vira_flat(self):
         # CONTRATO ATUALIZADO (weld #2, canonicidade do vazio): `[]` vira a
-        # forma FLAT `#TCF.8\n` (era `.8H` `#D0` no Passo 2). Nao fail-loud, representavel.
+        # forma FLAT `#TCF1\n` (era `#TCF1H` `#D0` no Passo 2). Nao fail-loud, representavel.
         # (Tabela 0-linha `{"a":[],"b":[]}` segue flat fail-loud — ver teste abaixo.)
-        assert encode([]) == "#TCF.8\n"
+        assert encode([]) == "#TCF1\n"
         assert decode(encode([])) == []
 
     def test_dict_colunas_vazias_vira_8m(self):
         # CONTRATO ATUALIZADO (2026-08-26): dict com TODAS as colunas vazias fica no
-        # `.8M`, com corpo `@` de tabelinha vazia, que diz ZERO sem ambiguidade. Era
-        # `.8H` OBJETO, que custava 30 B contra 19 B aqui. A anomalia que isso apaga:
+        # `#TCF1M`, com corpo `@` de tabelinha vazia, que diz ZERO sem ambiguidade. Era
+        # `#TCF1H` OBJETO, que custava 30 B contra 19 B aqui. A anomalia que isso apaga:
         # antes, TIRAR a ultima linha de uma tabela fazia o wire CRESCER.
-        assert encode({"a": [], "b": []}) == "#TCF.8M@2=a,@b\n0\n0\n"
+        assert encode({"a": [], "b": []}) == "#TCF1M@2=a,@b\n0\n0\n"
         assert decode(encode({"a": [], "b": []})) == {"a": [], "b": []}
-        assert encode({"v": []}) == "#TCF.8M@v\n0\n"
+        assert encode({"v": []}) == "#TCF1M@v\n0\n"
         assert decode(encode({"v": []})) == {"v": []}
 
     def test_zero_linhas_nao_colide_com_uma_linha_vazia(self):
         """O par que motivou o BUG-03, agora com grafias distintas."""
-        assert encode({"a": []}) == "#TCF.8M@a\n0\n"        # zero linhas
-        assert encode({"a": [""]}) == "#TCF.8M!a\n"         # UMA linha vazia
+        assert encode({"a": []}) == "#TCF1M@a\n0\n"  # zero linhas
+        assert encode({"a": [""]}) == "#TCF1M!a\n"  # UMA linha vazia
         assert decode(encode({"a": []})) == {"a": []}
         assert decode(encode({"a": [""]})) == {"a": [""]}
 
@@ -374,7 +379,12 @@ class TestBug03ZeroRows:
         ZERO byte e decodifica como UMA linha vazia: perda silenciosa de dado. Nenhum
         knob de bytes pode comprar isso.
         """
-        for kw in ({}, {"fallback": False}, {"drop_names": True}, {"min_header": False}):
+        for kw in (
+            {},
+            {"fallback": False},
+            {"drop_names": True},
+            {"min_header": False},
+        ):
             wire = encode({"v": []}, **kw)
             esperado = {"0": []} if kw.get("drop_names") else {"v": []}
             assert decode(wire) == esperado, (kw, wire)
@@ -385,9 +395,9 @@ class TestBug03ZeroRows:
             encode({"v": []}, schema={"v": "cpf"})
 
     def test_zero_linhas_ragged_continua_no_8h(self):
-        """So' o RETANGULAR de 0 linhas mudou; ragged e dict sem coluna seguem `.8H`."""
-        assert encode({"a": [], "b": ["x"]}).startswith("#TCF.8H")
-        assert encode({}) == "#TCF.8H#E\n"
+        """So' o RETANGULAR de 0 linhas mudou; ragged e dict sem coluna seguem `#TCF1H`."""
+        assert encode({"a": [], "b": ["x"]}).startswith("#TCF1H")
+        assert encode({}) == "#TCF1H#E\n"
 
     def test_single_empty_string_still_ok(self):
         # 1 linha vazia é DADO legítimo — não confundir com 0 linhas
@@ -396,29 +406,28 @@ class TestBug03ZeroRows:
 
 
 class TestBug04UnknownVersion:
-    """Versão é DEDUZÍVEL do próprio magic (#TCF.<dígitos>): != 8 -> fail-loud
-    claro, não KeyError críptico do HCC. Subversões = controle de dev; compat
-    real só no 1.0 (visão owner: '#TCF1M' fecha tudo — registrado)."""
+    """A versão inteira precisa ser reconhecida antes do discriminador."""
 
     @pytest.mark.parametrize(
-        "blob",
+        "prefix",
         [
-            "#TCF.9M2=a,b\nxxyy",
-            "#TCF.10M2=a,b\nxxyy",
-            "#TCF.85M2=a,b\nxxyy",  # dígitos completos: versão 85, NÃO disc '5' do .8
-            "#TCF.9\nqualquer",
+            "#TCF.6",
+            "#TCF.7",
+            "#TCF.8",
+            "#TCF.9",
+            "#TCF0",
+            "#TCF10",
+            "#TCF1.0",
+            "#TCF1.1",
+            "#TCF2",
         ],
     )
-    def test_future_version_fails_loud(self, blob):
-        with pytest.raises(ValueError, match="vers"):
-            decode(blob)
+    @pytest.mark.parametrize("reader", [decode, view])
+    def test_unknown_version(self, prefix, reader):
+        with pytest.raises(ValueError, match="versao desconhecida"):
+            reader(prefix + "M!id\nx")
 
-    def test_legacy_67_keeps_git_hint(self):
-        for legacy in ("#TCF.7 M\n# 2=a\nxx", "#TCF.6 M\n# 2=a\nxx"):
-            with pytest.raises(ValueError, match="git checkout"):
-                decode(legacy)
-
-    def test_tcf8m_still_decodes(self):
+    def test_multi_decodes(self):
         table = {"a": ["x", "y"], "b": ["1", "2"]}
         assert decode(encode(table)) == table
 
@@ -439,7 +448,7 @@ class TestBug05Integrity:
     def test_sized_col_truncated_raises(self):
         # size 0xff declarado, body só tem 5B -> truncamento deduzido do header
         with pytest.raises(ValueError, match="truncad"):
-            decode("#TCF.8Mff=a,!b\nxx\nyy")
+            decode("#TCF1Mff=a,!b\nxx\nyy")
 
     def test_truncated_tail_raises_via_nrows(self):
         blob = self._blob()
@@ -449,7 +458,7 @@ class TestBug05Integrity:
     def test_ragged_crafted_raises(self):
         # a declara 2 linhas, b tem 1 -> invariante n_rows quebrado
         with pytest.raises(ValueError, match="diverg|n_rows"):
-            decode("#TCF.8M!5=a,!b\nxx\nyyp")
+            decode("#TCF1M!5=a,!b\nxx\nyyp")
 
     def test_trailing_garbage_sized_last_raises(self):
         blob = self._blob(min_header=False)  # última COM size -> fecho checável
@@ -458,7 +467,7 @@ class TestBug05Integrity:
 
     def test_view_sized_truncation_parity(self):
         with pytest.raises(ValueError, match="truncad"):
-            view("#TCF.8Mff=a,!b\nxx\nyy")
+            view("#TCF1Mff=a,!b\nxx\nyy")
 
     def test_intact_blobs_unaffected(self):
         for kw in ({}, {"min_header": False}, {"drop_names": True}):
@@ -472,9 +481,9 @@ class TestBug06StringifyCheck:
     stringifica — o guard prévio não via objetos cujo __str__ tem quebra."""
 
     def test_nonstr_custom_no_8h_fail_loud(self):
-        # CONTRATO ATUALIZADO (Passo 2): coluna com valor NAO-str rota pro `.8H`; um objeto
+        # CONTRATO ATUALIZADO (Passo 2): coluna com valor NAO-str rota pro `#TCF1H`; um objeto
         # custom (nao-JSON) falha alto na fronteira (tipo nao suportado) — antes o flat
-        # stringificava e so' pegava o \n. (str-com-\n em valor .8H e' ESCAPADO, D_json.)
+        # stringificava e so' pegava o \n. (str-com-\n em valor #TCF1H e' ESCAPADO, D_json.)
         class Sneaky:
             def __str__(self):
                 return "linha1\nlinha2"
@@ -507,24 +516,26 @@ class TestBug06StringifyCheck:
 class TestLote3ApiBoundaries:
     """BUG-09 + BUG-10: fronteiras da API fail-loud/consistentes."""
 
-    def test_str_como_valor_de_coluna_vira_8h_objeto(self):  # BUG-09 (contrato atualizado)
-        # CONTRATO ATUALIZADO (Passo 2): dict com valor str (nao-lista) vira `.8H` OBJETO
+    def test_str_como_valor_de_coluna_vira_8h_objeto(
+        self,
+    ):  # BUG-09 (contrato atualizado)
+        # CONTRATO ATUALIZADO (Passo 2): dict com valor str (nao-lista) vira `#TCF1H` OBJETO
         # (campo = str), nao mais TypeError. decode devolve a mesma estrutura.
-        assert encode({"a": "xyz"}).startswith("#TCF.8H#O")
+        assert encode({"a": "xyz"}).startswith("#TCF1H#O")
         assert decode(encode({"a": "xyz"})) == {"a": "xyz"}
 
     def test_bytes_como_valor_no_8h_fail_loud(self):  # BUG-09 (contrato atualizado)
-        # bytes nao e' tipo JSON -> rota .8H -> fail-loud (tipo nao suportado).
+        # bytes nao e' tipo JSON -> rota #TCF1H -> fail-loud (tipo nao suportado).
         with pytest.raises(Exception, match="suportado"):
             encode({"a": b"xyz"})
 
     def test_list_nonstr_vira_8h_tipado(self):  # BUG-10a (contrato atualizado)
-        # CONTRATO ATUALIZADO (Passo 2, type-coherent): list nao-str vira `.8H`. Array UNIFORME
+        # CONTRATO ATUALIZADO (Passo 2, type-coherent): list nao-str vira `#TCF1H`. Array UNIFORME
         # tipado PRESERVA o tipo (fim da perda-de-tipo silenciosa); array de tipos MISTOS (union
-        # int+null+str) e' fail-loud — fora do .8H (P5), ensina a converter/separar.
-        assert decode(encode([1, 2, 3])) == [1, 2, 3]              # int uniforme: tipo preservado
+        # int+null+str) e' fail-loud — fora do #TCF1H (P5), ensina a converter/separar.
+        assert decode(encode([1, 2, 3])) == [1, 2, 3]  # int uniforme: tipo preservado
         with pytest.raises(Exception, match="MISTOS|suportado"):
-            encode([1, None, "x"])                                 # tipos mistos = union P5
+            encode([1, None, "x"])  # tipos mistos = union P5
 
     def test_list_custom_nao_json_fail_loud(self):  # BUG-10a×06 (contrato atualizado)
         class Sneaky:
@@ -584,11 +595,11 @@ class TestNatureIgnoradaCalada:
 
     (1) `nature_per_col` numa lista TIPADA (ou vazia) era aceito e DESCARTADO: o
         rejeitador de BUG-10g estava condicionado a `_lista_flat`, FALSO para
-        `[1,2,3]`. `list[dict]` (dataset .8H) continua ACEITANDO — é a rota de
+        `[1,2,3]`. `list[dict]` (dataset #TCF1H) continua ACEITANDO — é a rota de
         nature hierárquica, e ela aplica de verdade (medido: 799 -> 52 B).
     (2) coluna INEXISTENTE no `nature_per_col` do multi-col era filtrada calada
-        (`if name in data`). O `.8H` JÁ falhava alto em path inexistente — o
-        `.8M` é que estava fora do padrão.
+        (`if name in data`). O `#TCF1H` JÁ falhava alto em path inexistente — o
+        `#TCF1M` é que estava fora do padrão.
     """
 
     def test_1_lista_tipada_rejeita(self):
@@ -648,13 +659,13 @@ class TestLote3FreezeAssimetrias:
     """
 
     def test_tuple_como_valor_de_coluna_fail_loud(self):
-        # CONTRATO ATUALIZADO (Passo 2): tuple NAO e' list -> nao e' tabela flat -> rota `.8H`,
+        # CONTRATO ATUALIZADO (Passo 2): tuple NAO e' list -> nao e' tabela flat -> rota `#TCF1H`,
         # e tuple nao e' tipo JSON -> fail-loud (era: convertia p/ list silenciosamente).
         with pytest.raises(Exception, match="suportado"):
             encode({"a": ("x", "y")})
 
     def test_tuple_no_topo_fail_loud(self):
-        # CONTRATO ATUALIZADO (Passo 2): tuple no topo -> rota `.8H` (envelope #V) -> tipo nao
+        # CONTRATO ATUALIZADO (Passo 2): tuple no topo -> rota `#TCF1H` (envelope #V) -> tipo nao
         # suportado (fail-loud claro, nao stringifica).
         with pytest.raises(Exception, match="suportado"):
             encode(("a", "b"))
@@ -670,13 +681,15 @@ class TestLote3FreezeAssimetrias:
 
         `parallel` paraleliza o encode ENTRE colunas, e uma lista de uma coluna não tem
         entre. Ser "serial silencioso" significava que quem pedia paralelismo recebia
-        outra coisa sem sinal, na única rota que ainda fazia isso: a `.8H`, a tipada e a
+        outra coisa sem sinal, na única rota que ainda fazia isso: a `#TCF1H`, a tipada e a
         vazia já recusavam. Fechado em 2026-09-01, junto com `fallback`, `min_header` e
         `drop_names`, que estavam no mesmo buraco.
         """
         with pytest.raises(ValueError, match="VARIAS colunas"):
             encode(["a", "b"], parallel=True)
-        assert encode(["a", "b"], parallel=False) == encode(["a", "b"])   # default, intacto
+        assert encode(["a", "b"], parallel=False) == encode(
+            ["a", "b"]
+        )  # default, intacto
 
 
 class TestLote3MetaStrict:
@@ -685,7 +698,7 @@ class TestLote3MetaStrict:
     def test_escape_of_nonstructural_char_is_error(self):  # BUG-11b
         # encoder só escapa ,=:\ e !@% inicial; '\b' é não-emitível -> corrupção
         with pytest.raises(ValueError, match="corromp|escape"):
-            decode("#TCF.8M2=a\\bc,!z\nXXYY")
+            decode("#TCF1M2=a\\bc,!z\nXXYY")
 
     def test_legit_escapes_still_roundtrip(self):
         table = {
@@ -698,17 +711,17 @@ class TestLote3MetaStrict:
         assert decode(encode(table)) == table
 
     def test_empty_meta_empty_body_is_error(self):  # BUG-08 fold
-        # '#TCF.8M\n' (meta vazio E body vazio) é não-emitível: 0-rows rejeitado
+        # '#TCF1M\n' (meta vazio E body vazio) é não-emitível: 0-rows rejeitado
         # no encode e 1-linha-vazia sempre gera >=1 byte de body ou marcador '!'
         with pytest.raises(ValueError, match="vazio|corromp"):
-            decode("#TCF.8M\n")
+            decode("#TCF1M\n")
         with pytest.raises(ValueError, match="vazio|corromp"):
-            view("#TCF.8M\n")
+            view("#TCF1M\n")
 
     def test_empty_meta_with_body_still_legit(self):
         # achado da verificação: meta vazio COM body é blob legítimo do encoder
         blob = encode({"a": ["constante-longa-x"] * 5}, drop_names=True)
-        assert blob.startswith("#TCF.8M\n")
+        assert blob.startswith("#TCF1M\n")
         assert decode(blob) == {"0": ["constante-longa-x"] * 5}
         v = view(blob)
         assert v._col("0") == ["constante-longa-x"] * 5
@@ -815,13 +828,17 @@ class TestNomeVazioPreservadoADR0046:
     r"""Fecha o BUG-CHAVE-VAZIA-POSICIONAL — o único caso em que o TCF ALTERAVA o dado.
 
     A causa era uma COLISÃO de grafia: `encode({"": [...]})` produzia o MESMO wire que
-    `encode({"x": [...]}, drop_names=True)`. O `.8H` já resolvia com o sentinela `\z`
-    (ADR-0033); a convenção foi portada de volta ao `.8M` (ADR-0046).
+    `encode({"x": [...]}, drop_names=True)`. O `#TCF1H` já resolvia com o sentinela `\z`
+    (ADR-0033); a convenção foi portada de volta ao `#TCF1M` (ADR-0046).
     """
 
     def test_posicoes(self):
-        for table in ({"": ["1"], "b": ["2"]}, {"a": ["1"], "": ["2"], "c": ["3"]},
-                      {"a": ["1"], "": ["2"]}, {"": ["a", "b"]}):
+        for table in (
+            {"": ["1"], "b": ["2"]},
+            {"a": ["1"], "": ["2"], "c": ["3"]},
+            {"a": ["1"], "": ["2"]},
+            {"": ["a", "b"]},
+        ):
             blob = encode(table)
             assert decode(blob) == table, table
             _parity(blob)
@@ -831,24 +848,24 @@ class TestNomeVazioPreservadoADR0046:
 
         table = {"": ["529.982.247-25", "111.444.777-35"]}
         blob = encode(table, schema={"": SPEC_CPF})
-        assert blob.split("\n", 1)[0] == "#TCF.8M!\\z:cpf"
+        assert blob.split("\n", 1)[0] == "#TCF1M!\\z:cpf"
         assert decode(blob) == table
 
     def test_nome_literal_backslash_z_e_vazio_juntos(self):
         table = {"": ["1"], "\\z": ["2"]}
         blob = encode(table)
-        assert decode(blob) == table          # `\z` vs `\\z`: injetivo
+        assert decode(blob) == table  # `\z` vs `\\z`: injetivo
 
     def test_wire_antigo_anonimo_continua_decodando_posicional(self):
         # o wire que o encoder PRÉ-0046 emitia para {"": ...} é indistinguível de
         # drop_names — e continua decodando como posicional (tolerante, nada quebra).
-        assert decode("#TCF.8M!\na\nb") == {"0": ["a", "b"]}
+        assert decode("#TCF1M!\na\nb") == {"0": ["a", "b"]}
 
     def test_corrupcao_continua_fail_loud(self):
         with pytest.raises(ValueError, match="DECLARADO vazio|corromp"):
-            decode("#TCF.8M!1=\nx")                 # '<size>=' com token CRU vazio
+            decode("#TCF1M!1=\nx")  # '<size>=' com token CRU vazio
         with pytest.raises(ValueError, match="nao-estrutural|corromp"):
-            decode("#TCF.8M!a\\zb\nx")              # `\z` EMBUTIDO no nome
+            decode("#TCF1M!a\\zb\nx")  # `\z` EMBUTIDO no nome
 
     def test_csv_rfc4180_com_header_vazio_faz_roundtrip(self):
         # o nome vazio nasce do próprio CSV: campo vazio é legal (RFC 4180)
@@ -870,51 +887,56 @@ class TestNomeVazioPreservadoADR0046:
         assert v.select([""]) == [{"": "1"}, {"": "2"}]
 
 
-@pytest.mark.filterwarnings("ignore:coluna de tipos MISTOS")  # a rota, nao o aviso (pinado em test_tcf_lazy)
+@pytest.mark.filterwarnings(
+    "ignore:coluna de tipos MISTOS"
+)  # a rota, nao o aviso (pinado em test_tcf_lazy)
 class TestPortaoHomogeneidadeMultiCol:
     """As TRES portas recusam o mesmo conjunto, pela mesma frase (onda 0, 2026-08-27).
 
-    Antes, o `.8M` decidia o tipo da coluna pela PRIMEIRA celula e nunca conferia o
+    Antes, o `#TCF1M` decidia o tipo da coluna pela PRIMEIRA celula e nunca conferia o
     resto. Numa coluna mista isso nao dava erro, dava DADO ERRADO: medido em 300 pares
     de tipos, 30 perdas caladas e 18 wires que o proprio `decode` nao le'. E a ORDEM
     das celulas decidia qual dos dois danos acontecia.
 
-    O single-col (`_tipo_single_col`) e o `.8H` (`_scalar_type`) ja' recusavam. A
-    correcao foi o `.8M` parar de REIVINDICAR a tabela: quem levanta continua sendo o
-    `.8H`, com a frase que ele ja' dava, entao a paridade e' por construcao.
+    O single-col (`_tipo_single_col`) e o `#TCF1H` (`_scalar_type`) ja' recusavam. A
+    correcao foi o `#TCF1M` parar de REIVINDICAR a tabela: quem levanta continua sendo o
+    `#TCF1H`, com a frase que ele ja' dava, entao a paridade e' por construcao.
     """
 
     MISTAS = [
-        [1, ""],            # o caso que abriu o ticket: o "" virava None
-        ["", 1],            # a ordem trocada: o 1 virava "1"
+        [1, ""],  # o caso que abriu o ticket: o "" virava None
+        ["", 1],  # a ordem trocada: o 1 virava "1"
         [1, "a"],
         ["a", 1],
-        [1, "1"],           # colisao valor/grafia: os dois viravam 1
+        [1, "1"],  # colisao valor/grafia: os dois viravam 1
         ["1", 1],
-        [True, 1],          # bool nao e' numero, mesmo sendo int em Python
+        [True, 1],  # bool nao e' numero, mesmo sendo int em Python
         [1, True],
         [1.5, ""],
-    ]                       # bool+str NAO entra aqui: tem rota propria, ver o teste abaixo
+    ]  # bool+str NAO entra aqui: tem rota propria, ver o teste abaixo
 
     @pytest.mark.parametrize("valores", MISTAS)
     def test_coluna_mista_recusada_nas_tres_portas(self, valores):
-        for entrada in (valores,                             # single-col
-                        {"c": valores},                      # multi-col
-                        [{"c": v} for v in valores]):        # hierarquico
+        for entrada in (
+            valores,  # single-col
+            {"c": valores},  # multi-col
+            [{"c": v} for v in valores],
+        ):  # hierarquico
             with pytest.raises(Exception, match="MISTOS"):
                 encode(entrada)
 
     @pytest.mark.parametrize("valor", [float("nan"), float("inf"), float("-inf")])
     def test_nan_e_infinito_recusados_nas_tres_portas(self, valor):
-        """RFC 8259: ficam fora do JSON. O `.8M` gravava `#TCF.8M!3N=c\nnan`, wire morto."""
+        """RFC 8259: ficam fora do JSON. O `#TCF1M` gravava `#TCF1M!3N=c\nnan`, wire morto."""
         for entrada in ([valor], {"c": [valor]}, [{"c": valor}]):
             with pytest.raises(Exception, match="RFC 8259"):
                 encode(entrada)
 
-    @pytest.mark.parametrize("valores", [[True, "true"], [True, "x"], ["x", True],
-                                        [True, ""], ["", True]])
+    @pytest.mark.parametrize(
+        "valores", [[True, "true"], [True, "x"], ["x", True], [True, ""], ["", True]]
+    )
     def test_uniao_bool_str_e_a_divergencia_QUE_SOBRA(self, valores):
-        """bool+str: o single faz RT pela rota lazy `#TCF.8bB`; multi e hier recusam.
+        """bool+str: o single faz RT pela rota lazy `#TCF1bB`; multi e hier recusam.
 
         Esta e' a unica linha da matriz em que as tres portas ainda discordam, e o lado
         divergente e' o PERMISSIVO E LOSSLESS, que e' o bom lado: o single nao perde nada
@@ -922,7 +944,7 @@ class TestPortaoHomogeneidadeMultiCol:
         defeito de modelagem, e a decisao e' do owner. Ate' la', o teste registra o estado
         em vez de esconde-lo.
         """
-        assert decode(encode(valores)) == valores          # single: lossless
+        assert decode(encode(valores)) == valores  # single: lossless
         for entrada in ({"c": valores}, [{"c": v} for v in valores]):
             with pytest.raises(Exception, match="MISTOS"):
                 encode(entrada)
@@ -983,7 +1005,9 @@ class TestNatureAntesDoCast:
         d = {"c": list(range(1, n + 1))}
         wire = encode(d, schema={"c": spec})
         assert decode(wire) == d
-        assert all(isinstance(x, int) for x in decode(wire)["c"]), "o tipo tem de voltar"
+        assert all(isinstance(x, int) for x in decode(wire)["c"]), (
+            "o tipo tem de voltar"
+        )
 
     def test_o_id_sai_no_header_quando_o_spec_vence(self):
         wire = encode({"c": list(range(1, 21))}, schema={"c": self._spec_largura_2()})
@@ -992,8 +1016,13 @@ class TestNatureAntesDoCast:
 
     def test_coluna_sem_nature_segue_castando_no_mesmo_lugar(self):
         """Contra-prova: o adiamento e' SO' pra quem tem nature."""
-        for d in ({"c": [1, 2, 3]}, {"c": [True, False]}, {"c": [1.5, 2.5]},
-                  {"c": [1, None, 3]}, {"a": ["x", "y"], "b": [1, 2]}):
+        for d in (
+            {"c": [1, 2, 3]},
+            {"c": [True, False]},
+            {"c": [1.5, 2.5]},
+            {"c": [1, None, 3]},
+            {"a": ["x", "y"], "b": [1, 2]},
+        ):
             assert decode(encode(d)) == d
 
     def test_wrapper_interno_recusa_o_que_nao_sabe_resolver(self):
@@ -1010,34 +1039,36 @@ class TestNatureAntesDoCast:
 
 class TestChaveNaoStrMesmaPorta:
     """#14(b) da auditoria de consistência (2026-08-28): `{1: ["x"]}` morria num
-    TypeError CRU dentro do meta do `.8M` ("argument of type 'int' is not iterable"),
-    enquanto `{1: {"a": ["x"]}}` recebia o erro tipado do `.8H` que ensina. O portão
-    do `.8M` agora para de reivindicar dict com chave não-str, e a mensagem sai UMA,
+    TypeError CRU dentro do meta do `#TCF1M` ("argument of type 'int' is not iterable"),
+    enquanto `{1: {"a": ["x"]}}` recebia o erro tipado do `#TCF1H` que ensina. O portão
+    do `#TCF1M` agora para de reivindicar dict com chave não-str, e a mensagem sai UMA,
     por construção, não por cópia."""
 
     @pytest.mark.parametrize("k", [1, True, None])
     def test_chave_nao_str_recebe_o_erro_tipado(self, k):
         from tcf.hierarchical import HierarchicalError
+
         with pytest.raises(HierarchicalError, match="chave de objeto deve ser str"):
             encode({k: ["x"]})
 
     def test_rota_8h_inalterada(self):
         from tcf.hierarchical import HierarchicalError
+
         with pytest.raises(HierarchicalError, match="chave de objeto deve ser str"):
             encode({1: {"a": ["x"]}})
 
     def test_contraprova_chave_str_numerica_continua_8M(self):
-        assert encode({"1": ["x"]}) == "#TCF.8M!1\nx"
+        assert encode({"1": ["x"]}) == "#TCF1M!1\nx"
 
 
 class TestBBSemCRCru:
-    """BUG-BB-CR-CRU: o wire é LF-only, e a rota `#TCF.8bB` gravava o byte 0d cru quando
+    """BUG-BB-CR-CRU: o wire é LF-only, e a rota `#TCF1bB` gravava o byte 0d cru quando
     um extra continha CR. O guard testava `"\n" in e` e não `"\r"`; as rotas irmãs já
-    recusavam CR (single, multi) ou o escapavam (`.8H`), então era a única porta aberta.
+    recusavam CR (single, multi) ou o escapavam (`#TCF1H`), então era a única porta aberta.
     Round-trip era exato: o defeito é de canonicidade, não de perda de dado."""
 
     def test_cr_no_extra_nao_emite_byte_cru(self):
-        with pytest.raises(ValueError):                  # cai no .8H, que fail-loud na união
+        with pytest.raises(ValueError):  # cai no #TCF1H, que fail-loud na união
             encode([True, "a\rb"])
 
     @pytest.mark.parametrize("quebra", ["\r", "\n", "\r\n", "a\rb\nc"])
@@ -1047,29 +1078,47 @@ class TestBBSemCRCru:
 
     def test_nenhum_wire_bB_carrega_CR_ou_LF_cru(self):
         # varredura: o corpo do `bB` grava o extra literal, uma linha por valor
-        for extra in ["x", "", " ", "a b", "\t", "é", "\\", "=", "*", "~", "|", "#TCF.8"]:
+        for extra in [
+            "x",
+            "",
+            " ",
+            "a b",
+            "\t",
+            "é",
+            "\\",
+            "=",
+            "*",
+            "~",
+            "|",
+            "#TCF1",
+        ]:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 w = encode([True, extra, False])
             b = w.encode("utf-8")
             assert b"\r" not in b, f"CR cru com extra {extra!r}: {w!r}"
-            assert b.count(b"\n") == w.count("\n")       # só os LF de framing
+            assert b.count(b"\n") == w.count("\n")  # só os LF de framing
 
     def test_contraprova_as_outras_familias_nao_mudam(self):
         with pytest.raises(ValueError, match="quebra de linha"):
-            encode(["a\rb"])                             # single-col string
+            encode(["a\rb"])  # single-col string
         with pytest.raises(ValueError, match="quebra de linha"):
-            encode({"v": ["a\rb"]})                      # multi-col
-        d = [{"v": "a\rb"}]                              # hierárquico: escapa, não grava cru
+            encode({"v": ["a\rb"]})  # multi-col
+        d = [{"v": "a\rb"}]  # hierárquico: escapa, não grava cru
         w = encode(d)
         assert b"\r" not in w.encode("utf-8") and decode(w) == d
 
     def test_contraprova_extra_sem_quebra_segue_exato(self):
-        for d in ([True, "x"], [True, "a", False, "b"], [True, ""], [True, "N/A", None]):
+        for d in (
+            [True, "x"],
+            [True, "a", False, "b"],
+            [True, ""],
+            [True, "N/A", None],
+        ):
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 w = encode(d)
-            assert w.split("\n", 1)[0].startswith("#TCF.8bB")
+            assert w.split("\n", 1)[0].startswith("#TCF1bB")
             assert decode(w) == d
 
 
@@ -1098,8 +1147,14 @@ class TestMensagemNomeiaColunaDeNomeVazio:
             encode({"v": [1, "x"]})
         assert str(ei.value).startswith("coluna 'v':")
 
-    @pytest.mark.parametrize("dado", [
-        {"": [1, 2]}, {"": ["a", "b"]}, [{"": 1}, {"": 2}], {"": [1, 2], "v": [3, 4]},
-    ])
+    @pytest.mark.parametrize(
+        "dado",
+        [
+            {"": [1, 2]},
+            {"": ["a", "b"]},
+            [{"": 1}, {"": 2}],
+            {"": [1, 2], "v": [3, 4]},
+        ],
+    )
     def test_contraprova_nome_vazio_homogeneo_faz_rt(self, dado):
         assert decode(encode(dado)) == dado

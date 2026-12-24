@@ -30,46 +30,28 @@ Formato projetado para:
 
 ## Versionamento
 
-A assinatura `#TCF.8` identifica o formato usado pela série 1.x de `tcf-format`.
-A versão do pacote segue versionamento semântico. A geração interna do encoder
-pode evoluir sem alterar a gramática. As garantias da API, as convenções de
-omissão e os limites estão no [ADR-0052](../adr/0052-contrato-publico-1.0.md).
-
-### Format version (assinatura)
-
-| Assinatura | O que o decode faz |
-|---|---|
-| `#TCF.8` | **formato vigente** (multi-col + single-col self-describing): encode emite, decode le |
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-| `#TCF.7` / `#TCF.6` | **erro nomeado** de legado, com dica de `git checkout` da era pra ler/comparar (git-as-compat, [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)) |
-| qualquer outro `#TCF.<N>` | erro de versao desconhecida |
-
-**`#TCF.8` e' o formato DEFAULT** ([ADR-0032](../adr/0032-tcf8-default-format.md)): todo multi-col
-emite `#TCF.8M`, e a `list[dict]` retangular e plana emite `#TCF.8R`, o mesmo wire com o
-discriminador trocado ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md));
-single-col plano emite **`#TCF.8`** por DEFAULT (7 B). O orfao (body sem
-assinatura) e' o ESCAPE explicito `stamp=False`
-([ADR-0034](../adr/0034-header-default-100-porcento-single-col.md); ADR-0029 camada 1 /
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-[ADR-0030](../adr/0030-freeze-single-col-body-at-1.0.md) freeze). O legado `#TCF.6`/`#TCF.7` da'
-fail-loud no decode, com dica de git. Self-describing: natures (ADR-0027) + hex + escaping viajam
-no header.
+`#TCF1` identifica o primeiro formato público (1.0). A versão do pacote
+evolui de forma independente. Ver [ADR-0053](../adr/0053-assinatura-publica.md).
+A assinatura é seguida por um discriminador ou LF. A coluna textual avulsa
+exige `stamp=False` na escrita. Assinaturas numéricas desconhecidas geram
+erro. O escritor escapa o início de uma linha HCC se o literal e a referência
+seguinte formariam uma assinatura.
 
 **1-char discriminator** ([ADR-0029](../adr/0029-version-format-identification-semi-implicit.md) +
 [ADR-0031](../adr/0031-hierarchical-discriminator-H.md) + [ADR-0033](../adr/0033-hierarchical-codec-weld.md)):
-o caractere logo apos `#TCF.8` decide a estrutura. **10 valores**, mais a faixa de pontuacao
+o caractere logo apos `#TCF1` decide a estrutura. **10 valores**, mais a faixa de pontuacao
 consumida pelo pre-passe de polaridade ([ADR-0035](../adr/0035-delimitador-de-polaridade-single-col.md)):
 
-| apos `#TCF.8` | tipo | header |
+| apos `#TCF1` | tipo | header |
 |---|---|---|
 | *(nada, body direto)* | single-col orfao, **ESCAPE explicito** (`stamp=False`): transmissao/container tipo parquet, onde a versao ja' viaja fora. **NAO e' o default** ([ADR-0034](../adr/0034-header-default-100-porcento-single-col.md)) | - |
-| `\n` | single version-stamp, **o default** | `#TCF.8` (magic number p/ `file`/libmagic) |
-| `M` | multi-col plano | `#TCF.8M<meta>` (meta INLINE na linha de assinatura) |
-| `R` | registros: a `list[dict]` retangular e plana, wire de `M` com o discriminador trocado, [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) | `#TCF.8R<meta>` |
-| `H` | multi-col hierarquico (especializacao de `M`), [ADR-0033](../adr/0033-hierarchical-codec-weld.md) | `#TCF.8H<tree-meta>` |
-| ` ` (espaco) | single + spec | `#TCF.8 [nome]:spec` (nome opcional, so' rotulo) |
-| `b` / `n` / `s` | single-col tipado (bool / numero / string) | `#TCF.8<tag>[<modo><n-hex>]`; a tag `n` emite a forma curta `#TCF.8n`. Os tres modos da tag `b`: [`api.md`](../reference/api.md) |
-| `B` / `C` | bN de dominio (dominio primeiro / por ultimo), ADR-0036 | `#TCF.8B<w><n>` |
+| `\n` | single version-stamp, **o default** | `#TCF1` (magic number p/ `file`/libmagic) |
+| `M` | multi-col plano | `#TCF1M<meta>` (meta INLINE na linha de assinatura) |
+| `R` | registros: a `list[dict]` retangular e plana, wire de `M` com o discriminador trocado, [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) | `#TCF1R<meta>` |
+| `H` | multi-col hierarquico (especializacao de `M`), [ADR-0033](../adr/0033-hierarchical-codec-weld.md) | `#TCF1H<tree-meta>` |
+| ` ` (espaco) | single + spec | `#TCF1 [nome]:spec` (nome opcional, so' rotulo) |
+| `b` / `n` / `s` | single-col tipado (bool / numero / string) | `#TCF1<tag>[<modo><n-hex>]`; a tag `n` emite a forma curta `#TCF1n`. Os tres modos da tag `b`: [`api.md`](../reference/api.md) |
+| `B` / `C` | bN de dominio (dominio primeiro / por ultimo), ADR-0036 | `#TCF1B<w><n>` |
 
 Discriminador fora do conjunto acima -> **fail-loud** no decode (nunca degrada pra orfao). Um
 sufixo de pontuacao na linha de assinatura e' o **delimitador de polaridade**
@@ -78,7 +60,7 @@ do dispatch. Ele NAO age em `M`/`H`/`R`. O mesmo char eleito marca no CORPO a tr
 referencia: custa 1 byte por TRANSICAO, nao por ocorrencia, e sai do complemento do alfabeto da
 coluna (faixa so' de pontuacao).
 
-**Meta do `#TCF.8M`**: INLINE, na propria linha da assinatura (`#TCF.8M<meta>\n<bodies>`). Cada
+**Meta do `#TCF1M`**: INLINE, na propria linha da assinatura (`#TCF1M<meta>\n<bodies>`). Cada
 coluna = `[<pre>]<size>[=<nome>][:<id>]`:
 - **byte-size em HEX** ([T-FMT-HEADER-BASE-HEX](../../tickets/T-FMT-HEADER-BASE-HEX.md), ADR-0032 §3):
   `format(n,'x')` (minusculo, sem `0x`, sem zero a esquerda). Colisao-livre com os separadores. Decimal
@@ -88,7 +70,7 @@ coluna = `[<pre>]<size>[=<nome>][:<id>]`:
   O tipo primitivo do dado é uma declaração que não se deduz do corpo (`["1","2"]` e
   `[1,2]` geram os mesmos bytes), então ele viaja no header, e custa **1 byte**. Maiúscula
   porque o size é hex minúsculo canônico: fora do alfabeto hex, a tag é inequívoca.
-  `int` e `float` compartilham `N`, como no `.8H`: a distinção sai do próprio valor.
+  `int` e `float` compartilham `N`, como no `#TCF1H`: a distinção sai do próprio valor.
   A última coluna, que normalmente omite o size (`min_header`), passa a emiti-lo quando
   é tipada, porque sem size não há onde ancorar a tag.
 - **sufixo `:id`** = nature (ADR-0027). O registry core tem **5**: `cpf` · `cnpj` · `ip` ·
@@ -102,17 +84,16 @@ coluna = `[<pre>]<size>[=<nome>][:<id>]`:
   NAO-escapado. Unico proibido: `\n` (separador de linha do meta).
 - **ultima coluna sem size** (`min_header`, corpo ate' EOF, O-FMT-15/ADR-0023): par sem `=`.
 - **colunas anonimas** (`drop_names`): omite `=nome`; decode reconstroi pela ORDEM (`{'0':..,'1':..}`).
-- **nome vazio** (`''`): emitido como **`\z`**, o mesmo sentinela que o `.8H` usa (ADR-0033 → ADR-0046); o
+- **nome vazio** (`''`): emitido como **`\z`**, o mesmo sentinela que o `#TCF1H` usa (ADR-0033 → ADR-0046); o
   decode devolve `''`. **Nao** e' o mesmo que anonima: anonima omite o nome e decoda posicional; `\z` e' um nome.
   `\z` e' inemitivel por dado (o nome literal `\z` sai escapado `\\z`) e so' vale como token INTEIRO: `\z`
   embutido segue erro de corrupcao.
 
-**Assinatura do single-col**: `#TCF.8\n` + body. O `M` marca o multi-col; o single-col nao o usa.
-Gate vigente: **D1-D9 = 1545 B** e **real-world = 89430 B**, pinados em
+**Assinatura do single-col**: `#TCF1\n` + body. O `M` marca o multi-col; o single-col nao o usa.
 [`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py) e
 [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py).
 
-**Canonicidade do corpo**: o corpo NAO contem linha que comece com `#TCF.<digito>` (concatenar dois
+**Canonicidade do corpo**: o corpo NAO contem linha que comece com `#TCF<digito>` (concatenar dois
 wires prontos corrompe as referencias: decode cada um e re-encode o conjunto) e o contador de `*N|`
 so' e' canonico com `N >= 2` em digitos ASCII. Os dois casos levantam `ValueError` no decode. Limite
 declarado: coluna raw (`!`) e' verbatim, entao uma juncao DENTRO dela segue indetectavel.
@@ -123,7 +104,7 @@ assinatura diz. Roundtrip conferido em todos.
 **1. Multi-col com nature**: `encode({"doc": [3 CNPJs], "obs": ["nota-1","nota-2","nota-3"]}, schema={"doc": "cnpj"})`
 
 ```text
-#TCF.8M16=doc:cnpj,obs
+#TCF1M16=doc:cnpj,obs
 !K\9p\5B$
 !Kx\0n)$
 ^1
@@ -138,7 +119,7 @@ o spec `cnpj` (sufixo `:id`). `obs` e' a ULTIMA coluna: vai sem size, corpo ate'
 **2. Multi-col em modo dicionario**: `encode({"uf": ["SP","RJ"]*3, "cid": ["Santos","Niteroi"]*3})`
 
 ```text
-#TCF.8M@e=uf,@cid
+#TCF1M@e=uf,@cid
 6
 SP
 RJ
@@ -155,7 +136,7 @@ carrega o fim do stream de `uf` e ja' o comeco do corpo de `cid`.
 **3. O mesmo com `min_header=False`**: o corpo sai byte-identico ao do caso 2, so' a assinatura muda.
 
 ```text
-#TCF.8M@e=uf,@18=cid
+#TCF1M@e=uf,@18=cid
 ```
 
 Agora a ultima coluna declara o size (`0x18` = 24 bytes). Serve pra inspecao: o wire vai de 56 pra 59
@@ -164,19 +145,19 @@ bytes neste exemplo.
 **4. Single-col com spec**: `encode([3 CPFs], schema="cpf", name="docs")`
 
 ```text
-#TCF.8 docs:cpf
+#TCF1 docs:cpf
 \2y/h-
 %gc\9g
 ^1
 ```
 
-O ESPACO depois de `#TCF.8` e' o discriminador de "single + spec". `docs` e' so' rotulo, opcional
-(sem `name=` a assinatura sai `#TCF.8 :cpf`); `:cpf` e' o spec que o decode inverte.
+O ESPACO depois de `#TCF1` e' o discriminador de "single + spec". `docs` e' so' rotulo, opcional
+(sem `name=` a assinatura sai `#TCF1 :cpf`); `:cpf` e' o spec que o decode inverte.
 
 **5. Single-col version-stamp**: `encode(["log-01","log-02","log-03"])`
 
 ```text
-#TCF.8
+#TCF1
 log-\0*\1
 1\2
 1\3
@@ -188,18 +169,18 @@ depois. E' o default do single-col e o magic number pro `file`/libmagic.
 **6. Single-col tipado (bool)**: `encode([True, False, True])`
 
 ```text
-#TCF.8b13
+#TCF1b13
 oA==
 ```
 
 `b` = dominio bool; `1` = largura em bits por elemento (1 bit = bool sem null; `2` e' o ternario com
-null, `encode([True, None, False])` sai `#TCF.8b23`); `3` = contagem de elementos, em hex. O corpo e'
+null, `encode([True, None, False])` sai `#TCF1b23`); `3` = contagem de elementos, em hex. O corpo e'
 o bit-pack em base64.
 
 **7. Hierarquico**: `encode([{"id":"a","end":{"uf":"SP"}}, {"id":"b","end":{"uf":"RJ"}}])`
 
 ```text
-#TCF.8Hid:4,end{uf
+#TCF1Hid:4,end{uf
 a
 b
 SP
@@ -210,7 +191,7 @@ RJ
 `end{uf` = objeto `end` contendo a folha `uf`, que por ser a ULTIMA vai sem size. Cada folha e'
 comprimida como uma coluna comum.
 
-**Candidatos de coluna** (o fallback per-coluna, todos no `#TCF.8M`; `min(tcf,raw,dict,split)`):
+**Candidatos de coluna** (o fallback per-coluna, todos no `#TCF1M`; `min(tcf,raw,dict,split)`):
 - **V2-A fallback identity** ([ADR-0022](../adr/0022-v2a-fallback-identity-weld.md), `fallback=True`):
   min(TCF, raw); coluna raw marcada `!<size>=<name>`.
 - **Header minimo** ([ADR-0023](../adr/0023-v2-minimal-header-weld.md), `min_header=True`): omite o size
@@ -237,7 +218,6 @@ from tcf import (
 
 Detalhe de cada nome, com os kwargs de cada porta: [`api.md`](../reference/api.md),
 [`encode-knobs.md`](../reference/encode-knobs.md) e [`lazy-view.md`](../reference/lazy-view.md).
-Semver estrito vale a partir do `1.0`, quando o formato final congelar.
 
 ### Suite regressao formal
 
@@ -269,8 +249,8 @@ flowchart TB
         OTOK --> HCC
     end
 
-    OUT8M["#TCF.8M, o default (ADR-0032)<br/>meta INLINE em hex na linha da assinatura<br/>bodies concatenados byte-precise, sem delimitador"]
-    SCOL["#TCF.8 + body, o default do single-col (ADR-0034)<br/>orfao sem assinatura = escape stamp=False"]
+    OUT8M["#TCF1M, o default (ADR-0032)<br/>meta INLINE em hex na linha da assinatura<br/>bodies concatenados byte-precise, sem delimitador"]
+    SCOL["#TCF1 + body, o default do single-col (ADR-0034)<br/>orfao sem assinatura = escape stamp=False"]
 
     IN1 --> PRE
     IN2 -->|1 por coluna| PRE
@@ -278,9 +258,9 @@ flowchart TB
     HCC -->|single-col| SCOL
 ```
 
-Wire do multi-col: `#TCF.8M` + meta inline (colunas `[<pre>]<size>[=<nome>][:<id>]` separadas por
+Wire do multi-col: `#TCF1M` + meta inline (colunas `[<pre>]<size>[=<nome>][:<id>]` separadas por
 <!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-`,`) + `\n` + `<body1><body2><body3>...` concatenados. O encoder nao tem rota para `#TCF.6`/`#TCF.7`.
+`,`) + `\n` + `<body1><body2><body3>...` concatenados.
 
 **Marcadores do corpo** (o que o HCC emite; um port precisa de todos):
 
@@ -296,25 +276,24 @@ Wire do multi-col: `#TCF.8M` + meta inline (colunas `[<pre>]<size>[=<nome>][:<id
 
 | entrada | assinatura | exemplo medido |
 |---|---|---|
-| `list[str]` plana | `#TCF.8` | `encode(["abc","abcd","abcde"])` |
-| `dict[str, list]` | `#TCF.8M<meta>` | `encode({"id": [...], "nome": [...]})` |
-| `list[int]` | `#TCF.8n` | `encode([1,2,3])` |
-| `list[bool]` | `#TCF.8b<modo><n>` | `encode([True,False]*12)` sai `#TCF.8b118` |
-| bool + str na mesma lista | `#TCF.8bB<n>`, lazytype ([ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md)) | `encode([True,"abc",False])` sai `#TCF.8bB23` |
-| lista de cardinalidade baixa | `#TCF.8B<w><n>`, bN de dominio ([ADR-0036](../adr/0036-bn-de-dominio-cardinalidade-baixa.md)) | `encode(["0","1"]*100)` sai `#TCF.8B1c8` |
-| `list[dict]` retangular e plana | `#TCF.8R<meta>` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `encode([{"uf":"SP"},{"uf":"RJ"}])` sai `#TCF.8R!uf` |
-| aninhado ou ragged (o dict retangular de 0 linhas fica no `.8M`, com corpo `@` de tabelinha vazia) | `#TCF.8H<tree-meta>` ([ADR-0033](../adr/0033-hierarchical-codec-weld.md)) | `encode([{"a":{"k":1}}])` sai `#TCF.8Ha{k:3n`; `encode({})` sai `#TCF.8H#E` |
-| folha **escalar** densa com nulos no dataset (chave em todas as linhas, algum `None`, valor escalar), no que FICA no `.8H`: o retangular plano saiu pro `#TCF.8R` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `#TCF.8H` com `nome?0:<size>`: element-mask 2-estados (`.`/`0`) antes do dado; `nome?:<size>` fica para campo **opcional** (máscara 3-estados, com `-`) **e** para objeto/array com `None` (`[{"a":{"k":1}},{"a":None}]` sai `a?:5{k:3n`, e a `view` o recusa como opcional). Desde 2026-08-28; é o que deixa a `view` distinguir tabela-com-nulos de ragged pelo header | `encode([{"a":{"k":"x"}},{"a":{"k":None}}])` sai `#TCF.8Ha{k?0:5`; ragged `[{"a":1},{"b":2}]` segue `#TCF.8Ha?:4:3n,b?:4:3n` |
+| `list[str]` plana | `#TCF1` | `encode(["abc","abcd","abcde"])` |
+| `dict[str, list]` | `#TCF1M<meta>` | `encode({"id": [...], "nome": [...]})` |
+| `list[int]` | `#TCF1n` | `encode([1,2,3])` |
+| `list[bool]` | `#TCF1b<modo><n>` | `encode([True,False]*12)` sai `#TCF1b118` |
+| bool + str na mesma lista | `#TCF1bB<n>`, lazytype ([ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md)) | `encode([True,"abc",False])` sai `#TCF1bB23` |
+| lista de cardinalidade baixa | `#TCF1B<w><n>`, bN de dominio ([ADR-0036](../adr/0036-bn-de-dominio-cardinalidade-baixa.md)) | `encode(["0","1"]*100)` sai `#TCF1B1c8` |
+| `list[dict]` retangular e plana | `#TCF1R<meta>` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `encode([{"uf":"SP"},{"uf":"RJ"}])` sai `#TCF1R!uf` |
+| aninhado ou ragged (o dict retangular de 0 linhas fica no `#TCF1M`, com corpo `@` de tabelinha vazia) | `#TCF1H<tree-meta>` ([ADR-0033](../adr/0033-hierarchical-codec-weld.md)) | `encode([{"a":{"k":1}}])` sai `#TCF1Ha{k:3n`; `encode({})` sai `#TCF1H#E` |
+| folha **escalar** densa com nulos no dataset (chave em todas as linhas, algum `None`, valor escalar), no que FICA no `#TCF1H`: o retangular plano saiu pro `#TCF1R` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `#TCF1H` com `nome?0:<size>`: element-mask 2-estados (`.`/`0`) antes do dado; `nome?:<size>` fica para campo **opcional** (máscara 3-estados, com `-`) **e** para objeto/array com `None` (`[{"a":{"k":1}},{"a":None}]` sai `a?:5{k:3n`, e a `view` o recusa como opcional). Desde 2026-08-28; é o que deixa a `view` distinguir tabela-com-nulos de ragged pelo header | `encode([{"a":{"k":"x"}},{"a":{"k":None}}])` sai `#TCF1Ha{k?0:5`; ragged `[{"a":1},{"b":2}]` segue `#TCF1Ha?:4:3n,b?:4:3n` |
 
 ### Decode (espelho)
 
 ```mermaid
 flowchart TB
     DEC["decode(text)"]
-    VER{"versao lida apos #TCF."}
-    LEG["ValueError: formato legado, com dica de git checkout"]
+    VER{"versao lida apos #TCF"}
     UNK["ValueError: versao desconhecida deste decoder"]
-    DISC{"discriminador: 1 char apos #TCF.8<br/>ADR-0029, ADR-0031, ADR-0033"}
+    DISC{"discriminador: 1 char apos #TCF1<br/>ADR-0029, ADR-0031, ADR-0033"}
     HIER["decode_hierarchical: estrutura aninhada"]
     TIP["single-col tipado: cast bool / numero / string"]
     BNN["bN de dominio: desempacota o dominio (ADR-0036)"]
@@ -324,9 +303,9 @@ flowchart TB
     FAIL["ValueError: discriminador desconhecido"]
 
     DEC --> VER
-    VER -->|6 ou 7| LEG
-    VER -->|outra, diferente de 8| UNK
-    VER -->|8| DISC
+    VER -->|stamp=False| COL
+    VER -->|desconhecida| UNK
+    VER -->|1| DISC
     DISC -->|H| HIER
     DISC -->|b, n, s| TIP
     DISC -->|B, C| BNN
@@ -378,14 +357,14 @@ Doc: [HCC.md](HCC.md). Implementação: [`src/tcf/composicional/syntax.py`](../.
 
 Para input `dict[str, list[str]]`, cada coluna passa pelas camadas
 0-2 independentemente. Os bodies são concatenados byte-precise com
-header `#TCF.8M` (DEFAULT, ADR-0032) + meta INLINE.
+header `#TCF1M` (DEFAULT, ADR-0032) + meta INLINE.
 
-> **`#TCF.8M`** ([ADR-0032](../adr/0032-tcf8-default-format.md)): `encode(dict)` emite `#TCF.8M`
+> **`#TCF1M`** ([ADR-0032](../adr/0032-tcf8-default-format.md)): `encode(dict)` emite `#TCF1M`
 > com `fallback` + dicionário V2-B + split + `min_header` **automáticos**, meta INLINE na linha da
 > assinatura, byte-sizes em **HEX**, markers de modo por coluna (`!` raw, `@` dict, `%` split),
 > nomes com separador **escapados** e a última coluna sem size. Ex. medido (sizes hex):
 > `encode({"id": ["1","2","3"], "nome": ["ana","bruno","carla"], "plano": ["free","pro","free"]})`
-> sai `#TCF.8M!5=id,!f=nome,plano\n...` (`f` = 15 em hex; `plano`, por ser a última, vai sem size).
+> sai `#TCF1M!5=id,!f=nome,plano\n...` (`f` = 15 em hex; `plano`, por ser a última, vai sem size).
 
 **V2-A fallback identity (ADR-0022, `fallback`)**: por coluna escolhe min(TCF, raw);
 coluna raw vira `!<size>=<name>`. **Ligado por default**.
@@ -394,7 +373,7 @@ coluna raw vira `!<size>=<name>`. **Ligado por default**.
 INLINE, na própria linha da assinatura; `min_header` omite o size da última coluna (corpo até EOF):
 meta `<s1>=<n1>,...,<nN>`. **Ligado por default**. Foco: payload pequeno (header fixo domina).
 `fallback`/`min_header` são knobs opt-out: mudam a escolha por coluna, não o formato (sempre
-`#TCF.8M`).
+`#TCF1M`).
 
 **V2-B dicionário (ADR-0025, `@`) + split estrutural (ADR-0026, `%`)**: candidatos
 extras do fallback por coluna (dicionário categórico; quebra de campo estrutural).
@@ -405,9 +384,9 @@ Restrições:
   (T-FMT-NAME-ESCAPING); só `\n` é proibido (separador de linha do meta)
 - Todas as colunas devem ter o mesmo número de valores
 - `None` e' **preservado**, NAO vira `""`. Em single-col plano ele ocupa o slot nulo pre-alocado
-  (`0`): `encode(["x", None, "y"])` sai `#TCF.8\nx\n0\ny\n` e o roundtrip devolve
+  (`0`): `encode(["x", None, "y"])` sai `#TCF1\nx\n0\ny\n` e o roundtrip devolve
   `["x", None, "y"]`. Dentro de um `dict` a rota e' outra: a coluna com `None` puxa a tabela pro
-  `.8H`. Detalhe: [`api.md`](../reference/api.md) §Indices de referencia PRE-ALOCADOS.
+  `#TCF1H`. Detalhe: [`api.md`](../reference/api.md) §Indices de referencia PRE-ALOCADOS.
 
 Implementação: [`src/tcf/multi/`](../../src/tcf/multi/). ADR: [0004](../adr/0004-multi-column-header-compacto.md), [0013](../adr/0013-multi-column-canonical-api.md), [0014](../adr/0014-unified-api-side-outputs.md).
 
@@ -484,8 +463,8 @@ flowchart TB
     LB -.-> LC
 ```
 
-O header por canal da camada B tem a forma `#TCF.8...C name=<coluna> chunk=1/3 of=<tabela>`
-(família `.8`, ainda sem rota de encode).
+O header por canal da camada B tem a forma `#TCF1...C name=<coluna> chunk=1/3 of=<tabela>`
+(família `#TCF1`, ainda sem rota de encode).
 
 Tickets de plano:
 - [T-CODE-ENCODER-MANAGER](../../tickets/T-CODE-ENCODER-MANAGER.md) (P2): Revive D13 v0.4
@@ -568,29 +547,11 @@ para LLMs lerem tabelas (Sui 2024 review).
 
 > Os números vivos estão nos TESTES, não nesta prosa:
 > [`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py) (D1-D9 single-col +
-> D17a `#TCF.8M`) e [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py) são os
+> D17a `#TCF1M`) e [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py) são os
 > dois guardiões byte-canonical, gate obrigatório em CI. Rode `pytest -q`. Estado do pacote:
 > [STATUS.md](../../STATUS.md).
 
-**Single-column**: D1-D9 sintéticos (RT 9/9, com o header default) e os três recortes real-world
-(online-retail description/stockcode, TPC-H lineitem comment) são os snapshots pinados nos dois
-testes acima.
-
-**Multi-column** ([ADR-0014](../adr/0014-unified-api-side-outputs.md) + V2
-[ADR-0022](../adr/0022-v2a-fallback-identity-weld.md)/[0023](../adr/0023-v2-minimal-header-weld.md)/[0025](../adr/0025-v2b-dictionary-categorical-weld.md)/[0026](../adr/0026-structural-split-weld.md)):
-D17a sintético (13x4) pinado no teste de baseline. Sobre 9 tabelas real-world (Adult Census + TPC-H
-tier 1+2, 136k linhas, 15.8 MB raw): **-33.02% weighted vs raw** e **-31.46%** vs single-col
-concatenado, RT 9/9; lineitem 60k x 16: **-17.11%** vs raw.
-
-**Real-world estendido (UCI/OpenML, T-DATA-1)**:
-- wine-quality 6.5k x 13: 90.9% ratio (decimais químicos, baixa repetição)
-- beijing-pm25 43.8k x 13: 71.7% (sensores + timestamps)
-- online-retail 541k x 8: **23.7%** (StockCode/Country/InvoiceDate repetidos)
-
-**Benchmark vs csv/jsonl + gzip/brotli/zstd** (9 datasets): TCF venceu em **7/9**. Perdeu em D17a
-tiny (o header fixo domina o payload) e em wine-quality (decimais quase únicos, sem estrutura pra
-explorar). A pasta do lab com a corrida é referência local, fora do git:
-`experiments/lab/dirty/2026-05/2026-05-24/2026-05-24-benchmark-formats-compression/`.
+[Medições e método](../../experiments/results/format1/README.md).
 
 ## Conexões
 

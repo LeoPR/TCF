@@ -7,9 +7,7 @@ import warnings
 from tcf.composicional.hcc_seqrle import HCCSeqRLE
 
 from tcf.composicional.syntax import check_max_length, resolve_max_length
-from tcf.wire import DISC_RECORDS, MAGIC_BASE
-
-_V8_MAGIC = MAGIC_BASE  # a era vigente (tcf.wire); o disc (char no indice 6) decide
+from tcf.wire import DISC_RECORDS, MAGIC_BASE, MAGIC_HIER_STR, check_signature
 
 
 def _avisa_schema_ignorado(per_col, colunas: list, usadas: set, *, where: str) -> None:
@@ -110,83 +108,60 @@ def decode(
         else:
             nature_per_col = _resolved
     line1 = tcf_text.split("\n", 1)[0]
-    # A versão pertence ao formato. Leia todos os dígitos antes do discriminador.
-    _ver = ""
-    if line1.startswith("#TCF."):
-        for _ch in line1[5:]:
-            if _ch in "0123456789":
-                _ver += _ch
-            else:
-                break
-    if _ver in ("6", "7"):
-        raise ValueError(
-            f"formato legado {line1[:8]!r} (ADR-0032). Use o pacote que gravou "
-            "os dados ou git checkout <tag> para recuperá-los. Recodifique com o pacote atual."
-        )
-    if _ver and _ver != "8":
-        raise ValueError(
-            f"blob #TCF.{_ver}: versao desconhecida deste decoder "
-            f"(formato atual = {_V8_MAGIC}, ADR-0032)."
-        )
-    # POLARIDADE: camada de BORDA, a PRIMEIRA coisa do decode. Desfaz o
-    # delimitador e devolve o corpo CANONICO — dai' pra baixo todo o dispatch e o parser sao
-    # os de sempre, e o seq-RLE (que localiza o digito incrementavel PELO ESCAPE) continua
-    # vendo so' corpo canonico. Ver `composicional/polaridade.py`.
-    # ESCOPO DE DISCRIMINADOR: o pre-passe SO' age
-    # onde o encode de fato polariza. O `encoder.py:489` declara: "so' aqui e no tipado:
-    # orfao (`stamp=False`) nao tem cabecalho onde declarar, e `.8M`/`.8H`/spec ficam de
-    # fora deste weld" — os TRES sitios de `polariza()` sao single-col. Medido: 2000 wires
-    # `.8M` + 2000 `.8H`, ZERO com sufixo separavel. Logo rodar o pre-passe sobre um header
-    # `M`/`H` so' PODE errar, e errava: no `.8M` o fim do meta e' o NOME DA ULTIMA COLUNA
-    # (forma `min_header`), entao `#TCF.8Mobs.` separava ('Mobs', '.') e a coluna decodava
-    # como `obs` — RT quebrado CALADO em 48/64 nomes (.8M) e 38/64 (.8H), 0 warnings.
-    # Custo em bytes: ZERO (nada muda no que o encode emite).
-    if _ver == "8" and line1[6:7] not in ("M", "H", DISC_RECORDS):
-        _tag, _sufixo = _separa_sufixo_polaridade(line1[6:])
+    stamped = check_signature(line1)
+    if stamped and len(line1) == len(tcf_text):
+        if line1.startswith(MAGIC_HIER_STR):
+            from tcf.hierarchical import HierarchicalError
+
+            raise HierarchicalError("cabecalho sem LF")
+        raise ValueError("cabecalho sem LF")
+    # Só a coluna avulsa pode declarar polaridade. A pontuação final de
+    # nomes em metadados M, R e H pertence ao nome.
+    suffix = line1[len(MAGIC_BASE) :] if stamped else ""
+    if stamped and suffix[:1] not in ("M", "H", DISC_RECORDS):
+        _tag, _sufixo = _separa_sufixo_polaridade(suffix)
         if _sufixo:
             from tcf.composicional.polaridade import despolariza
 
             _corpo = tcf_text[len(line1) + 1 :]
-            line1 = _V8_MAGIC + _tag
+            line1 = MAGIC_BASE + _tag
             tcf_text = line1 + "\n" + despolariza(_corpo, _sufixo)
-    # Discriminador #TCF.8 (ADR-0029): char logo apos '#TCF.8'. 'M'=multi (#TCF.8M),
-    # ' '=single+spec (#TCF.8 ...), ''=version-stamp (line1 == '#TCF.8').
-    disc8 = line1[6:7] if _ver == "8" else None
-    # HIER: #TCF.8H (disc 'H', ADR-0031) — codec hierarquico (weld T-CODE-TCF8H-WELD).
+    # Discriminador #TCF1 (ADR-0029): char logo apos '#TCF1'. 'M'=multi (#TCF1M),
+    # ' '=single+spec (#TCF1 ...), ''=version-stamp (line1 == '#TCF1').
+    disc = line1[len(MAGIC_BASE) : len(MAGIC_BASE) + 1] if stamped else None
+    # HIER: #TCF1H (disc 'H', ADR-0031) — codec hierarquico (weld T-CODE-TCF8H-WELD).
     # Camada L2 aditiva: dispatch O(1) pelo char; L1 (compressor de coluna) reusado.
-    if disc8 == "H":
+    if disc == "H":
         from tcf.hierarchical import decode_hierarchical
 
         return decode_hierarchical(tcf_text, max_length=max_length)
-    # TIPADO: #TCF.8<tag> (tag in {b,n,s}) — single-col TIPADO (weld #4). Pre-avaliador de
+    # TIPADO: #TCF1<tag> (tag in {b,n,s}) — single-col TIPADO (weld #4). Pre-avaliador de
     # apelidos (camada implicita): expande o header tipado -> forma explicita
     # e delega o CORPO ao core (_decode_column), castando pro tipo. A variavel `modo` (o conceito
-    # do '~') e' DEDUZIDA DA POSICAO (indice 7); NAO ha '~' no wire. #4a = modo CORE; denso bN = #4b.
-    if disc8 in _TAGS_TIPO:
+    # do '~') e' DEDUZIDA DA POSICAO (indice 6); NAO ha '~' no wire. #4a = modo CORE; denso bN = #4b.
+    if disc in _TAGS_TIPO:
         # `nature` chega ate' a rota tipada (weld EXP-018): antes ela nem recebia o
         # parametro, entao um spec out-of-band era ignorado CALADO aqui.
-        return _decode_typed(tcf_text, disc8, max_length=max_length, nature=nature)
-    # bN DE DOMINIO: #TCF.8B<w><n> (dominio primeiro) / #TCF.8C<w><n> (dominio por ultimo).
+        return _decode_typed(tcf_text, disc, max_length=max_length, nature=nature)
+    # bN DE DOMINIO: #TCF1B<w><n> (dominio primeiro) / #TCF1C<w><n> (dominio por ultimo).
     # Densidade por CARDINALIDADE — ver composicional/dominio_bn.py e ADR-0036.
-    if disc8 in _DISCS_BN:
+    if disc in _DISCS_BN:
         from tcf.composicional.dominio_bn import decode_bn
 
-        return decode_bn(tcf_text, disc8, _decode_column, max_length=max_length)
-    # FAIL-LOUD (ADR-0032 §6): discriminador reservado/desconhecido apos '#TCF.8' NAO
+        return decode_bn(tcf_text, disc, _decode_column, max_length=max_length)
+    # FAIL-LOUD (ADR-0032 §6): discriminador reservado/desconhecido apos '#TCF1' NAO
     # pode degradar pra decode orfao silencioso (corrompe).
-    if disc8 is not None and disc8 not in ("M", DISC_RECORDS, " ", ""):
-        raise ValueError(
-            f"#TCF.8: discriminador {disc8!r} desconhecido — nao decodavel."
-        )
+    if disc is not None and disc not in ("M", DISC_RECORDS, " ", ""):
+        raise ValueError(f"#TCF1: discriminador {disc!r} desconhecido — nao decodavel.")
 
-    # MULTI: #TCF.8M (disc 'M', meta inline) e REGISTROS: #TCF.8R (disc 'R', ADR-0049).
+    # MULTI: #TCF1M (disc 'M', meta inline) e REGISTROS: #TCF1R (disc 'R', ADR-0049).
     # O `R` tem o MESMO corpo e o MESMO meta do multi: ele so' registra que a entrada veio
     # como `list[dict]`, entao o caminho e' um so' e a remontagem acontece no fim.
-    if disc8 in ("M", DISC_RECORDS):
+    if disc in ("M", DISC_RECORDS):
         from tcf.multi import _decode_multi_impl
 
-        if disc8 == DISC_RECORDS:
-            # O parser multi confere o proprio magic, e ele exige `#TCF.8M` com razao: ele
+        if disc == DISC_RECORDS:
+            # O parser multi confere o proprio magic, e ele exige `#TCF1M` com razao: ele
             # decodifica MULTI. A forma de origem e' assunto desta camada, entao a troca do
             # discriminador se desfaz aqui, e o `multi/core.py` segue sem saber do `R`.
             tcf_text = MAGIC_BASE + "M" + tcf_text[len(MAGIC_BASE) + 1 :]
@@ -226,7 +201,7 @@ def decode(
                     f"schema={{coluna: spec}}; o escalar vale quando o wire tem "
                     f"UMA coluna"
                 )
-        # Natures auto-descritas no header (#TCF.8M e' SELF-DESCRIBING): o header e'
+        # Natures auto-descritas no header (#TCF1M e' SELF-DESCRIBING): o header e'
         # AUTORITATIVO — resolve+aplica os :id. Pos-FLOOR (T-SPEC-DEEPDIVE §5.1), uma
         # coluna SEM :id significa DEFINITIVAMENTE valores ORIGINAIS (a nature perdeu
         # o min() ou nao foi passada). Logo o `nature_per_col` out-of-band do decode
@@ -265,19 +240,19 @@ def decode(
             where="decode(schema=) multi-col",
         )
         _aplica_casts_adiados()
-        if disc8 == DISC_RECORDS:
+        if disc == DISC_RECORDS:
             # REMONTA a forma de origem (ADR-0049). O wire guarda colunas; a entrada era
             # uma lista de dicionarios, e e' nela que o `decode` devolve. As colunas do
-            # `.8R` sao retangulares por construcao (a canonizacao so' aceita tabela), e a
+            # `#TCF1R` sao retangulares por construcao (a canonizacao so' aceita tabela), e a
             # ORDEM das chaves e' a de emissao, que e' a da entrada.
             _nomes = list(result)
             _n = len(result[_nomes[0]]) if _nomes else 0
             return [{k: result[k][i] for k in _nomes} for i in range(_n)]
         return result
 
-    # SINGLE + SPEC: '#TCF.8 [nome]:spec' (disc espaco). Retorna LIST.
-    if disc8 == " ":
-        meta = line1[len(_V8_MAGIC) + 1 :]  # apos "#TCF.8 "
+    # SINGLE + SPEC: '#TCF1 [nome]:spec' (disc espaco). Retorna LIST.
+    if disc == " ":
+        meta = line1[len(MAGIC_BASE) + 1 :]  # apos "#TCF1 "
         body = tcf_text[len(line1) + 1 :]  # apos a 1a '\n'
         _name, _, nat_id = meta.partition(":")  # nome opcional, descartado
         values = _decode_column(body, max_length=max_length)
@@ -287,18 +262,18 @@ def decode(
 
         return [_nat_de(spec, v) for v in values]  # header vence
 
-    # SINGLE version-stamp: line1 == '#TCF.8' (disc vazio). Carimbo de versao
+    # SINGLE version-stamp: line1 == '#TCF1' (disc vazio). Carimbo de versao
     # (magic-number p/ file/libmagic, ADR-0029) — body single-col puro segue.
     # Out-of-band `nature=` NAO aplicado: pos-FLOOR (T-SPEC-DEEPDIVE §5.1) uma nature
-    # que VENCE emite '#TCF.8 :id' (self-describing); stamp/orfao = valores ORIGINAIS
+    # que VENCE emite '#TCF1 :id' (self-describing); stamp/orfao = valores ORIGINAIS
     # (a nature perdeu OU nao foi passada). Aplicar o spec aqui corromperia originais
     # que casassem a forma base-94 (mesma classe do achado multi-col; o schema= escalar
-    # existe pro cross-check do ':id'; #TCF.8 e' self-describing e manda).
-    if disc8 == "":
-        body = tcf_text[len(line1) + 1 :]  # apos "#TCF.8\n"
+    # existe pro cross-check do ':id'; #TCF1 e' self-describing e manda).
+    if disc == "":
+        body = tcf_text[len(line1) + 1 :]  # apos "#TCF1\n"
         if body == "":
-            # '#TCF.8\n' (corpo vazio) = [] — canonicidade do vazio (owner,
-            # simetrico ao encode). Distinto de '#TCF.8\n\n' (corpo '\n' -> ['']) e do
+            # '#TCF1\n' (corpo vazio) = [] — canonicidade do vazio (owner,
+            # simetrico ao encode). Distinto de '#TCF1\n\n' (corpo '\n' -> ['']) e do
             # orfao. O version-stamp SEMPRE tem corpo nao-vazio, entao nao colide.
             return []
         return _decode_column(body, max_length=max_length)
@@ -323,14 +298,14 @@ def _decode_column(tcf_text: str, max_length: int | None = None) -> "list[str | 
 #          e' a assimetria deliberada da tabela de tags em docs/reference/api.md.
 # O que sobra fora dessas tres cai no fail-loud 'discriminador desconhecido'.
 def _separa_sufixo_polaridade(resto: str) -> "tuple[str, str]":
-    """`'#TCF.8<resto>'` -> `(tag, sufixo_de_polaridade)`. `('', '')` quando nao ha' sufixo.
+    """`'#TCF1<resto>'` -> `(tag, sufixo_de_polaridade)`. `('', '')` quando nao ha' sufixo.
 
     O sufixo e' 1-2 chars IGUAIS de pontuacao no fim; a tag e' o prefixo alfanumerico. A
     separacao e' inequivoca por construcao: a FAIXA do delimitador exclui digito e letra, e
     nenhum discriminador de hoje (`M`, `H`, `b`, `n`, `s`, espaco, vazio) e' pontuacao.
 
     Conservador de proposito — so' separa quando o resto inteiro casa `[alnum]*[pont]{1,2}`.
-    `'#TCF.8 nome:id'` tem espaco e `:`, nao casa, e segue pro caminho de spec intocado.
+    `'#TCF1 nome:id'` tem espaco e `:`, nao casa, e segue pro caminho de spec intocado.
     """
     from tcf.composicional.polaridade import FAIXA
 
@@ -377,7 +352,7 @@ def _cast_tipo(strs: "list[str | None]", tag: str) -> list:
         for s in strs:
             if s is not None and s not in CAST_B:
                 raise ValueError(
-                    f"#TCF.8b: valor fora do dominio bool (slots 1/2): {s!r}"
+                    f"#TCF1b: valor fora do dominio bool (slots 1/2): {s!r}"
                 )
         return [None if s is None else CAST_B[s] for s in strs]
     if tag == "n":
@@ -395,13 +370,13 @@ def _cast_tipo(strs: "list[str | None]", tag: str) -> list:
                     v = float(s)
                 except ValueError:
                     raise ValueError(
-                        f"#TCF.8n: valor fora do dominio numerico: {s!r}"
+                        f"#TCF1n: valor fora do dominio numerico: {s!r}"
                     ) from None
                 if not isfinite(v):
                     # NaN/±Inf ficam FORA do JSON (RFC 8259) e o encoder nunca os emite —
                     # aceitar aqui seria assimetria (decode entendendo o que encode recusa).
                     raise ValueError(
-                        f"#TCF.8n: NaN/Infinity nao e' JSON (RFC 8259): {s!r}"
+                        f"#TCF1n: NaN/Infinity nao e' JSON (RFC 8259): {s!r}"
                     )
             # CANONICIDADE POR RE-EMISSAO. O encoder grafa
             # com `str` (o `render` do `_tipo_single_col`); entao a grafia canonica de `v` e'
@@ -414,12 +389,12 @@ def _cast_tipo(strs: "list[str | None]", tag: str) -> list:
             # HEADER enquanto o VALOR ficava aberto. O invariante existia e nao era aplicado.
             #
             # Mora aqui, no `_cast_tipo`, porque este e' o ponto unico das DUAS rotas
-            # numericas do SINGLE-COL TIPADO (corpo core `#TCF.8n` e denso bN `#TCF.8nB`).
+            # numericas do SINGLE-COL TIPADO (corpo core `#TCF1n` e denso bN `#TCF1nB`).
             # Gate numa so' criaria a divergencia entre irmaos que ja' custou 4 bugs.
             #
             # ATENCAO — sao TRES rotas numericas no formato, nao duas (auditoria;
             # a redacao anterior deste comentario dizia "as duas" e induzia o leitor a achar
-            # que a familia estava fechada). A terceira e' o `#TCF.8H`, que tem cast proprio
+            # que a familia estava fechada). A terceira e' o `#TCF1H`, que tem cast proprio
             # em `hierarchical.py::_dec_scalar` (ramo `n`, via `json.loads`) e NAO passa por
             # aqui — e' por onde vai todo numero multi-coluna/aninhado. Ela aceita grafia
             # nao-canonica (`1e3`, `1.50`, `0e0`, `-0`) em silencio.
@@ -428,7 +403,7 @@ def _cast_tipo(strs: "list[str | None]", tag: str) -> list:
             # ver `notas/2026-08/2026-08-07-triagem-auditoria-nB-pela-escala.md` achado [1].
             if str(v) != s:
                 raise ValueError(
-                    f"#TCF.8n: grafia numerica nao-canonica {s!r} (canonica: {str(v)!r}) "
+                    f"#TCF1n: grafia numerica nao-canonica {s!r} (canonica: {str(v)!r}) "
                     f"— duas grafias para o mesmo valor violariam a canonicidade do wire"
                 )
             out.append(v)
@@ -442,20 +417,20 @@ def _decode_typed(
     """Decode do single-col tipado. A variavel `modo` (o '~' conceitual) e' deduzida da POSICAO.
 
     Contratos de retorno: modo core/denso -> lista do TIPO da tag (`b` -> bool/None);
-    lazy `#TCF.8bB` (ADR-0039) -> lista mista [bool | None | str] (contrato UNIAO —
+    lazy `#TCF1bB` (ADR-0039) -> lista mista [bool | None | str] (contrato UNIAO —
     ver `_decode_lazy_bool`)."""
     line1, _sep, body = tcf_text.partition("\n")
-    resto = line1[7:]  # apos '#TCF.8<tag>' (tag = 1 char, indice 6)
-    # LAZY BOOL .8bB (ADR-0039): resto = 'B<w><n-hex>' — dominio de extras + bits.
+    resto = line1[len(MAGIC_BASE) + 1 :]  # apos '#TCF1<tag>' (tag = 1 char, indice 5)
+    # LAZY BOOL #TCF1bB (ADR-0039): resto = 'B<w><n-hex>' — dominio de extras + bits.
     # Uniao bool+str(+null) com tipo preservado; decode DEDICADO (_decode_lazy_bool).
     # n/s com 'B' caem no fail-loud de header denso abaixo (lazy numerico = outro ticket).
     if resto[:1] == "B" and tag == "b":
         return _decode_lazy_bool(tcf_text, max_length=max_length)
-    # DENSO bN TIPADO `#TCF.8nB<w><n>`. A coluna numerica de
+    # DENSO bN TIPADO `#TCF1nB<w><n>`. A coluna numerica de
     # baixa cardinalidade nao tinha NENHUMA faceta de bits: `int 0/1` x200 gastava 608 B onde
     # 55 bastam. O bloqueio registrado na ADR-0036 era "exige tag DENTRO do cabecalho, que e'
-    # grafia nova" — nao e': o `#TCF.8bB` (lazy bool, ADR-0039) ja' usa esta forma exata
-    # (tag no indice 6, modo no 7, depois `<w><n>`). O que muda e' so' o CAST na volta.
+    # grafia nova" — nao e': o `#TCF1bB` (lazy bool, ADR-0039) ja' usa esta forma exata
+    # (tag no indice 5, modo no 6, depois `<w><n>`). O que muda e' so' o CAST na volta.
     #
     # Reescreve o cabecalho pra forma explicita e DELEGA ao `decode_bn` — mesmo idioma que a
     # rota tipada ja' usa pro corpo core (expande o apelido, delega, casta). Delegar em vez de
@@ -467,16 +442,16 @@ def _decode_typed(
 
         return _cast_tipo(
             decode_bn(
-                _V8_MAGIC + tcf_text[7:],
+                MAGIC_BASE + tcf_text[len(MAGIC_BASE) + 1 :],
                 "B",
                 _decode_column,
                 max_length=max_length,
-                rotulo=f"{_V8_MAGIC}{tag}B",
+                rotulo=f"{MAGIC_BASE}{tag}B",
             ),
             tag,
         )
-    # SPEC NA ROTA TIPADA (weld EXP-018): `#TCF.8<tag> [nome]:id`. O disc do indice 7 e'
-    # ESPACO, como no single-col de string — a tag e' que ocupa o 6. O spec e' revertido
+    # SPEC NA ROTA TIPADA (weld EXP-018): `#TCF1<tag> [nome]:id`. O disc do indice 6 e'
+    # ESPACO, como no single-col de string — a tag e' que ocupa o 5. O spec e' revertido
     # ANTES do `_cast_tipo`: ele opera sobre a GRAFIA (o que o `render` produziu), e o cast
     # so' entao devolve o tipo. Inverter a ordem daria `int('_lixo')`.
     if resto[:1] == " ":
@@ -506,7 +481,7 @@ def _decode_typed(
             n = None
     if n is None:
         raise ValueError(
-            f"#TCF.8{tag}: header de modo denso invalido: {resto!r} (esperado <modo><n-hex>)"
+            f"#TCF1{tag}: header de modo denso invalido: {resto!r} (esperado <modo><n-hex>)"
         )
     check_max_length(n, max_length)
     return _decode_denso(body, tag, _LARGURA_MODO[modo_c], n)
@@ -520,7 +495,7 @@ def _decode_denso(b64: str, tag: str, w: int, n: int) -> list:
     FONTE UNICA das tabelas: `tcf/tipos_internos.py` (TABELA_B1/TABELA_B2).
 
     FAIL-LOUD por integridade (verif. adversarial wf_85fcea32, alinhado a ADR-0032 §6 e ao
-    cross-check byte-exato do .8H): base64 ESTRITO + payload de tamanho EXATO. Wire adulterado
+    cross-check byte-exato do #TCF1H): base64 ESTRITO + payload de tamanho EXATO. Wire adulterado
     (n != payload, char fora do alfabeto, padding lixo) para alto — nunca corrompe em silencio.
     """
     from tcf.bitpack import unpack_w
@@ -528,11 +503,11 @@ def _decode_denso(b64: str, tag: str, w: int, n: int) -> list:
     if tag != "b":
         # n/s densos exigiriam dominio EMBUTIDO (nao implicito) — fora do escopo #4b (namespace reservado).
         raise ValueError(
-            f"#TCF.8{tag}: modo denso so' implementado p/ bool; n/s exigem dominio embutido"
+            f"#TCF1{tag}: modo denso so' implementado p/ bool; n/s exigem dominio embutido"
         )
     if w not in (1, 2):  # b1 = bool puro; b2 = ternario. Outra largura = invalido
         raise ValueError(
-            f"#TCF.8b: largura denso invalida w={w} p/ bool (esperado 1 ou 2)"
+            f"#TCF1b: largura denso invalida w={w} p/ bool (esperado 1 ou 2)"
         )
     # FONTE UNICA: este ramo fazia as checagens INLINE e serviu de
     # modelo pro `valida_payload_b64`. Deixar duplicado e' o que causou o problema original —
@@ -541,7 +516,7 @@ def _decode_denso(b64: str, tag: str, w: int, n: int) -> list:
     # `padded=True`: o denso emite base64 COM `=` (as outras duas emitem sem).
     from tcf.composicional.dominio_bn import valida_payload_b64
 
-    raw = valida_payload_b64(b64, n, w, "#TCF.8b", padded=True)
+    raw = valida_payload_b64(b64, n, w, "#TCF1b", padded=True)
     idx = unpack_w(raw, w, n)
     # Dominio implicito CONGELADO — FONTE UNICA: `tcf/tipos_internos.py` (TABELA_B1/B2).
     from tcf.tipos_internos import TABELA_B1, TABELA_B2
@@ -551,13 +526,13 @@ def _decode_denso(b64: str, tag: str, w: int, n: int) -> list:
     # b2 TERNARIO: indice fora da tabela (3 = RESERVADO) -> fail-loud (wire adulterado)
     if any(i >= len(TABELA_B2) for i in idx):
         raise ValueError(
-            "#TCF.8b: simbolo 3 fora do dominio ternario do denso b2 (wire adulterado)"
+            "#TCF1b: simbolo 3 fora do dominio ternario do denso b2 (wire adulterado)"
         )
     return [TABELA_B2[i] for i in idx]
 
 
 def _decode_lazy_bool(tcf_text: str, max_length: int | None = None) -> list:
-    """Lazy bool `#TCF.8bB<w><n>` (ADR-0039): uniao bool+str(+null) com tipo preservado.
+    """Lazy bool `#TCF1bB<w><n>` (ADR-0039): uniao bool+str(+null) com tipo preservado.
 
     Cabeca CONGELADA implicita null=0/false=1/true=2 (TABELA_B2 de `tcf/tipos_internos.py`)
     + extras str declarados no arquivo a partir do slot 3 — a mecanica do `decode_bn`
@@ -576,27 +551,27 @@ def _decode_lazy_bool(tcf_text: str, max_length: int | None = None) -> list:
     from tcf.tipos_internos import TABELA_B2
 
     line1, _sep, resto = tcf_text.partition("\n")
-    campos = line1[8:]  # apos '#TCF.8bB'
+    campos = line1[len(MAGIC_BASE) + 2 :]  # apos '#TCF1bB'
     if len(campos) < 2 or campos[0] not in "12345678":
         raise ValueError(
-            f"#TCF.8bB: cabecalho nao-canonico: largura {campos[:1]!r} fora de 1..{MAX_W}"
+            f"#TCF1bB: cabecalho nao-canonico: largura {campos[:1]!r} fora de 1..{MAX_W}"
         )
     w = int(campos[0])
     nhex = campos[1:]
     if any(c not in "0123456789abcdef" for c in nhex):
-        raise ValueError(f"#TCF.8bB: contagem nao-hexadecimal-canonica: {nhex!r}")
+        raise ValueError(f"#TCF1bB: contagem nao-hexadecimal-canonica: {nhex!r}")
     n = int(nhex, 16)
     if f"{n:x}" != nhex:  # grafia MINIMA: sem zero a esquerda
-        raise ValueError(f"#TCF.8bB: contagem nao-canonica: {nhex!r} (canonico: {n:x})")
+        raise ValueError(f"#TCF1bB: contagem nao-canonica: {nhex!r} (canonico: {n:x})")
     check_max_length(n, max_length)
     linhas = resto.split("\n")
     alvo = next((j for j, ln in enumerate(linhas) if ln.startswith(MARCADOR)), None)
     if alvo is None:
         raise ValueError(
-            f"#TCF.8bB: wire sem o marcador {MARCADOR!r} — corpo nao-canonico"
+            f"#TCF1bB: wire sem o marcador {MARCADOR!r} — corpo nao-canonico"
         )
     if any(ln for ln in linhas[alvo + 1 :]):
-        raise ValueError("#TCF.8bB: conteudo apos o bloco de bits — corpo nao-canonico")
+        raise ValueError("#TCF1bB: conteudo apos o bloco de bits — corpo nao-canonico")
     b64 = linhas[alvo][1:]
     bloco = "\n".join(
         ln[1:] if ln.startswith(BS + MARCADOR) else ln for ln in linhas[:alvo]
@@ -606,17 +581,17 @@ def _decode_lazy_bool(tcf_text: str, max_length: int | None = None) -> list:
     # `_decode_column("\n")` devolve [""] — espelho do bugfix `[:-1]` do dominio_bn.
     decod = _decode_column(bloco + "\n", max_length=max_length)
     if not decod:
-        raise ValueError("#TCF.8bB: dominio lazy vazio — corpo nao-canonico")
+        raise ValueError("#TCF1bB: dominio lazy vazio — corpo nao-canonico")
     if any(s is None for s in decod):
         raise ValueError(
-            "#TCF.8bB: dominio redeclara a cabeca congelada (slot 0 = null) — grafia "
+            "#TCF1bB: dominio redeclara a cabeca congelada (slot 0 = null) — grafia "
             "nao-canonica; a cabeca 0/1/2 e' implicita e NUNCA se declara"
         )
     extras = [_le_grafia(s) for s in decod]
     tabela = list(TABELA_B2) + extras
     if len(tabela) > (1 << w):
         raise ValueError(
-            f"#TCF.8bB: tabela lazy com {len(tabela)} valores nao cabe em {w} bits"
+            f"#TCF1bB: tabela lazy com {len(tabela)} valores nao cabe em {w} bits"
         )
     # FONTE UNICA de validacao de payload: o
     # `validate=True` sozinho NAO pega extensao com bytes ZERO — `payload + "AAAA"` era
@@ -624,12 +599,12 @@ def _decode_lazy_bool(tcf_text: str, max_length: int | None = None) -> list:
     # que o `_decode_denso` ja' fazia. As tres sao independentes.
     from tcf.composicional.dominio_bn import valida_payload_b64
 
-    raw = valida_payload_b64(b64, n, w, "#TCF.8bB")
+    raw = valida_payload_b64(b64, n, w, "#TCF1bB")
     saida = []
     for i in unpack_w(raw, w, n):
         if i >= len(tabela):
             raise ValueError(
-                f"#TCF.8bB: indice {i} fora da tabela lazy de {len(tabela)} valores "
+                f"#TCF1bB: indice {i} fora da tabela lazy de {len(tabela)} valores "
                 f"— corpo nao-canonico"
             )
         saida.append(tabela[i])

@@ -6,6 +6,55 @@ o dado e o texto TCF. Registros retangulares planos usam o marcador R
 ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)).
 A rota hierárquica trata estruturas aninhadas.
 
+## De um fluxo JSON para TCF
+
+`json.loads` transforma a mensagem em valores Python. Entregue esses valores a
+`encode`. Se já tem os registros em memória, pule o passo de JSON. Passar o
+texto JSON diretamente codifica uma única string.
+
+```python
+import json
+from tcf import encode, decode, view
+
+mensagem = '[{"cidade":"Natal","n":3},{"cidade":"Natal","n":4}]'
+registros = json.loads(mensagem)
+texto = encode(registros)
+assert texto.startswith("#TCF1R")
+assert decode(texto) == registros
+assert view(texto).group_count("cidade") == {"Natal": 2}
+
+# Reponha JSON se o consumidor ainda o exigir.
+resposta = json.dumps(decode(texto), ensure_ascii=False, allow_nan=False)
+assert json.loads(resposta) == registros
+```
+
+| Operação | JSON | TCF |
+|---|---|---|
+| Valores para texto | `json.dumps(x)` | `encode(x)` |
+| Texto para valores | `json.loads(texto)` | `decode(texto)` |
+| Arquivo em UTF-8 e LF | `path.write_bytes(json.dumps(x).encode("utf-8"))` | `path.write_bytes(encode(x).encode("utf-8"))` |
+| Ler arquivo | `json.loads(path.read_bytes())` | `decode(path.read_bytes().decode("utf-8"))` |
+| Contar registros de tabela | `len(json.loads(texto))` | `view(texto).count()` |
+
+O transporte precisa aceitar texto TCF nas duas pontas. Mantenha JSON para
+clientes que exigem JSON. O que se preserva é o valor aceito, incluindo
+nulos e tipos. Espaços, escapes e chaves duplicadas que o parser JSON já
+descartou não voltam. Evite `sort_by` quando a ordem importa e `drop_names`
+quando o destinatário depende dos nomes. Use o carimbo padrão para arquivos.
+Para entradas externas, limite tamanho, memória e tempo fora do processo.
+`max_length` atua por coluna e por nível de array. Consulte a [API](api.md).
+
+### Arquivos de controle
+
+Para um arquivo gravado por `tcf-format==1.0.0`, use esse pacote em ambiente
+isolado para recuperar os valores. Guarde o arquivo original. Para dados
+compatíveis com JSON, transporte os valores por JSON UTF-8 com `allow_nan=False`
+para o ambiente novo. Recodifique, decodifique e compare o JSON compacto das
+duas reconstruções preservando ordem e tipos. Mantenha também os esquemas
+externos necessários. Evite trocar só o prefixo. Uma referência junto a um
+literal pode formar uma assinatura no corpo. Atualize consumidores antes de
+produtores, pois o pacote 1.0.0 pode interpretar `#TCF1` como texto comum.
+
 ## 1. A classe D_json (o que o TCF traduz de JSON)
 
 **D_json** = a imagem do que a lib json gera na linguagem, definida pela **tabela oficial de
@@ -29,16 +78,16 @@ A coluna central mostra o início do cabeçalho, suficiente para distinguir a ro
 
 | Caso | Prefixo | O que a leitura preserva |
 |---|---|---|
-| `escalares` | `#TCF.8R` | Lista de registros com campos textuais, numéricos, booleanos e nulos |
-| `null-em-campo` | `#TCF.8R` | Nulo explícito em campo presente |
-| `ragged` | `#TCF.8H` | Um campo ausente continua ausente |
-| `aninhado`, `raiz-array-em-array` | `#TCF.8H` | Objetos, contagens e listas internas |
-| `raiz-array-de-escalares` | `#TCF.8n` | Lista de números |
-| `raiz-objeto-unico` | `#TCF.8H#O` | Objeto na raiz |
-| `raiz-escalar`, `raiz-string`, `raiz-nulo` | `#TCF.8H#V` | Valor escalar e seu tipo |
-| `raiz-array-vazio` | `#TCF.8` seguido de LF | Lista vazia |
-| `raiz-lista-objeto-vazio` | `#TCF.8H#D1` | Lista com um objeto vazio |
-| `raiz-objeto-vazio` | `#TCF.8H#E` | Objeto vazio na raiz |
+| `escalares` | `#TCF1R` | Lista de registros com campos textuais, numéricos, booleanos e nulos |
+| `null-em-campo` | `#TCF1R` | Nulo explícito em campo presente |
+| `ragged` | `#TCF1H` | Um campo ausente continua ausente |
+| `aninhado`, `raiz-array-em-array` | `#TCF1H` | Objetos, contagens e listas internas |
+| `raiz-array-de-escalares` | `#TCF1n` | Lista de números |
+| `raiz-objeto-unico` | `#TCF1H#O` | Objeto na raiz |
+| `raiz-escalar`, `raiz-string`, `raiz-nulo` | `#TCF1H#V` | Valor escalar e seu tipo |
+| `raiz-array-vazio` | `#TCF1` seguido de LF | Lista vazia |
+| `raiz-lista-objeto-vazio` | `#TCF1H#D1` | Lista com um objeto vazio |
+| `raiz-objeto-vazio` | `#TCF1H#E` | Objeto vazio na raiz |
 
 A suíte cobre também nomes vazios, quebras de linha, barras invertidas,
 tabulações, caracteres nulos e chaves distintas em NFC e NFD.
@@ -62,7 +111,7 @@ mantém essa precisão. O teste `menos-zero` verifica o sinal de `-0.0`.
 | Objeto em que todas as folhas são objetos vazios, como `{"a": {}}` | Erro | Falta uma coluna que registre o número de ocorrências. |
 
 Uma coluna avulsa que mistura booleanos e strings, com nulos opcionais,
-preserva os tipos pela rota `#TCF.8bB` e emite um aviso. Os índices 0, 1 e 2
+preserva os tipos pela rota `#TCF1bB` e emite um aviso. Os índices 0, 1 e 2
 representam nulo, falso e verdadeiro. As strings começam no índice 3
 ([ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md)).
 

@@ -41,12 +41,7 @@ PAGINAS_DIDATICAS = [
     "docs/tutorials",
     "docs/how-to",
     "docs/reference",
-    # Divulgacao: so' os textos VIGENTES. Os registros datados (`<data>-*.md`) ficam
-    # de fora de proposito, porque nao se reescrevem, entao nao podem ser consertados
-    # quando a API mudar. O premissa desses textos e' que nada neles e' ilustracao, e
-    # e' este gate que a sustenta.
-    "docs/divulgacao/2026-09-04-lancamento.md",
-    "docs/divulgacao/2026-09-04-release.en.md",
+    # Relatos datados de versões publicadas pertencem às respectivas tags.
     "docs/divulgacao/linkedin/artigo.pt-BR.md",
     "docs/divulgacao/linkedin/artigo.en.md",
 ]
@@ -99,8 +94,9 @@ def _blocos(pagina: Path) -> list[Bloco]:
         corpo: list[str] = []
         i += 1
         while i < len(linhas) and not CERCA.match(linhas[i]):
-            corpo.append(linhas[i][len(indent):] if linhas[i].startswith(indent)
-                         else linhas[i])
+            corpo.append(
+                linhas[i][len(indent) :] if linhas[i].startswith(indent) else linhas[i]
+            )
             i += 1
         i += 1  # a cerca de fechamento
         if lang in ("python", "py"):
@@ -119,7 +115,8 @@ for _b in TODOS:
 
 
 @pytest.mark.parametrize(
-    "pagina", sorted(POR_PAGINA, key=lambda p: p.as_posix()),
+    "pagina",
+    sorted(POR_PAGINA, key=lambda p: p.as_posix()),
     ids=lambda p: p.relative_to(ROOT).as_posix(),
 )
 def test_exemplos_da_pagina_rodam(pagina: Path, tmp_path: Path, monkeypatch):
@@ -146,7 +143,8 @@ def test_exemplos_da_pagina_rodam(pagina: Path, tmp_path: Path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "pagina", sorted(_paginas(), key=lambda p: p.as_posix()),
+    "pagina",
+    sorted(_paginas(), key=lambda p: p.as_posix()),
     ids=lambda p: p.relative_to(ROOT).as_posix(),
 )
 def test_crases_pareadas_fora_dos_blocos(pagina: Path):
@@ -172,6 +170,8 @@ def test_crases_pareadas_fora_dos_blocos(pagina: Path):
 def test_a_varredura_encontra_o_que_deveria():
     """Guarda do próprio verificador: se o extrator quebrar, ele passa vazio e mente."""
     assert len(_paginas()) >= 20, "a lista de páginas didáticas encolheu"
-    assert len(TODOS) >= 80, f"só {len(TODOS)} blocos python encontrados; o extrator quebrou?"
+    assert len(TODOS) >= 80, (
+        f"só {len(TODOS)} blocos python encontrados; o extrator quebrou?"
+    )
     tutorial = ROOT / "docs" / "tutorials" / "getting-started.md"
     assert tutorial in POR_PAGINA, "o tutorial saiu da varredura"

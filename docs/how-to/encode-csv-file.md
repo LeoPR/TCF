@@ -85,13 +85,13 @@ por_linhas = encode(linhas)
 print(len(por_colunas.encode('utf-8')), len(por_linhas.encode('utf-8')))
 # 85 85
 
-print(por_colunas.splitlines()[0])   # #TCF.8M!5=id,!11=nome,email
-print(por_linhas.splitlines()[0])    # #TCF.8R!5=id,!11=nome,email
+print(por_colunas.splitlines()[0])   # #TCF1M!5=id,!11=nome,email
+print(por_linhas.splitlines()[0])    # #TCF1R!5=id,!11=nome,email
 
 assert por_colunas.split('\n', 1)[1] == por_linhas.split('\n', 1)[1]   # corpo idêntico
 ```
 
-Esse caractere decide a forma da volta. O `decode` de um `#TCF.8R` devolve as linhas como elas
+Esse caractere decide a forma da volta. O `decode` de um `#TCF1R` devolve as linhas como elas
 entraram, uma lista de dicionários, e não um dicionário de colunas:
 
 ```python
@@ -120,13 +120,13 @@ with open('dados.tcf', 'w', encoding='utf-8') as f:
 ```
 
 O arquivo `.tcf` contém:
-- Assinatura de formato `#TCF.8M` (multi-coluna, default)
+- Assinatura de formato `#TCF1M` (multi-coluna, default)
 - Mapa de colunas (modo + tamanho + nome)
 - Tokens comprimidos
 
 Exemplo de saída (aproximado, detalhe do header em [TCF-format.md](../algorithms/TCF-format.md)):
 ```
-#TCF.8M!5=id,!11=nome,email
+#TCF1M!5=id,!11=nome,email
 1
 2
 3Alice
@@ -252,7 +252,7 @@ tabela = {'id,bad': ['1', '2'], 'email=principal': ['3', '4']}
 wire = encode(tabela)
 
 print(wire.splitlines()[0])
-# #TCF.8M!3=id\,bad,!email\=principal
+# #TCF1M!3=id\,bad,!email\=principal
 
 assert decode(wire) == tabela   # o nome volta exatamente como entrou
 ```
@@ -262,7 +262,7 @@ entra sem tratamento. Verificável para todos eles com `decode(encode(t)) == t`.
 
 **E o nome vazio (`''`)?** Também entra sem tratamento. Desde a
 [ADR-0046](../adr/0046-nome-vazio-8m-porta-o-z-do-8h.md) ele viaja no meta como `\z` (a mesma
-grafia que o `.8H` já usava) e volta `''` no decode:
+grafia que o `#TCF1H` já usava) e volta `''` no decode:
 
 ```python
 from tcf import encode, decode
@@ -280,7 +280,7 @@ Coluna **anônima** (nome posicional `'0'`, `'1'`, …) existe só quando você 
 > Até 2026-08-21 o nome vazio era tratado como anônimo (com `UserWarning`) e o decode devolvia
 > `'0'`, o único caso em que o TCF alterava o dado
 > ([`BUG-CHAVE-VAZIA-POSICIONAL`](../../tickets/BUG-CHAVE-VAZIA-POSICIONAL.md)). A causa era
-> uma colisão de grafia com `drop_names`; a ADR-0046 portou o sentinela `\z` do `.8H`.
+> uma colisão de grafia com `drop_names`; a ADR-0046 portou o sentinela `\z` do `#TCF1H`.
 
 ### Quebra de linha dentro de um valor
 
@@ -297,7 +297,7 @@ encode({'obs': ['linha um\r\nlinha dois', 'ok']})
 ```
 
 A rota de registros não recusa esse dado. A quebra de linha tira a tabela do retangular
-canônico, ela cai no `#TCF.8H`, que escapa nomes e folhas, e o round-trip continua exato:
+canônico, ela cai no `#TCF1H`, que escapa nomes e folhas, e o round-trip continua exato:
 
 ```python
 import csv, io
@@ -306,7 +306,7 @@ bruto = 'id,obs\r\n1,"linha um\r\nlinha dois"\r\n2,ok\r\n'
 linhas_crlf = list(csv.DictReader(io.StringIO(bruto, newline='')))
 
 wire = encode(linhas_crlf)
-print(wire.splitlines()[0])          # #TCF.8Hid:6,obs
+print(wire.splitlines()[0])          # #TCF1Hid:6,obs
 
 assert decode(wire) == linhas_crlf
 ```

@@ -24,7 +24,7 @@ from tcf.multi.core import _nomes_resolvidos
 from tcf.composicional.syntax import check_max_length
 from tcf.decoder import _decode_column
 
-from tcf.wire import MAGIC_HIER_B, MAGIC_RECORDS_B
+from tcf.wire import MAGIC_BASE_B, MAGIC_HIER_B, MAGIC_RECORDS_B, check_signature
 
 MAGIC_HIER = MAGIC_HIER_B  # tabela retangular tambem chega por aqui
 
@@ -53,7 +53,7 @@ def _idx_at(stream: bytes, off: int, width: int) -> int:
 # `tests/test_tcf_lazy.py::TestCountSemMaterializar` (341 combinações de tipo,
 # cardinalidade, tamanho e forma no lab de origem).
 # Levantamento: experiments/lab/dirty/2026-08/2026-08-24/2026-08-24-0600-count-minimo/
-_RE_BN_CAB = re.compile(rb"^#TCF\.8[nbs]?[BCb][1-8][0-9a-f]+$")
+_RE_BN_CAB = re.compile(re.escape(MAGIC_BASE_B) + rb"[nbs]?[BCb][1-8][0-9a-f]+$")
 
 
 def _n_declarado(cabecalho: bytes):
@@ -65,8 +65,8 @@ def _n_declarado(cabecalho: bytes):
     """
     if not _RE_BN_CAB.match(cabecalho):
         return None
-    # depois de `#TCF.8`: um char opcional de tipo, a letra de rota, a largura, o n
-    resto = cabecalho[len(b"#TCF.8") :]
+    # depois de `#TCF1`: um char opcional de tipo, a letra de rota, a largura, o n
+    resto = cabecalho[len(MAGIC_BASE_B) :]
     if resto[:1] in (b"n", b"b", b"s") and len(resto) > 1 and resto[1:2] in b"BCb":
         resto = resto[1:]
     return int(resto[2:], 16)
@@ -167,20 +167,20 @@ class LazyTCF:
 
     def __init__(self, blob: str):
         self._mode: dict[str, str] = {}  # name -> 'raw'|'dict'|'split'|'tcf'
-        self._nature: dict[str, str] = {}  # name -> nature-id (#TCF.8 :spec)
+        self._nature: dict[str, str] = {}  # name -> nature-id (#TCF1 :spec)
         self._body: dict[str, bytes] = {}  # name -> bytes (NÃO decodificado)
         self._cache: dict[str, list[str]] = {}  # name -> valores (sob demanda)
         self._dict_cache: dict[
             str, tuple
         ] = {}  # A3-O2: (unicas,width,stream) parseado do @dict
         self._order: list[str] = []
-        self._stype: dict[str, str] = {}  # name -> 's'|'n'|'b' (tipo do dado; `.8H`)
+        self._stype: dict[str, str] = {}  # name -> 's'|'n'|'b' (tipo do dado; `#TCF1H`)
         self._emask: dict[
             str, bytes
-        ] = {}  # name -> mascara de nulo (`.8H`), sob demanda
-        self._e_hier = False  # rota `.8H`: as folhas vem ESCAPADAS
+        ] = {}  # name -> mascara de nulo (`#TCF1H`), sob demanda
+        self._e_hier = False  # rota `#TCF1H`: as folhas vem ESCAPADAS
         self._orfao = False  # wire sem magic (`stamp=False`)
-        self._uniao: set[str] = set()  # colunas de UNIÃO bool+str (`#TCF.8bB`)
+        self._uniao: set[str] = set()  # colunas de UNIÃO bool+str (`#TCF1bB`)
         self._n_checado = False  # cross-check de n_rows ja avisou?
         self._strict = False  # modo duro: cast tem de ser explicito
         self.coercoes: list[str] = []  # telemetria: o que foi convertido, e como
@@ -191,19 +191,20 @@ class LazyTCF:
     def _parse(self, blob: str) -> None:
         raw = blob.encode("utf-8")
         if raw.startswith(MAGIC_RECORDS_B):
-            # `#TCF.8R` (ADR-0049) é um wire MULTI com a forma de origem registrada no
+            # `#TCF1R` (ADR-0049) é um wire MULTI com a forma de origem registrada no
             # discriminador. Para a view a forma de origem não muda nada: o que ela serve
             # são COLUNAS, que é o que o corpo guarda. Normalizar aqui evita que o dispatch
-            # abaixo o tome por single-col (ele não começa com `#TCF.8M`) e o leia errado.
+            # abaixo o tome por single-col (ele não começa com `#TCF1M`) e o leia errado.
             raw = MAGIC_MULTI_V3 + raw[len(MAGIC_RECORDS_B) :]
             blob = raw.decode("utf-8")
         nl1 = raw.find(b"\n")
         line1 = raw if nl1 == -1 else raw[:nl1]
-        if nl1 == -1 and line1.startswith(b"#TCF."):
+        stamped = check_signature(blob)
+        if nl1 == -1 and stamped:
             # magic truncada sem o LF do shebang: corrupção, não órfão
             raise ValueError("blob inválido: sem shebang")
-        # `#TCF.8H` que É TABELA RETANGULAR: uma coluna tipada (int/bool/float) ou um
-        # `None` tiram o dict do `.8M`, e sem este ramo o view recusava a tabela inteira.
+        # `#TCF1H` que É TABELA RETANGULAR: uma coluna tipada (int/bool/float) ou um
+        # `None` tiram o dict do `#TCF1M`, e sem este ramo o view recusava a tabela inteira.
         # O tipo primitivo do dado já é um spec, só que implícito: ele viaja no header
         # (`valor#:3[]:14n`) do mesmo jeito que o `:id` de nature. Aqui o view lê o que
         # já está declarado. Aninhado, ragged e opcional seguem fora: ali não há tabela.
@@ -211,12 +212,12 @@ class LazyTCF:
             self._e_hier = True
             self._parse_hier(raw, line1, nl1)
             return
-        # SINGLE-COL: `#TCF.8` (texto), `#TCF.8n` (número), `#TCF.8b` (bool). É uma
+        # SINGLE-COL: `#TCF1` (texto), `#TCF1n` (número), `#TCF1b` (bool). É uma
         # tabela de uma coluna só, e o view não tinha razão pra recusá-la: `count`,
         # `sum` e `where` valem igual. O nome da coluna é `0`, como em qualquer
         # coluna anônima (ADR-0029).
-        if line1.startswith(b"#TCF.8") and not line1.startswith(MAGIC_MULTI_V3):
-            # SINGLE-COL: `#TCF.8` (texto), `#TCF.8n`, `#TCF.8b`, `#TCF.8 nome:spec`.
+        if stamped and not line1.startswith(MAGIC_MULTI_V3):
+            # SINGLE-COL: `#TCF1` (texto), `#TCF1n`, `#TCF1b`, `#TCF1 nome:spec`.
             # Uma coluna só também é tabela, e o view não tinha razão pra recusá-la:
             # `count`, `sum` e `where` valem igual. O decode oficial é a fonte dos
             # VALORES, porque ele já trata as sub-formas (bool denso em bits, float,
@@ -234,29 +235,16 @@ class LazyTCF:
             self._blob_single = blob
             self._body[nome] = raw[nl1 + 1 :]
             self._order.append(nome)
-            # O tipo está DECLARADO no char de índice 6 (`n` número, `b` bool, ausente
-            # texto), a mesma tag de 1 byte do `.8M`. Deduzi-lo do primeiro valor JÁ
-            # DECODIFICADO custava o blob inteiro para saber algo que estava escrito.
-            disc = line1[6:7]
+            # Ler o tipo no cabeçalho preserva a avaliação sob demanda.
+            suffix = line1[len(MAGIC_BASE_B) :]
+            disc = suffix[:1]
             self._stype[nome] = {b"n": "n", b"b": "b"}.get(disc, "s")
-            # `#TCF.8bB` (ADR-0039): o `b` do índice 6 é o tipo da CABEÇA, e o `B` do
-            # índice 7 diz que a coluna é UNIÃO bool+str. Ler só o índice 6 declarava a
-            # coluna bool PURA, e aí o `where` coagia o valor do filtro para bool: os
-            # extras string ficavam inalcançáveis, embora `distinct` e `select` os
-            # mostrassem. Medido em 8 formas, todas erradas.
-            if disc == b"b" and line1[7:8] == b"B":
+            # O modo B após b declara uma união. Comparar todos os
+            # valores como booleanos tornaria as strings inalcançáveis.
+            if disc == b"b" and suffix[1:2] == b"B":
                 self._uniao.add(nome)
             return
-        # #TCF.8M = UNICO multi-col vivo (ADR-0032). Legado #TCF.6/#TCF.7 cortado —
-        # fail-loud. Meta INLINE na linha do shebang.
-        if not line1.startswith(MAGIC_MULTI_V3):
-            if line1[:5] == b"#TCF." and line1[5:6].isdigit():
-                # família versionada de verdade (o MESMO critério do decoder:
-                # '#TCF.' + dígito). Só ela é legado; o resto é dado órfão.
-                raise ValueError(
-                    f"não é #TCF.8M multi-col (legado #TCF.6/#TCF.7 cortado, ADR-0032; "
-                    f"git checkout <pre-0.8> pra ler): {line1[:16]!r}"
-                )
+        if not stamped:
             # ÓRFÃO (`stamp=False`): wire sem magic, que o `decode` lê como coluna
             # única de strings (rota documentada em decoder.py). A view espelha:
             # mode `blob` delega os VALORES ao decode oficial, paridade por
@@ -275,7 +263,7 @@ class LazyTCF:
         # body e' nao-emitivel -> fail-loud (meta vazio COM body e' legitimo).
         if not meta and cursor >= len(raw):
             raise ValueError(
-                "blob corrompido: meta vazio sem body ('#TCF.8M\\n' nao-emitivel "
+                "blob corrompido: meta vazio sem body ('#TCF1M\\n' nao-emitivel "
                 "— 0 linhas nao e' representavel; T-QA-8 BUG-08)"
             )
 
@@ -314,15 +302,15 @@ class LazyTCF:
                 f"(header declara menos que o blob contem; T-QA-8 BUG-05)"
             )
 
-    # ---- `.8H` que é tabela retangular: mesmas estruturas, outra gramática ----
+    # ---- `#TCF1H` que é tabela retangular: mesmas estruturas, outra gramática ----
     def _parse_hier(self, raw: bytes, line1: bytes, nl1: int) -> None:
-        """Preenche `_mode`/`_body`/`_order`/`_nature`/`_stype` a partir do `.8H`.
+        """Preenche `_mode`/`_body`/`_order`/`_nature`/`_stype` a partir do `#TCF1H`.
 
         Depois daqui o resto da classe não sabe (nem precisa saber) de qual rota o blob
         veio: `where`, `sum`, `select` e `group_count` funcionam sem uma linha a mais.
 
-        O corpo de cada coluna no `.8H` é o core puro, então o modo é sempre `tcf`: a
-        competição `min(tcf, raw, dict, split)` do `.8M` não roda nesta rota. É por isso
+        O corpo de cada coluna no `#TCF1H` é o core puro, então o modo é sempre `tcf`: a
+        competição `min(tcf, raw, dict, split)` do `#TCF1M` não roda nesta rota. É por isso
         que `group_count` cai em fallback aqui, e o blob é maior.
         """
         from tcf.hierarchical import MAGIC as _MAGIC_H
@@ -333,7 +321,7 @@ class LazyTCF:
             forma, meta = "objeto", resto[2:]
         elif resto.startswith("#"):  # #D/#E/#V: escalar solto, vazio, array cru
             raise ValueError(
-                f"`view()` precisa de uma TABELA: este `.8H` tem raiz {resto[:2]!r}, "
+                f"`view()` precisa de uma TABELA: este `#TCF1H` tem raiz {resto[:2]!r}, "
                 f"que não é tabela. Use `decode()`."
             )
         else:  # encode(list[dict]): dataset de registros
@@ -398,7 +386,7 @@ class LazyTCF:
                 self._body[nome] = corpo
                 self._order.append(nome)
                 # `_parse_meta` devolve as natures por `(path, kind)`, não por nome;
-                # comparar `nome` nunca casava, `_nature` ficava vazia no `.8H` e a
+                # comparar `nome` nunca casava, `_nature` ficava vazia no `#TCF1H` e a
                 # view servia o PAYLOAD cru do spec como se fosse o dado (pré-existente,
                 # achado na verificação de 2026-08-28).
                 if (caminho, kind) in naturezas:
@@ -417,7 +405,7 @@ class LazyTCF:
         rígido (revisão, CI, conformidade), `.strict()` transforma a conversão
         automática em erro, com a mensagem dizendo o valor que ele esperava.
 
-        **Coluna de UNIÃO** (`#TCF.8bB`, bool e str juntos): um valor `str` não é
+        **Coluna de UNIÃO** (`#TCF1bB`, bool e str juntos): um valor `str` não é
         convertido nem no soft nem no strict, porque ali a string é um valor legítimo
         da coluna e não a grafia de um bool. O strict segue valendo para os outros
         tipos na mesma coluna: `strict().where(col, 1)` continua levantando.
@@ -430,7 +418,7 @@ class LazyTCF:
     def _coage(self, col: str, value, pred):
         """Ajusta o valor ao tipo da coluna e registra a conversão, se houve.
 
-        Numa coluna de UNIÃO (`#TCF.8bB`) um valor `str` NÃO se coage: ali a string é um
+        Numa coluna de UNIÃO (`#TCF1bB`) um valor `str` NÃO se coage: ali a string é um
         valor legítimo da coluna, não a grafia de um bool. Quem quer o conjunto semântico
         (o bool E as grafias que o denotam) pede com `pred=`, que não passa por aqui.
         """
@@ -492,7 +480,7 @@ class LazyTCF:
         FONTE UNICA de proposito. O bug que motivou esta funcao: a
         reversao existia SO' em `_col`, e o caminho L4 (`_dict_parts` -> where /
         group_count) comparava contra o PAYLOAD cru. Medido: numa coluna
-        `#TCF.8M@1c7=dt:data-iso,@v`, `where('dt','2025-01-01')` devolvia **0** onde a
+        `#TCF1M@1c7=dt:data-iso,@v`, `where('dt','2025-01-01')` devolvia **0** onde a
         verdade era **8**, e `group_count` devolvia chaves ordinais ('739252') — errado
         e SEM erro, a pior classe pela regra do projeto. Dois caminhos, um so' revertia;
         juntar num ponto e' o que impede a divergencia de voltar.
@@ -543,10 +531,10 @@ class LazyTCF:
                 # Corpo AUSENTE é ZERO linha, não uma linha vazia: o mesmo contrato
                 # de `_n_somado` e do `ntable == 0` em `_dict_parts`.
                 # `_decode_column("")` devolve `[""]` (o único fantasma que restava,
-                # no `.8H`); o corpo `b"\n"` continua no funil: é UMA linha vazia.
+                # no `#TCF1H`); o corpo `b"\n"` continua no funil: é UMA linha vazia.
                 # tickets/BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA.md
                 vals = [] if not body else _decode_column(body.decode("utf-8"))
-            # Nulo (`.8H`): os valores vem DENSOS e a posicao do `None` mora numa
+            # Nulo (`#TCF1H`): os valores vem DENSOS e a posicao do `None` mora numa
             # coluna de mascara ao lado. Reidrata antes de tudo, senao a nature e o
             # tipo cairiam no valor errado e o alinhamento de linha quebraria.
             if name in self._emask:
@@ -575,11 +563,11 @@ class LazyTCF:
                         f"nulos declara — blob adulterado?"
                     )
                 vals = out
-            # Nature self-describing (#TCF.8, ADR-0027): reverte LAZY — so' ao
+            # Nature self-describing (#TCF1, ADR-0027): reverte LAZY — so' ao
             # materializar a coluna consultada, preservando a laziness (colunas nao
             # tocadas nem decodam o body). Fonte unica com o caminho L4: `_reverte_nature`.
             vals = self._reverte_nature(name, vals)
-            # Tipo primitivo (`.8H`): a mesma reversao lazy, um nivel abaixo. O header
+            # Tipo primitivo (`#TCF1H`): a mesma reversao lazy, um nivel abaixo. O header
             # declarou `n`/`b`, entao a coluna volta int/float/bool, nao a grafia. Fonte
             # unica com o decode: `_dec_scalar`.
             # O modo `blob` fica de fora: ali quem produziu os valores foi o
@@ -594,14 +582,14 @@ class LazyTCF:
                 # (coluna com nature fica de fora: o `_reverte_nature` acima já devolveu
                 # o valor ORIGINAL, como o decode faz; des-escapar de novo corromperia
                 # um `\` legítimo.)
-                # DES-ESCAPA a folha do `.8H` (2026-08-27, onda 2). O `.8H` escapa `\` e
+                # DES-ESCAPA a folha do `#TCF1H` (2026-08-27, onda 2). O `#TCF1H` escapa `\` e
                 # LF/CR nas folhas (`_esc_leaf`), e o `decode` desfaz isso; a `view` nao
                 # desfazia, entao TODA coluna de texto voltava escapada: `c:	mp` virava
                 # `c:\tmp`, o `where` pelo valor real respondia 0, e o `group_count`
                 # inventava chave. Atinge caminho de Windows, regex e JSON serializado.
                 #
                 # So' o ramo de string precisa: `_dec_scalar` ja' chama `_unesc_leaf`
-                # dentro dele para as colunas tipadas, e as rotas `.8M`/single-col nao
+                # dentro dele para as colunas tipadas, e as rotas `#TCF1M`/single-col nao
                 # escapam folha nenhuma (elas proibem LF no valor, em vez de escapar).
                 from tcf.hierarchical import _unesc_leaf
 
@@ -699,7 +687,7 @@ class LazyTCF:
           não, então K sai maior em um. No cruzamento K=94 a largura pula de 1 para
           2 e a contagem sai pela metade, com resto zero, ou seja, um guard de
           divisibilidade não pega. Medido no lab 2026-08-24-0600.
-        - `tcf` (core no `.8M`): os contadores somados.
+        - `tcf` (core no `#TCF1M`): os contadores somados.
         - `split`: a estrutura não diz; devolve None e o chamador decide.
         """
         mode = self._mode[name]
@@ -723,7 +711,7 @@ class LazyTCF:
             return len(stream) // width
         if mode == "tcf":
             if name in self._emask:
-                # coluna com nulos (`.8H`): o corpo é DENSO (só os presentes) e a
+                # coluna com nulos (`#TCF1H`): o corpo é DENSO (só os presentes) e a
                 # máscara tem uma marca POR LINHA; contar o corpo subcontava.
                 return _n_somado(self._emask[name])
             return _n_somado(self._body[name])

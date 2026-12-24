@@ -39,7 +39,7 @@ v.where("uf", "SP").sum("valor")       # 180.0, tocando só uf e valor
 
 A mesma tabela escrita como **lista de registros** abre igual. Desde o
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) uma `list[dict]`
-retangular e plana sai em `#TCF.8R`, que é o wire multi com o discriminador trocado, então
+retangular e plana sai em `#TCF1R`, que é o wire multi com o discriminador trocado, então
 tudo desta página vale sobre ela sem mudar uma linha:
 
 ```python
@@ -203,7 +203,7 @@ v.where("plano", "A").group_count("uf")         # {'SP': 1, 'RJ': 1, 'MG': 1}
 ### Agrupar sobre um layout contíguo? (`agg_by`, `group_ranges`)
 
 **Custo: o mesmo da família `group_*`.** São as duas chamadas **experimentais** desta
-superfície, e a única armadilha da 0.8.4 que devolve exceção em produção mora aqui.
+superfície, e a única armadilha que devolve exceção em produção mora aqui.
 
 O `agg_by` é o group-by que usa os intervalos quando os grupos estão contíguos e cai no
 caminho order-free quando não estão. Ele **nunca levanta por causa do layout**, então dá para
@@ -242,12 +242,12 @@ v.select()                     # todas, equivalente a decode()
 
 "Equivalente" quer dizer coisas diferentes conforme a forma de origem. Num blob de registros
 o `select()` sem argumento é **literalmente** o `decode()`: a mesma `list[dict]`, comparável
-com `==`. Num `.8M` os dois não são iguais, e nem deveriam ser: ali o `decode()` devolve o
+com `==`. Num `#TCF1M` os dois não são iguais, e nem deveriam ser: ali o `decode()` devolve o
 dict de colunas que entrou, e o `select()` devolve linhas alinhadas.
 
 ```python
 rv.select() == decode(rb)      # True: registros entram, registros voltam
-v.select() == decode(blob)     # False: o .8M volta como dict de colunas
+v.select() == decode(blob)     # False: o #TCF1M volta como dict de colunas
 ```
 
 ## O contrato
@@ -270,7 +270,7 @@ sem-casa/todos-casam e pruning de colunas.
 | `group_*` pela estrutura, sem materializar | cruzar os streams de índices das duas colunas sem construir valor de linha | protótipo medido: 71,8% menos bytes | otimização direta do `.9`; preservar semântica de nulo/vazio |
 | `sum`/`min`/`max`/`avg` sobre dicionário | agregar os K únicos ponderados pela frequência | medido: 99,6% menos bytes; `min`/`max` são exatos por construção | candidato direto do `.9`; casos filtrados e tipados ainda são gate |
 | responder “existe?” sem montar a lista de índices | adiar a construção dos índices dentro do resultado do `where` | não implementado | desenho de resultado latente; lab antes da API |
-| emitir um TCF filho filtrado/projetado | recortar corpos raw, dicionário e split; fallback no core | mecanismo `.8M` e oráculo diferencial provados | API `.9`; [`T-CODE-VIEW-SUBTCF-RECORTE`](../../tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) |
+| emitir um TCF filho filtrado/projetado | recortar corpos raw, dicionário e split; fallback no core | mecanismo `#TCF1M` e oráculo diferencial provados | API `.9`; [`T-CODE-VIEW-SUBTCF-RECORTE`](../../tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) |
 
 E o que **não** é possível, por razão estrutural e não por falta de trabalho:
 

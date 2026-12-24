@@ -10,7 +10,7 @@ densidade. Data e' o oposto: a forma que rende e' a que deixa a **aritmetica vis
 `*N+M|` do seq-RLE (ADR-0016) enxergar a progressao. Medido:
 
     600 datas diarias, ISO       ->  414 B
-    600 datas diarias, ordinal   ->   22 B    `#TCF.8\\n*600+1|\\739617`
+    600 datas diarias, ordinal   ->   22 B    `#TCF1\\n*600+1|\\739617`
     600 datas mensais, ISO       -> 6338 B
     600 datas mensais, ordinal   ->   23 B
 
@@ -33,7 +33,7 @@ esta funcao acompanha:
 Desde a 3.11 o `fromisoformat` **aceita mais do que emite**: `20191204` e `2021-W01-1`
 entram e voltam como `2019-12-04` e `2021-01-04`. Aceitar isso quebraria o RT byte-exato —
 duas grafias colapsariam no mesmo ordinal e so' uma voltaria. O guard e' a mesma tecnica de
-canonicidade por re-emissao ja' usada no cabecalho do bN e na grafia numerica do `#TCF.8n`:
+canonicidade por re-emissao ja' usada no cabecalho do bN e na grafia numerica do `#TCF1n`:
 **re-emite e compara; se diferiu, e' literal.**
 
 ## O que NAO esta aqui, de proposito

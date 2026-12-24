@@ -27,48 +27,29 @@ Format designed for:
 
 ## Versioning
 
-The 1.x line of `tcf-format` uses the `#TCF.8` signature. The package follows
-semantic versioning. Internal encoder revisions may change independently of
-the grammar. See [ADR-0052](../adr/0052-contrato-publico-1.0.md) for API guarantees,
-field omission rules and limits.
-
-### Format version (signature)
-
-| Signature | What decode does |
-|---|---|
-| `#TCF.8` | **current format** (multi-col + single-col self-describing): encode emits it, decode reads it |
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-| `#TCF.7` / `#TCF.6` | **named legacy error**, carrying the `git checkout` hint for reading/comparing that era (git-as-compat, [ADR-0024](../adr/0024-pre-1.0-versioning-git-as-compat.md)) |
-| any other `#TCF.<N>` | unknown-version error |
-
-**`#TCF.8` is the DEFAULT format** ([ADR-0032](../adr/0032-tcf8-default-format.md)): every multi-col
-emits `#TCF.8M`, except a flat rectangular `list[dict]`, which emits the same wire with the
-discriminator swapped for `R`
-([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)); flat single-col emits
-**`#TCF.8`** by DEFAULT (7 B). The orphan (body with no
-signature) is the explicit ESCAPE `stamp=False`
-([ADR-0034](../adr/0034-header-default-100-porcento-single-col.md); ADR-0029 layer 1 /
-<!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-[ADR-0030](../adr/0030-freeze-single-col-body-at-1.0.md) freeze). Legacy `#TCF.6`/`#TCF.7` is
-fail-loud on decode, with a git hint. Self-describing: natures (ADR-0027) + hex + escaping travel in
-the header.
+`#TCF1` identifies the first public format (1.0). The package can evolve
+independently. See [ADR-0053](../adr/0053-assinatura-publica.md).
+The signature is followed by a discriminator or LF. A bare text column
+requires an explicit `stamp=False` at encoding. Unknown numeric signatures
+raise an error. A literal followed by a reference can form a signature.
+The writer escapes this combination at the start of an HCC line.
 
 **1-char discriminator** ([ADR-0029](../adr/0029-version-format-identification-semi-implicit.md) +
 [ADR-0031](../adr/0031-hierarchical-discriminator-H.md) + [ADR-0033](../adr/0033-hierarchical-codec-weld.md)
 + [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)):
-the character right after `#TCF.8` decides the structure. **10 values**, plus the punctuation range
+the character right after `#TCF1` decides the structure. **10 values**, plus the punctuation range
 consumed by the polarity pre-pass ([ADR-0035](../adr/0035-delimitador-de-polaridade-single-col.md)):
 
-| after `#TCF.8` | type | header |
+| after `#TCF1` | type | header |
 |---|---|---|
 | *(nothing, body directly)* | orphan single-col, **explicit ESCAPE** (`stamp=False`): transmission or parquet-style container, where the version already travels outside. **NOT the default** ([ADR-0034](../adr/0034-header-default-100-porcento-single-col.md)) | - |
-| `\n` | single version-stamp, **the default** | `#TCF.8` (magic number for `file`/libmagic) |
-| `M` | flat multi-col | `#TCF.8M<meta>` (meta INLINE on the signature line) |
-| `H` | hierarchical multi-col (specialization of `M`), [ADR-0033](../adr/0033-hierarchical-codec-weld.md) | `#TCF.8H<tree-meta>` |
-| `R` | records: a flat rectangular `list[dict]`, canonized into columns and sent down the `M` route, [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) | `#TCF.8R<meta>` (the `M` meta, byte for byte) |
-| ` ` (space) | single + spec | `#TCF.8 [name]:spec` (name optional, label only) |
-| `b` / `n` / `s` | typed single-col (bool / number / string) | `#TCF.8<tag>[<mode><n-hex>]`; the `n` tag emits the short form `#TCF.8n`. The three modes of the `b` tag: [`api.md`](../reference/api.md) |
-| `B` / `C` | domain bN (domain first / domain last), ADR-0036 | `#TCF.8B<w><n>` |
+| `\n` | single version-stamp, **the default** | `#TCF1` (magic number for `file`/libmagic) |
+| `M` | flat multi-col | `#TCF1M<meta>` (meta INLINE on the signature line) |
+| `H` | hierarchical multi-col (specialization of `M`), [ADR-0033](../adr/0033-hierarchical-codec-weld.md) | `#TCF1H<tree-meta>` |
+| `R` | records: a flat rectangular `list[dict]`, canonized into columns and sent down the `M` route, [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) | `#TCF1R<meta>` (the `M` meta, byte for byte) |
+| ` ` (space) | single + spec | `#TCF1 [name]:spec` (name optional, label only) |
+| `b` / `n` / `s` | typed single-col (bool / number / string) | `#TCF1<tag>[<mode><n-hex>]`; the `n` tag emits the short form `#TCF1n`. The three modes of the `b` tag: [`api.md`](../reference/api.md) |
+| `B` / `C` | domain bN (domain first / domain last), ADR-0036 | `#TCF1B<w><n>` |
 
 A discriminator outside the set above is **fail-loud** on decode (it never degrades to orphan). A
 punctuation suffix on the signature line is the **polarity delimiter**
@@ -77,7 +58,7 @@ dispatch. It does not act on `M`/`H`/`R`. The same elected char marks, in the BO
 reference switch: it costs 1 byte per TRANSITION, not per occurrence, and comes from the complement
 of the column alphabet (punctuation range only).
 
-**`#TCF.8M` meta**: INLINE, on the signature line itself (`#TCF.8M<meta>\n<bodies>`). Each column
+**`#TCF1M` meta**: INLINE, on the signature line itself (`#TCF1M<meta>\n<bodies>`). Each column
 = `[<pre>]<size>[=<name>][:<id>]`:
 - **byte-size in HEX** ([T-FMT-HEADER-BASE-HEX](../../tickets/T-FMT-HEADER-BASE-HEX.md), ADR-0032 §3):
   `format(n,'x')` (lowercase, no `0x`, no leading zeros). Collision-free with the separators. Decimal
@@ -94,17 +75,16 @@ of the column alphabet (punctuation range only).
   UN-escaped separator. The only forbidden one is `\n` (the meta line separator).
 - **last column without size** (`min_header`, body up to EOF, O-FMT-15/ADR-0023): pair without `=`.
 - **anonymous columns** (`drop_names`): omits `=name`; decode reconstructs by ORDER (`{'0':..,'1':..}`).
-- **empty name** (`''`): emitted as **`\z`**, the same sentinel the `.8H` uses (ADR-0033 → ADR-0046);
+- **empty name** (`''`): emitted as **`\z`**, the same sentinel the `#TCF1H` uses (ADR-0033 → ADR-0046);
   decode returns `''`. **Not** the same as anonymous: anonymous omits the name and decodes positional;
   `\z` is a name. `\z` is unemittable by data (a literal `\z` name is escaped as `\\z`) and is only
   valid as the WHOLE token: an embedded `\z` stays a corruption error.
 
-**Single-col signature**: `#TCF.8\n` + body. The `M` marks multi-col; single-col does not use it.
-Current gate: **D1-D9 = 1545 B** and **real-world = 89430 B**, pinned in
+**Single-col signature**: `#TCF1\n` + body. The `M` marks multi-col; single-col does not use it.
 [`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py) and
 [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py).
 
-**Body canonicity**: a body does NOT contain a line starting with `#TCF.<digit>` (concatenating two
+**Body canonicity**: a body does NOT contain a line starting with `#TCF<digit>` (concatenating two
 finished wires corrupts the references: decode each one and re-encode the set), and the counter of
 `*N|` is only canonical with `N >= 2` in ASCII digits. Both cases raise `ValueError` on decode.
 Declared limit: a raw column (`!`) is verbatim, so a join INSIDE one stays undetectable.
@@ -115,7 +95,7 @@ it, and what the signature says. Roundtrip checked on all of them.
 **1. Multi-col with a nature**: `encode({"doc": [3 CNPJs], "obs": ["nota-1","nota-2","nota-3"]}, schema={"doc": "cnpj"})`
 
 ```text
-#TCF.8M16=doc:cnpj,obs
+#TCF1M16=doc:cnpj,obs
 !K\9p\5B$
 !Kx\0n)$
 ^1
@@ -130,7 +110,7 @@ the `cnpj` spec (the `:id` suffix). `obs` is the LAST column: it goes without a 
 **2. Multi-col in dictionary mode**: `encode({"uf": ["SP","RJ"]*3, "cid": ["Santos","Niteroi"]*3})`
 
 ```text
-#TCF.8M@e=uf,@cid
+#TCF1M@e=uf,@cid
 6
 SP
 RJ
@@ -148,7 +128,7 @@ carries the end of the `uf` stream and already the start of the `cid` body.
 signature changes.
 
 ```text
-#TCF.8M@e=uf,@18=cid
+#TCF1M@e=uf,@18=cid
 ```
 
 Now the last column declares its size (`0x18` = 24 bytes). Useful for inspection: the wire goes from
@@ -157,19 +137,19 @@ Now the last column declares its size (`0x18` = 24 bytes). Useful for inspection
 **4. Single-col with a spec**: `encode([3 CPFs], schema="cpf", name="docs")`
 
 ```text
-#TCF.8 docs:cpf
+#TCF1 docs:cpf
 \2y/h-
 %gc\9g
 ^1
 ```
 
-The SPACE after `#TCF.8` is the "single + spec" discriminator. `docs` is only a label and is optional
-(without `name=` the signature comes out as `#TCF.8 :cpf`); `:cpf` is the spec that decode inverts.
+The SPACE after `#TCF1` is the "single + spec" discriminator. `docs` is only a label and is optional
+(without `name=` the signature comes out as `#TCF1 :cpf`); `:cpf` is the spec that decode inverts.
 
 **5. Single-col version-stamp**: `encode(["log-01","log-02","log-03"])`
 
 ```text
-#TCF.8
+#TCF1
 log-\0*\1
 1\2
 1\3
@@ -181,18 +161,18 @@ it. This is the single-col default and the magic number for `file`/libmagic.
 **6. Typed single-col (bool)**: `encode([True, False, True])`
 
 ```text
-#TCF.8b13
+#TCF1b13
 oA==
 ```
 
 `b` = bool domain; `1` = width in bits per element (1 bit = bool without null; `2` is the ternary
-with null, `encode([True, None, False])` comes out as `#TCF.8b23`); `3` = element count, in hex. The
+with null, `encode([True, None, False])` comes out as `#TCF1b23`); `3` = element count, in hex. The
 body is the bit-pack in base64.
 
 **7. Hierarchical**: `encode([{"id":"a","end":{"uf":"SP"}}, {"id":"b","end":{"uf":"RJ"}}])`
 
 ```text
-#TCF.8Hid:4,end{uf
+#TCF1Hid:4,end{uf
 a
 b
 SP
@@ -203,7 +183,7 @@ RJ
 `end{uf` = object `end` holding the leaf `uf`, which goes without a size because it is the LAST one.
 Each leaf is compressed like an ordinary column.
 
-**Column candidates** (the per-column fallback, all inside `#TCF.8M`; `min(tcf,raw,dict,split)`):
+**Column candidates** (the per-column fallback, all inside `#TCF1M`; `min(tcf,raw,dict,split)`):
 - **V2-A fallback identity** ([ADR-0022](../adr/0022-v2a-fallback-identity-weld.md), `fallback=True`):
   min(TCF, raw); a raw column is marked `!<size>=<name>`.
 - **Minimal header** ([ADR-0023](../adr/0023-v2-minimal-header-weld.md), `min_header=True`): omits the
@@ -230,7 +210,6 @@ from tcf import (
 
 Detail on each name, with the kwargs of every entry point: [`api.md`](../reference/api.md),
 [`encode-knobs.md`](../reference/encode-knobs.md) and [`lazy-view.md`](../reference/lazy-view.md).
-Strict semver applies from `1.0` on, once the final format freezes.
 
 ### Formal regression suite
 
@@ -262,8 +241,8 @@ flowchart TB
         OTOK --> HCC
     end
 
-    OUT8M["#TCF.8M, the default (ADR-0032)<br/>meta INLINE in hex on the signature line<br/>bodies concatenated byte-precise, no delimiter"]
-    SCOL["#TCF.8 + body, the single-col default (ADR-0034)<br/>orphan with no signature = escape stamp=False"]
+    OUT8M["#TCF1M, the default (ADR-0032)<br/>meta INLINE in hex on the signature line<br/>bodies concatenated byte-precise, no delimiter"]
+    SCOL["#TCF1 + body, the single-col default (ADR-0034)<br/>orphan with no signature = escape stamp=False"]
 
     IN1 --> PRE
     IN2 -->|1 per column| PRE
@@ -271,9 +250,9 @@ flowchart TB
     HCC -->|single-col| SCOL
 ```
 
-Multi-col wire: `#TCF.8M` + inline meta (columns `[<pre>]<size>[=<name>][:<id>]` separated by `,`) +
+Multi-col wire: `#TCF1M` + inline meta (columns `[<pre>]<size>[=<name>][:<id>]` separated by `,`) +
 <!-- legado-ok: a spec documenta o erro NOMEADO que o decoder levanta hoje; a mensagem vem do codigo -->
-`\n` + `<body1><body2><body3>...` concatenated. The encoder has no route to `#TCF.6`/`#TCF.7`.
+`\n` + `<body1><body2><body3>...` concatenated.
 
 **Body markers** (what HCC emits; a port needs all of them):
 
@@ -289,25 +268,24 @@ Multi-col wire: `#TCF.8M` + inline meta (columns `[<pre>]<size>[=<name>][:<id>]`
 
 | input | signature | measured example |
 |---|---|---|
-| flat `list[str]` | `#TCF.8` | `encode(["abc","abcd","abcde"])` |
-| `dict[str, list]` | `#TCF.8M<meta>` | `encode({"id": [...], "nome": [...]})` |
-| `list[int]` | `#TCF.8n` | `encode([1,2,3])` |
-| `list[bool]` | `#TCF.8b<mode><n>` | `encode([True,False]*12)` gives `#TCF.8b118` |
-| bool + str in the same list | `#TCF.8bB<n>`, lazytype ([ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md)) | `encode([True,"abc",False])` gives `#TCF.8bB23` |
-| low-cardinality list | `#TCF.8B<w><n>`, domain bN ([ADR-0036](../adr/0036-bn-de-dominio-cardinalidade-baixa.md)) | `encode(["0","1"]*100)` gives `#TCF.8B1c8` |
-| flat rectangular `list[dict]` (same keys in the same order, scalar cells, no `\n`/`\r` in a name or a value) | `#TCF.8R<meta>` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `encode([{"uf":"SP"},{"uf":"RJ"}])` gives `#TCF.8R!uf` |
-| nested or ragged (a rectangular 0-row dict stays in `.8M`, with an empty-table `@` body) | `#TCF.8H<tree-meta>` ([ADR-0033](../adr/0033-hierarchical-codec-weld.md)) | `encode([{"a":{"k":1}}])` gives `#TCF.8Ha{k:3n`; `encode({})` gives `#TCF.8H#E` |
-| dense **scalar** leaf with nulls in a dataset that stays hierarchical (key in every row, some `None`, scalar value) | `#TCF.8H` with `name?0:<size>`: a 2-state element-mask (`.`/`0`) before the data; `name?:<size>` stays for an **optional** field (3-state mask, with `-`) **and** for an object/array holding `None` (`[{"a":{"k":1}},{"a":None}]` gives `a?:5{k:3n`, and the `view` refuses it as optional). Since 2026-08-28; it is what lets the `view` tell table-with-nulls from ragged by the header alone | `encode([{"b":{"k":1},"a":"x"},{"b":{"k":2},"a":None}])` gives `#TCF.8Hb{k:6n},a?0:5`; ragged `[{"a":1},{"b":2}]` still gives `#TCF.8Ha?:4:3n,b?:4:3n` |
+| flat `list[str]` | `#TCF1` | `encode(["abc","abcd","abcde"])` |
+| `dict[str, list]` | `#TCF1M<meta>` | `encode({"id": [...], "nome": [...]})` |
+| `list[int]` | `#TCF1n` | `encode([1,2,3])` |
+| `list[bool]` | `#TCF1b<mode><n>` | `encode([True,False]*12)` gives `#TCF1b118` |
+| bool + str in the same list | `#TCF1bB<n>`, lazytype ([ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md)) | `encode([True,"abc",False])` gives `#TCF1bB23` |
+| low-cardinality list | `#TCF1B<w><n>`, domain bN ([ADR-0036](../adr/0036-bn-de-dominio-cardinalidade-baixa.md)) | `encode(["0","1"]*100)` gives `#TCF1B1c8` |
+| flat rectangular `list[dict]` (same keys in the same order, scalar cells, no `\n`/`\r` in a name or a value) | `#TCF1R<meta>` ([ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md)) | `encode([{"uf":"SP"},{"uf":"RJ"}])` gives `#TCF1R!uf` |
+| nested or ragged (a rectangular 0-row dict stays in `#TCF1M`, with an empty-table `@` body) | `#TCF1H<tree-meta>` ([ADR-0033](../adr/0033-hierarchical-codec-weld.md)) | `encode([{"a":{"k":1}}])` gives `#TCF1Ha{k:3n`; `encode({})` gives `#TCF1H#E` |
+| dense **scalar** leaf with nulls in a dataset that stays hierarchical (key in every row, some `None`, scalar value) | `#TCF1H` with `name?0:<size>`: a 2-state element-mask (`.`/`0`) before the data; `name?:<size>` stays for an **optional** field (3-state mask, with `-`) **and** for an object/array holding `None` (`[{"a":{"k":1}},{"a":None}]` gives `a?:5{k:3n`, and the `view` refuses it as optional). Since 2026-08-28; it is what lets the `view` tell table-with-nulls from ragged by the header alone | `encode([{"b":{"k":1},"a":"x"},{"b":{"k":2},"a":None}])` gives `#TCF1Hb{k:6n},a?0:5`; ragged `[{"a":1},{"b":2}]` still gives `#TCF1Ha?:4:3n,b?:4:3n` |
 
 ### Decode (mirror)
 
 ```mermaid
 flowchart TB
     DEC["decode(text)"]
-    VER{"version read after #TCF."}
-    LEG["ValueError: legacy format, with a git checkout hint"]
+    VER{"version read after #TCF"}
     UNK["ValueError: version unknown to this decoder"]
-    DISC{"discriminator: 1 char after #TCF.8<br/>ADR-0029, ADR-0031, ADR-0033, ADR-0049"}
+    DISC{"discriminator: 1 char after #TCF1<br/>ADR-0029, ADR-0031, ADR-0033, ADR-0049"}
     HIER["decode_hierarchical: nested structure"]
     TIP["typed single-col: cast bool / number / string"]
     BNN["domain bN: unpacks the domain (ADR-0036)"]
@@ -317,9 +295,9 @@ flowchart TB
     FAIL["ValueError: unknown discriminator"]
 
     DEC --> VER
-    VER -->|6 or 7| LEG
-    VER -->|any other than 8| UNK
-    VER -->|8| DISC
+    VER -->|stamp=False| COL
+    VER -->|unknown| UNK
+    VER -->|1| DISC
     DISC -->|H| HIER
     DISC -->|b, n, s| TIP
     DISC -->|B, C| BNN
@@ -372,14 +350,14 @@ Doc: [HCC.md](HCC.md). Implementation: [`src/tcf/composicional/syntax.py`](../..
 
 For `dict[str, list[str]]` input, each column goes through layers
 0-2 independently. The bodies are concatenated byte-precise with a
-`#TCF.8M` header (DEFAULT, ADR-0032) + INLINE meta.
+`#TCF1M` header (DEFAULT, ADR-0032) + INLINE meta.
 
-> **`#TCF.8M`** ([ADR-0032](../adr/0032-tcf8-default-format.md)): `encode(dict)` emits `#TCF.8M`
+> **`#TCF1M`** ([ADR-0032](../adr/0032-tcf8-default-format.md)): `encode(dict)` emits `#TCF1M`
 > with `fallback` + V2-B dictionary + split + `min_header` **automatic**, meta INLINE on the
 > signature line, byte-sizes in **HEX**, per-column mode markers (`!` raw, `@` dict, `%` split),
 > names with a separator **escaped**, and the last column without a size. Measured example (hex sizes):
 > `encode({"id": ["1","2","3"], "nome": ["ana","bruno","carla"], "plano": ["free","pro","free"]})`
-> gives `#TCF.8M!5=id,!f=nome,plano\n...` (`f` = 15 in hex; `plano`, being the last one, goes without a size).
+> gives `#TCF1M!5=id,!f=nome,plano\n...` (`f` = 15 in hex; `plano`, being the last one, goes without a size).
 
 **V2-A fallback identity (ADR-0022, `fallback`)**: per column it picks min(TCF, raw);
 a raw column becomes `!<size>=<name>`. **On by default**.
@@ -388,7 +366,7 @@ a raw column becomes `!<size>=<name>`. **On by default**.
 INLINE, on the signature line itself; `min_header` omits the size of the last column (body up to
 EOF): meta `<s1>=<n1>,...,<nN>`. **On by default**. Focus: small payloads (the fixed header
 dominates). `fallback`/`min_header` are opt-out knobs: they change the per-column choice, not the
-format (always `#TCF.8M`).
+format (always `#TCF1M`).
 
 **V2-B dictionary (ADR-0025, `@`) + structural split (ADR-0026, `%`)**: extra
 per-column fallback candidates (categorical dictionary; structural field split).
@@ -399,9 +377,9 @@ Restrictions:
   (T-FMT-NAME-ESCAPING); only `\n` is forbidden (meta line separator)
 - All columns must have the same number of values
 - `None` is **preserved**, it does NOT become `""`. In flat single-col it occupies the pre-allocated
-  null slot (`0`): `encode(["x", None, "y"])` gives `#TCF.8\nx\n0\ny\n` and the roundtrip returns
+  null slot (`0`): `encode(["x", None, "y"])` gives `#TCF1\nx\n0\ny\n` and the roundtrip returns
   `["x", None, "y"]`. Inside a `dict` the route is a different one: a column carrying `None` pulls the
-  table into `.8H`. Detail: [`api.md`](../reference/api.md) §Índices de referência PRÉ-ALOCADOS.
+  table into `#TCF1H`. Detail: [`api.md`](../reference/api.md) §Índices de referência PRÉ-ALOCADOS.
 
 Implementation: [`src/tcf/multi/`](../../src/tcf/multi/). ADR: [0004](../adr/0004-multi-column-header-compacto.md), [0013](../adr/0013-multi-column-canonical-api.md), [0014](../adr/0014-unified-api-side-outputs.md).
 
@@ -479,8 +457,8 @@ flowchart TB
     LB -.-> LC
 ```
 
-The per-channel header of layer B has the shape `#TCF.8...C name=<column> chunk=1/3 of=<table>`
-(the `.8` family, still with no encode route).
+The per-channel header of layer B has the shape `#TCF1...C name=<column> chunk=1/3 of=<table>`
+(the `#TCF1` family, still with no encode route).
 
 Plan tickets:
 - [T-CODE-ENCODER-MANAGER](../../tickets/T-CODE-ENCODER-MANAGER.md) (P2): Revives D13 v0.4
@@ -563,29 +541,11 @@ for LLMs to read tables (Sui 2024 review).
 
 > The live numbers are in the TESTS, not in this prose:
 > [`test_regression_v1_baseline.py`](../../tests/test_regression_v1_baseline.py) (D1-D9 single-col +
-> D17a `#TCF.8M`) and [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py) are
+> D17a `#TCF1M`) and [`test_real_world_snapshots.py`](../../tests/test_real_world_snapshots.py) are
 > the two byte-canonical guardians, a required gate in CI. Run `pytest -q`. Package state:
 > [STATUS.md](../../STATUS.md).
 
-**Single-column**: the D1-D9 synthetics (RT 9/9, with the default header) and the three real-world
-slices (online-retail description/stockcode, TPC-H lineitem comment) are the snapshots pinned in the
-two tests above.
-
-**Multi-column** ([ADR-0014](../adr/0014-unified-api-side-outputs.md) + V2
-[ADR-0022](../adr/0022-v2a-fallback-identity-weld.md)/[0023](../adr/0023-v2-minimal-header-weld.md)/[0025](../adr/0025-v2b-dictionary-categorical-weld.md)/[0026](../adr/0026-structural-split-weld.md)):
-D17a synthetic (13x4) pinned in the baseline test. Over 9 real-world tables (Adult Census + TPC-H
-tier 1+2, 136k rows, 15.8 MB raw): **-33.02% weighted vs raw** and **-31.46%** vs single-col
-concatenated, RT 9/9; lineitem 60k x 16: **-17.11%** vs raw.
-
-**Extended real-world (UCI/OpenML, T-DATA-1)**:
-- wine-quality 6.5k x 13: 90.9% ratio (chemical decimals, low repetition)
-- beijing-pm25 43.8k x 13: 71.7% (sensors + timestamps)
-- online-retail 541k x 8: **23.7%** (StockCode/Country/InvoiceDate repeated)
-
-**Benchmark vs csv/jsonl + gzip/brotli/zstd** (9 datasets): TCF won in **7/9**. It lost in D17a tiny
-(the fixed header dominates the payload) and in wine-quality (nearly unique decimals, no structure to
-exploit). The lab folder with the run is a local reference, outside git:
-`experiments/lab/dirty/2026-05/2026-05-24/2026-05-24-benchmark-formats-compression/`.
+[Measurements and methodology](../../experiments/results/format1/README.md).
 
 ## Connections
 

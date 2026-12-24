@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from tcf.composicional._trace import build_rede, build_trace  # debug (fora do core)
 from tcf.core.online import TokLit, TokRefPref, TokRefSuf
 from tcf.core.syntax_base import Syntax
+from tcf.wire import looks_versioned
 
 # --------------------------------------------------------------------------------------
 # Teto de elementos por coluna materializada. Zero desativa o limite,
@@ -659,14 +660,9 @@ class M8AVirtualRefsSyntax(Syntax):
                     prev_type = "refs"
 
             linha_resto = "".join(parts)
-            # BUG-15: '^'-LÍDER de linha colide com o marcador de
-            # repetição '^eid' do decode (linha 796). O '*'-líder já é escapado
-            # por _escape_lit; o '^' não era -> literal '^abc' era lido como ref
-            # (crash em não-dígito, corrupção SILENCIOSA em '^12'). Ref-runs
-            # começam com dígito (nunca '^'), então só o literal-líder colide:
-            # escape simétrico '\^' (o decode de-escapa via _parse_decl). Cirúrgico
-            # e byte-NEUTRO — dado válido de hoje nunca emite '^'-líder (crasharia).
-            if linha_resto.startswith("^"):
+            # Um literal como "#TCF" seguido da referência 1 também
+            # colide com o cabeçalho. Escape o início da linha já montada.
+            if linha_resto.startswith("^") or looks_versioned(linha_resto):
                 linha_resto = "\\" + linha_resto
             if count > 1:
                 body.append(f"*{count}|{linha_resto}")
@@ -929,15 +925,8 @@ class M8AVirtualRefsSyntax(Syntax):
             # (gates D1-D9/D17a/real-world verdes sem re-pin comprovam).
             linha = raw
             # FAIL-LOUD de wire CONCATENADO: a gramatica do corpo nao tem regra de
-            # header, e as tabelas de refs (frags/nos_decl) nascem UMA vez por decode
-            # — um segundo `#TCF.<d>` no corpo faria as refs do wire seguinte
-            # resolverem contra a tabela acumulada do primeiro (corrupcao SILENCIOSA,
-            # 129/288 valores no lab 2026-08-23-1400). Falso-positivo zero em corpo
-            # tcf: `_escape_lit` escapa todo run de digitos em literal, entao um
-            # VALOR '#TCF.8...' nunca aparece bare aqui. Corpo raw ('!') e' verbatim
-            # e NAO passa por este parser — la' a juncao segue indetectavel (limite
-            # registrado em multi/core.py). Cortar um wire e' seguro; concatenar nao.
-            if linha[:5] == "#TCF." and linha[5:6].isdigit():
+            # Só o corpo HCC reserva assinaturas. Colunas raw são literais.
+            if looks_versioned(linha):
                 raise ValueError(
                     f"header {linha.split(chr(10))[0][:24]!r} no meio do corpo — "
                     f"wires concatenados? Concatenar wires prontos corrompe as "

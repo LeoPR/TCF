@@ -1,5 +1,8 @@
 # Medição de desempenho do TCF
 
+[Comparativo de JSON, TCF e quick com o Shaper](../../experiments/results/format1/README.md)
+
+
 ## Comparar algoritmo e implementação
 
 Na raiz, com o pacote local instalado, escolha um diretório novo para cada rodada.

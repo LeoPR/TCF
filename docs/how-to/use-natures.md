@@ -50,7 +50,7 @@ cpfs = [
 # Encode com nature
 text = encode(cpfs, schema=SPEC_CPF)
 
-# Para os filtros oficiais, o cabeçalho #TCF.8 permite decodificar sem argumento
+# Para os filtros oficiais, o cabeçalho #TCF1 permite decodificar sem argumento
 cpfs_back = decode(text)
 assert cpfs_back == cpfs  # round-trip sem perdas
 ```
@@ -96,7 +96,7 @@ caractere de quebra de linha vem dentro do valor.
 ```
 Coluna original: ['111.444.777-35', '529.982.247-25', '111.444.777-35']
 Bytes: 42
-Texto TCF: '#TCF.8!!\n111.444.777-35\n529.982.247-25\n^1\n'
+Texto TCF: '#TCF1!!\n111.444.777-35\n529.982.247-25\n^1\n'
 ```
 
 **Com filtro**:
@@ -104,7 +104,7 @@ Texto TCF: '#TCF.8!!\n111.444.777-35\n529.982.247-25\n^1\n'
 ```
 Coluna original: ['111.444.777-35', '529.982.247-25', '111.444.777-35']
 Bytes: 29
-Texto TCF: '#TCF.8 :cpf\n%gc\\9g\n\\2y/h-\n^1\n'
+Texto TCF: '#TCF1 :cpf\n%gc\\9g\n\\2y/h-\n^1\n'
 Ratio: 69,0% da codificação comum; o custo do cabeçalho já está incluído na comparação
 ```
 
@@ -151,7 +151,7 @@ cnpjs = [
 ]
 
 text = encode(cnpjs, schema=SPEC_CNPJ)
-assert text.startswith('#TCF.8 :cnpj')
+assert text.startswith('#TCF1 :cnpj')
 assert decode(text) == cnpjs
 ```
 
@@ -257,9 +257,9 @@ from tcf import encode, SPEC_CPF
 
 cpfs = ['111.444.777-35', '529.982.247-25', '111.444.777-35']
 
-print(encode(cpfs, schema=SPEC_CPF).splitlines()[0])                        # #TCF.8 :cpf
-print(encode({'cpf': cpfs}, schema=SPEC_CPF).splitlines()[0])               # #TCF.8Mcpf:cpf
-print(encode([{'cpf': c} for c in cpfs], schema=SPEC_CPF).splitlines()[0])  # #TCF.8Rcpf:cpf
+print(encode(cpfs, schema=SPEC_CPF).splitlines()[0])                        # #TCF1 :cpf
+print(encode({'cpf': cpfs}, schema=SPEC_CPF).splitlines()[0])               # #TCF1Mcpf:cpf
+print(encode([{'cpf': c} for c in cpfs], schema=SPEC_CPF).splitlines()[0])  # #TCF1Rcpf:cpf
 ```
 
 Com duas colunas ou mais o alvo deixa de ser óbvio, e aí levanta, também nas duas, com a
@@ -379,26 +379,12 @@ for value in values:
 > Os nomes exatos das categorias são definidos por cada filtro. Rode
 > `classify_value(SPEC, valor)` para ver o status real de um valor.
 
-## Campos cadastrais ainda em exploração
+## Outros domínios
 
-O laboratório `specs-cadastrais-v1`
-mediu protótipos fora do core, sempre com round-trip e comparação do blob completo:
-
-- **Data ISO**: ganho forte em single-column, mas tabelas em que o split já vence podem empatar.
-  Uma futura `DateSpec` precisa validar o calendário e só entra com testes em dados reais.
-- **CEP**: exige preservar zeros à esquerda (`01001-000`); o `TemplatedPaddedSpec` atual não deve
-  ser usado sem essa garantia. Sem fonte real no hub, fica fora da lista de filtros do `.8`.
-- **RG**: não tem formato nacional único; uma nature única seria enganosa. Tratar por UF ou deixar
-  para uma extensão futura com dados autorizados.
-- **CNH/RENAVAM/PIS/título**: alguns podem caber em uma máquina de dígitos verificadores, mas a regra
-  e o dado precisam ser confirmados antes de batizar um filtro.
-- **Telefone**: largura, DDD e máscara variam; não é um filtro nacional único.
-- **Códigos sem inferência semântica**: codificar em uma base numérica só ajuda quando o alfabeto e a
-  largura são declarados. O alfabeto seguro atual tem 80 caracteres; base64 não melhora os domínios
-  medidos e base96 exigiria escaping ou quebraria a promessa ASCII.
-
-Por isso, o `.8` mantém CPF/CNPJ/IP. Os demais candidatos ficam no `.9`, salvo aprovação separada
-para uma `DateSpec` com validação de calendário e dois testes em dados reais.
+Consulte `SPEC_REGISTRY` para os filtros disponíveis, incluindo data ISO e
+inteiros com preenchimento. Confira o round-trip com os dados originais antes
+de medir o tamanho. Para CEP e identificadores textuais, preserve zeros à
+esquerda e não presuma que a máscara seja única.
 
 ## Conexões
 

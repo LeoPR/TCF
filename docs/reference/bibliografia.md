@@ -84,7 +84,7 @@
 - **Pezoa, Reutter, Suárez, Ugarte, Vrgoč (2016)**: *Foundations of JSON Schema.* WWW 2016, 263-273.
   DOI 10.1145/2872427.2883029.
   → Primeira formalização de DSL declarativa de validação; precedente pro `.dsl` flat + round-trip
-  como semântica + schema-on-read (spec no header #TCF.8).
+  como semântica + schema-on-read (spec no header #TCF1).
 - *(+ Thompson (1968), CACM 11(6), 419-422, regex→NFA linear: base do template→regex do
   natures_compiler; matching seguro/linear.)*
 

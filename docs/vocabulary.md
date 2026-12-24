@@ -39,9 +39,9 @@
 - `\*`, `\\`, `\~`: escape de chars reservados
 - `..`: range (1..4 = refs 1, 2, 3, 4)
 
-## Marcadores de modo (multi-col header, #TCF.8M)
+## Marcadores de modo (multi-col header, #TCF1M)
 
-Prefixos no tamanho de coluna do meta INLINE (`#TCF.8M!8=id,@16=cat,nome`, sem `# `, sizes em **HEX**):
+Prefixos no tamanho de coluna do meta INLINE (`#TCF1M!8=id,@16=cat,nome`, sem `# `, sizes em **HEX**):
 
 - `!<size>=<name>`: modo **raw** (V2-A): body = `"\n".join(valores)`, texto LITERAL sem OBAT/HCC (decode = `split("\n")`); vence quando `len(raw) < len(tcf)` e nenhum valor tem `\n` embutido (`_fallback_safe`)
 - `@<size>=<name>`: modo **dict** (V2-B): body em stream de indices inteiros (coluna categorica)
@@ -50,7 +50,7 @@ Prefixos no tamanho de coluna do meta INLINE (`#TCF.8M!8=id,@16=cat,nome`, sem `
 - Coluna sem size (ultima): `<name>`, modo `min_header` (ADR-0023); body ate' EOF
 - Nome com separador (`,`/`=`/`:`/`\`/prefixo `!@%`): **escapado com backslash** (T-FMT-NAME-ESCAPING)
 - `<size>` (sem `=<name>`, nao-ultima): coluna ANONIMA (`drop_names`); nome = posicao
-- `\z` (como nome INTEIRO): nome VAZIO `''` (ADR-0046; mesma grafia do `.8H`, ADR-0033). Distinto de ANONIMA: e' um nome, e volta `''` no decode. Inemitivel por dado (literal `\z` sai `\\z`)
+- `\z` (como nome INTEIRO): nome VAZIO `''` (ADR-0046; mesma grafia do `#TCF1H`, ADR-0033). Distinto de ANONIMA: e' um nome, e volta `''` no decode. Inemitivel por dado (literal `\z` sai `\\z`)
 - **byte-size em HEX** (T-FMT-HEADER-BASE-HEX, ADR-0032 §3). *(o modo com prefixo `# ` +
   sizes decimais foi CORTADO de src/tcf, ADR-0032 §4.)*
 
@@ -80,10 +80,10 @@ que motivou o cross-dict/H-REF-02).
 
 ## Versionamento (3 eixos)
 
-- A **assinatura do formato** `#TCF.8` identifica a gramática do texto.
+- A **assinatura do formato** `#TCF1` identifica a gramática do texto.
 - A **geração do encoder** identifica o algoritmo de busca interno. Não viaja no arquivo.
-- A **versão do pacote** segue versionamento semântico. O [ADR-0052](adr/0052-contrato-publico-1.0.md)
-  define a compatibilidade da série 1.x e as regras de omissão de campos.
+- A **versão do pacote** identifica a implementação. O [ADR-0053](adr/0053-assinatura-publica.md)
+  define a assinatura e o [ADR-0052](adr/0052-contrato-publico-1.0.md) trata das omissões.
 
 ## Pre-tx (pre-transformation)
 

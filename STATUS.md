@@ -10,8 +10,8 @@ no [`CHANGELOG.md`](CHANGELOG.md), nos [ADRs](docs/adr/README.md) e no diário
 | | |
 |---|---|
 | **versão do pacote** | [`tcf-format` no PyPI](https://pypi.org/project/tcf-format/) · [versão do checkout](pyproject.toml) |
-| **formato** | `#TCF.8` default: `.8M` multi-col · `.8R` registros (ADR-0049) · `.8H` hierárquico · rota tipada · single-col |
-| **contrato** | [série 1.x](docs/adr/0052-contrato-publico-1.0.md) |
+| **formato** | `#TCF1` · `#TCF1M` multi-col · `#TCF1R` registros (ADR-0049) · `#TCF1H` hierárquico · rota tipada · single-col |
+| **contrato** | [formato 1.0 e API pública](docs/adr/0053-assinatura-publica.md) |
 | **números vivos** | nos TESTES, não aqui: `pytest -q` |
 | **gates** | `test_regression_v1_baseline.py` (D1-D9, D17a) + `test_real_world_snapshots.py`, os dois obrigatórios (§4) |
 
@@ -40,26 +40,16 @@ desempenho e pesquisa de formatos. A fila está em [tickets](tickets/ESTADO.md).
 **E0** ingênuo · **E1** round-trip · **E2** assimetria · **E3** fail-loud barato ·
 **E4** canonicidade · **E5** adulteração ("homem no meio").
 
-**`.8` = E1/E2 obrigatórios + E3 (custa zero) + E4 quando trivial. `.9` = E4
-sistemático + E5 opt-in.** Evidência: **4 dos 6 bugs catastróficos do ciclo eram
-E1/E2**, os únicos alcançáveis por `encode→decode`. Orçamento de auditoria vai pra
-round-trip e assimetria, não pra wire escrito à mão. Ressalva do próprio `malloc`:
-ele não pré-verifica, mas devolve `NULL`. E3 fica no `.8` porque falhar CORRETAMENTE
-custa zero no caminho feliz.
-
-Detalhe + classificação das 17 checagens do bN:
-`escala-de-verificacao-e-fechamento-do-bn`.
+Round-trip e simetria entre escrita e leitura são obrigatórios. A validação
+de assinaturas e limites ocorre antes de expandir os dados. A API não
+autentica arquivos. Consulte os [limites](docs/reference/api.md).
 
 ## TCF em um parágrafo
 
-**TCF** (Tabular Compact Format) comprime dados **tabulares e aninhados** para **texto ASCII
-inspecionável**: o que se repete vira referência, o que é único fica cru (sem inflar). O motor é
-**OBAT** (Online Bidirectional Affix Tokenizer) + **HCC** (Hierarchical Compositional Coding),
-com camadas que competem num `min()` **nunca-pior** por coluna: fallback raw, dicionário, split
-estrutural, polaridade, bN de domínio, seq-RLE. Round-trip é o contrato: **ou preserva byte a
-byte, ou falha alto**. Sem dependências de runtime.
-
-Detalhe do formato: [`docs/algorithms/TCF-format.en.md`](docs/algorithms/TCF-format.en.md).
+TCF codifica dados tabulares e aninhados em texto UTF-8. OBAT procura
+fragmentos reutilizáveis e HCC representa suas combinações. A seleção por
+coluna considera o custo no arquivo. O [ensaio de perfis](experiments/results/format1/README.md)
+compara o padrão e a escrita experimental com JSON.
 
 ## Datasets ativos
 
@@ -83,10 +73,8 @@ Detalhe do formato: [`docs/algorithms/TCF-format.en.md`](docs/algorithms/TCF-for
 ### Synthetic (`datasets/synthetic/`):
 
 ### Core TCF (D1-D9): controle algoritmo
-Padroes estruturais (afixos, wrappers). Cobertos pelo TCF-CORE
-canonical. Total 2981 raw -> 1545 TCF (51.8%, pinado em
-test_regression_v1_baseline.py, re-pinavel por ADR-0024). Referenciados em
-EXP-007/008.
+Padrões estruturais de afixos e composição cobertos pelos
+[testes de regressão](tests/test_regression_v1_baseline.py).
 
 ### ERP/CRM tipos (D10-D15): variety (stress de tipos, nao guia)
 Formatos misturados artificialmente: uteis pra entender limites,
@@ -112,11 +100,6 @@ nao guia de evolucao (cf. diretriz dados-realistas).
 
 **Fonte unica: [`tickets/README.md`](tickets/README.md)**, o indice e' reconciliado
 contra o `status:` de cada arquivo, que e' quem manda.
-
-> Ate' 2026-08-22 esta secao replicava a tabela de tickets aqui, e a copia parou de
-> ser atualizada em 2026-06-14: mostrava como OPEN itens fechados havia meses
-> (inclusive os dois pre-requisitos de feature-complete do `.8`). Duas superficies
-> para o mesmo fato, uma delas apodrecendo (Strata §5, fonte unica por altitude).
 
 ## Experimentos publicados
 

@@ -29,15 +29,15 @@ from tcf.column_features import analyze_column, _is_numeric_string
 class TestRoundTripBasic:
     def test_empty(self):
         # CONTRATO ATUALIZADO (weld #2, canonicidade do vazio): `[]` passou
-        # a ser expressa na forma FLAT como `#TCF.8\n` (7 B), em vez de fugir pro `.8H` `#D0`
-        # (11 B). Distinto de `#TCF.8\n\n` -> `['']` (fronteira do vazio canonica). O `#D0`
+        # a ser expressa na forma FLAT como `#TCF1\n` (7 B), em vez de fugir pro `#TCF1H` `#D0`
+        # (11 B). Distinto de `#TCF1\n\n` -> `['']` (fronteira do vazio canonica). O `#D0`
         # legado ainda decoda `[]` (tolerante). Wire re-pinavel (ADR-0024).
-        assert encode([]) == "#TCF.8\n"
+        assert encode([]) == "#TCF1\n"
         assert decode(encode([])) == []
-        assert decode("#TCF.8\n\n") == [
+        assert decode("#TCF1\n\n") == [
             ""
         ]  # fronteira: 1 LF de corpo = 1 elemento vazio
-        assert decode("#TCF.8H#D0\n") == []  # legado #D0 ainda tolerado
+        assert decode("#TCF1H#D0\n") == []  # legado #D0 ainda tolerado
 
     def test_o_LF_terminador_e_o_que_distingue_vazia_de_um_vazio(self):
         """POR QUE o corpo termina em LF — o fato irredutivel, em um par.
@@ -45,8 +45,8 @@ class TestRoundTripBasic:
         `[]` (coluna VAZIA) e `[""]` (coluna com UM VALOR VAZIO) sao datasets
         diferentes, e o unico byte que os separa no wire e' o LF terminador:
 
-            []    ->  '#TCF.8\\n'
-            ['']  ->  '#TCF.8\\n\\n'
+            []    ->  '#TCF1\\n'
+            ['']  ->  '#TCF1\\n\\n'
 
         Se o LF fosse SEPARADOR (n valores -> n-1 LFs) em vez de TERMINADOR, os
         dois teriam corpo VAZIO e seriam indistinguiveis. E' por isso que o LF
@@ -472,11 +472,11 @@ class TestSeqRleDigitoUnicodeBug:
         seq = [_em_digitos(str(1000 + i), "०") for i in range(20)]
         assert decode(encode(seq)) == seq  # .8
         tab = {"id": seq, "cod": [_em_digitos(f"A-{i}", "０") for i in range(20)]}
-        assert decode(encode(tab)) == tab  # .8M
+        assert decode(encode(tab)) == tab  # #TCF1M
         regs = [{"id": v, "n": str(i)} for i, v in enumerate(seq)]
-        assert decode(encode(regs)) == regs  # .8R
+        assert decode(encode(regs)) == regs  # #TCF1R
         anin = [{"a": {"n": v}} for v in seq]
-        assert decode(encode(anin)) == anin  # .8H
+        assert decode(encode(anin)) == anin  # #TCF1H
 
     def test_todos_os_conjuntos_nd(self):
         """Propriedade: todo conjunto `Nd` do interpretador, em sequencia de 3 e de 60."""
@@ -539,7 +539,7 @@ class TestBracketCellLossBug:
     def test_bracket_wire_pinado(self):
         """Pino do wire novo (capacidade nova = pino novo; re-pinável, ADR-0024)."""
         assert (
-            encode(["a", "]", "b"]) == "#TCF.8\na\n]\nb\n"
+            encode(["a", "]", "b"]) == "#TCF1\na\n]\nb\n"
         )  # header default (ADR-0034)
 
     def test_bracket_nao_isolado_ok(self):

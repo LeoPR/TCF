@@ -38,20 +38,16 @@ class TestFormasEquivalencia:
 
     def test_objeto_spec_direto(self):
         w = encode(IPS, schema=SPEC_IP)
-        assert w.split("\n", 1)[0] == "#TCF.8 :ip"    # self-describing
+        assert w.split("\n", 1)[0] == "#TCF1 :ip"  # self-describing
         assert decode(w) == IPS
 
     def test_dict_por_nome(self):
         tab = {"ip": IPS, "obs": ["x"] * len(IPS)}
-        assert encode(tab, schema={"ip": "ip"}) == encode(
-            tab, schema={"ip": SPEC_IP}
-        )
+        assert encode(tab, schema={"ip": "ip"}) == encode(tab, schema={"ip": SPEC_IP})
 
     def test_dict_por_posicao(self):
         tab = {"ip": IPS, "obs": ["x"] * len(IPS)}
-        assert encode(tab, schema={0: "ip"}) == encode(
-            tab, schema={"ip": SPEC_IP}
-        )
+        assert encode(tab, schema={0: "ip"}) == encode(tab, schema={"ip": SPEC_IP})
 
     def test_dict_misto_posicao_e_nome(self):
         tab = {"ip": IPS, "cpf": CPFS[: len(IPS)], "obs": ["x"] * len(IPS)}
@@ -84,10 +80,10 @@ class TestNomesQueParecemPosicao:
 
     def test_coluna_chamada_0_e_um_nome(self):
         tab = {"x": ["a"] * len(IPS), "0": IPS}
-        w = encode(tab, schema={"0": "ip"})           # NOME "0" = 2a coluna
+        w = encode(tab, schema={"0": "ip"})  # NOME "0" = 2a coluna
         assert w == encode(tab, schema={"0": SPEC_IP})
-        w2 = encode(tab, schema={0: "ip"})            # POSICAO 0 = coluna "x"
-        assert w2 != w                                # aplicou noutra coluna
+        w2 = encode(tab, schema={0: "ip"})  # POSICAO 0 = coluna "x"
+        assert w2 != w  # aplicou noutra coluna
         assert decode(w) == tab
 
     def test_coluna_de_nome_vazio_adr_0046(self):
@@ -154,17 +150,17 @@ class TestIncrementalESobrecargas:
     def test_coluna_nao_nomeada_nunca_e_marcada(self):
         tab = {"ip": IPS, "obs": ["x"] * len(IPS)}
         meta = encode(tab, schema={"ip": "ip"}).split("\n", 1)[0]
-        assert meta.count(":") == 1 and ":ip" in meta   # SO' a nomeada
+        assert meta.count(":") == 1 and ":ip" in meta  # SO' a nomeada
 
     def test_escalar_em_tabela_de_uma_coluna(self):
         # a sobrecarga: sem cerimonia de dict quando o alvo e' inequivoco
         w = encode({"ip": IPS}, schema="ip")
         assert w == encode({"ip": IPS}, schema={"ip": "ip"})
-        assert ":ip" in w.split("\n", 1)[0]             # testemunha de APLICACAO
+        assert ":ip" in w.split("\n", 1)[0]  # testemunha de APLICACAO
         assert decode(w) == {"ip": IPS}
 
     def test_escalar_em_dict_aninhado_falha_alto(self):
-        # 1 chave mas folha NAO-escalar -> o .8H recusa ensinando (nao ha' silencio)
+        # 1 chave mas folha NAO-escalar -> o #TCF1H recusa ensinando (nao ha' silencio)
         with pytest.raises(Exception, match="folha ESCALAR|ESCALAR"):
             encode({"x": {"y": 1}}, schema="cpf")
 
@@ -188,7 +184,7 @@ class TestDecodeSimetrico:
 
     def test_decode_single_schema_str(self):
         w = encode(IPS, schema="ip")
-        assert w.split("\n", 1)[0] == "#TCF.8 :ip"
+        assert w.split("\n", 1)[0] == "#TCF1 :ip"
         assert decode(w, schema="ip") == IPS
 
     def test_cnpj_pelo_registry(self):
@@ -210,14 +206,14 @@ class TestStampCorpoCru:
     def test_sem_schema_o_corpo_cru_nao_tem_header(self):
         w = encode(IPS, stamp=False)
         assert not w.startswith("#TCF")
-        assert encode(IPS, stamp=True).startswith("#TCF.8")
+        assert encode(IPS, stamp=True).startswith("#TCF1")
 
     def test_corpo_cru_perde_os_mecanismos_que_declaram_no_header(self):
         # bN/polaridade se DECLARAM no cabecalho; sem ele saem da disputa
         com = encode(self.COL_BAIXA_CARD)
         cru = encode(self.COL_BAIXA_CARD, stamp=False)
-        assert "B" in com.split("\n", 1)[0]            # bN venceu
-        assert len(cru.encode()) > len(com.encode())   # o cru sai MAIOR
+        assert "B" in com.split("\n", 1)[0]  # bN venceu
+        assert len(cru.encode()) > len(com.encode())  # o cru sai MAIOR
 
     def test_com_spec_vencedor_o_id_sai_assim_mesmo(self):
         # o `:id` e' o unico lugar onde viaja QUAL spec inverter

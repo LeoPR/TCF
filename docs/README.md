@@ -3,13 +3,17 @@
 Documentação do **TCF (Tabular Compact Format)**, um formato tabular textual e lossless: o
 resultado comprimido continua sendo texto que você abre e lê.
 
-> **Estado 0.8 (`#TCF.8`, pré-1.0 ADR-0032)**: o core combina dois mecanismos de compressão,
+> **Formato 1.0 (`#TCF1`, ADR-0053)**: o core combina dois mecanismos de compressão,
 > **OBAT** (Online Bidirectional Affix Tokenizer) e **HCC** (Hierarchical Compositional
 > Coding), com fallback, dicionário, split estrutural, cabeçalho compacto e uma consulta
 > somente leitura (`view`). Código canônico em [`../src/tcf/`](../src/tcf/). Estado vivo:
 > [`../STATUS.md`](../STATUS.md).
 
 ## Comece aqui
+
+Para quem usa JSON, o [guia de conversão e limites](reference/json-equivalence.md)
+mostra como passar de registros a texto e voltar. Consulte também a
+[comparação entre JSON, TCF e quick](../experiments/results/format1/README.md).
 
 1. **[Tutorial: getting started](tutorials/getting-started.md)** ([pt-BR](tutorials/getting-started.pt-BR.md)).
    Cinco passos, do `pip install` até consultar sem descomprimir. É a porta de entrada.

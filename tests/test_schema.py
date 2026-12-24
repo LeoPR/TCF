@@ -35,6 +35,7 @@ def _ler_csv_multi(name: str) -> dict[str, list[str]]:
 # Dispatch por tipo
 # ---------------------------------------------------------------------------
 
+
 class TestBuildSchemaDispatch:
     def test_list_returns_single_col_schema(self):
         schema = build_schema(["a", "b", "c"])
@@ -59,6 +60,7 @@ class TestBuildSchemaDispatch:
 # ColumnSchema populado corretamente
 # ---------------------------------------------------------------------------
 
+
 class TestColumnSchema:
     def test_simple_column_features(self):
         schema = build_schema(["abc", "abcd", "abcde"])
@@ -75,10 +77,15 @@ class TestColumnSchema:
         assert col.is_numeric is True
 
     def test_cadence_detected_dates(self):
-        schema = build_schema([
-            "2026-01-01", "2026-01-02", "2026-01-03",
-            "2026-01-04", "2026-01-05",
-        ])
+        schema = build_schema(
+            [
+                "2026-01-01",
+                "2026-01-02",
+                "2026-01-03",
+                "2026-01-04",
+                "2026-01-05",
+            ]
+        )
         col = schema.columns["val"]
         # Datas com cadencia uniforme -> regra 1 detect_cadence
         assert col.cadence_detected is True
@@ -117,6 +124,7 @@ class TestColumnSchema:
 # TableSchema multi-col
 # ---------------------------------------------------------------------------
 
+
 class TestTableSchemaMulti:
     def test_multi_n_rows_consistent(self):
         schema = build_schema({"a": ["1", "2", "3"], "b": ["x", "y", "z"]})
@@ -143,6 +151,7 @@ class TestTableSchemaMulti:
 # TableSchema single-col
 # ---------------------------------------------------------------------------
 
+
 class TestTableSchemaSingle:
     def test_single_no_header(self):
         schema = build_schema(["a", "b"])
@@ -158,15 +167,19 @@ class TestTableSchemaSingle:
 # D17a real dataset
 # ---------------------------------------------------------------------------
 
+
 class TestD17aSchema:
     def test_d17a_basic_shape(self):
         cols = _ler_csv_multi("D17a-multi-column-mixed")
         schema = build_schema(cols)
         assert schema.n_rows == 13
         assert schema.n_cols == 4
-        assert schema.total_bytes == 300  # D17a 0.7 (V2-B: era 307; ADR-0024/0025)
+        assert schema.total_bytes == 299
         assert set(schema.columns.keys()) == {
-            "timestamp", "id", "email", "categoria",
+            "timestamp",
+            "id",
+            "email",
+            "categoria",
         }
 
     def test_d17a_timestamp_cadence(self):
@@ -193,6 +206,7 @@ class TestD17aSchema:
 # Serializacao
 # ---------------------------------------------------------------------------
 
+
 class TestSerialization:
     def test_to_dict_serializable(self):
         schema = build_schema({"x": ["1", "2"]})
@@ -213,13 +227,14 @@ class TestSerialization:
         schema = build_schema(cols)
         s = schema.to_json()
         parsed = json.loads(s)
-        assert parsed["total_bytes"] == 300  # D17a 0.7 (V2-B: era 307; ADR-0024/0025)
+        assert parsed["total_bytes"] == 299
         assert len(parsed["columns"]) == 4
 
 
 # ---------------------------------------------------------------------------
 # Determinismo
 # ---------------------------------------------------------------------------
+
 
 class TestDeterminism:
     def test_same_input_same_schema(self):

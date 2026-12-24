@@ -38,7 +38,7 @@ API publica:
     original = decode_value(SPEC_CPF, encoded)
 
     # Em coluna (via tcf.encode com nature param). O header e' SELF-DESCRIBING
-    # (#TCF.8 :cpf, ADR-0027): o decode resolve sozinho pelo registry — passar
+    # (#TCF1 :cpf, ADR-0027): o decode resolve sozinho pelo registry — passar
     # nature= no decode e' redundante (header vence; sem dupla aplicacao).
     from tcf import encode, decode
     text = encode(cpfs_list, schema=SPEC_CPF)
@@ -66,7 +66,7 @@ from tcf.natures.templated_padded import (
     SPEC_IP,
 )
 
-# --- Self-describing nature (ADR-0027, #TCF.8): resolucao CORE-ONLY ---
+# --- Self-describing nature (ADR-0027, #TCF1): resolucao CORE-ONLY ---
 # Vocabulario FECHADO, em DOIS planos (ADR-0041): `name` legivel e' o plano do
 # CODIGO (API/telemetria/erros — NUNCA viaja); `wire_id` curto e' o plano do
 # DADO (o `:id` do header). O decode resolve pelo dict FIXO keyed por wire_id —
@@ -139,7 +139,7 @@ def _valida_emissao(spec, *, where: str = "nature=") -> None:
         )
 
 
-SPEC_REGISTRY: dict = {}   # name -> spec     (plano do CODIGO: lookup da API)
+SPEC_REGISTRY: dict = {}  # name -> spec     (plano do CODIGO: lookup da API)
 _WIRE_REGISTRY: dict = {}  # wire_id -> spec  (plano do DADO: resolucao do header)
 
 
@@ -164,7 +164,7 @@ del _spec
 
 
 def _resolve_nature_id(nature_id: str):
-    """Resolve a STRING de um nature-id (o `:id` do header #TCF.8) -> spec, ou
+    """Resolve a STRING de um nature-id (o `:id` do header #TCF1) -> spec, ou
     None se desconhecido. Compara contra o WIRE_ID vigente, ESTRITO (ADR-0041
     decisao 3): id historico (`data-iso`) NAO resolve — wire antigo le-se
     out-of-band, coerente com ADR-0024 (o passado se le pelo git). A funcao
@@ -177,6 +177,7 @@ def _resolve_nature_id(nature_id: str):
 # ---------------------------------------------------------------------------
 # `schema=` — o parametro UNICO de spec da API publica (decisao owner)
 # ---------------------------------------------------------------------------
+
 
 def _resolve_schema_valor(v, *, where: str):
     """Um VALOR do schema -> spec. String resolve por NAME no SPEC_REGISTRY (o
@@ -218,8 +219,10 @@ def resolve_schema(schema, *, where: str):
                           onde a ordem das colunas existe); valor = str/spec/None
     A resolucao POSICAO->NOME nao acontece aqui: ela precisa do dado (encode)
     ou do meta (decode), entao vive em cada porta."""
-    if isinstance(schema, str) or hasattr(schema, "wire_id") or (
-        hasattr(schema, "encode_value") or hasattr(schema, "name")
+    if (
+        isinstance(schema, str)
+        or hasattr(schema, "wire_id")
+        or (hasattr(schema, "encode_value") or hasattr(schema, "name"))
     ):
         # a 3a clausula: objeto que PARECE spec sem `wire_id` — deixa o
         # _resolve_schema_valor recusar ENSINANDO (ADR-0041), nao com o

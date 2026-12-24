@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from tcf import decode, encode, view
+from scripts.bench_perf.shaped_cases import SCENARIOS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from shaper import ShapeRequest, Shaper  # noqa: E402
@@ -18,24 +19,6 @@ from _paths import interim_db  # noqa: E402
 def _canonical(rows):
     # Keep the distinction between integers, floats, booleans, nulls and strings.
     return json.dumps(rows, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-
-
-SCENARIOS = [
-    ("adult-census", "adult", 100, 219, "random", "class", "education"),
-    (
-        "ibge-municipios",
-        "municipios",
-        1000,
-        53,
-        "sorted:uf_sigla",
-        "uf_sigla",
-        "regiao_nome",
-    ),
-    ("wine-quality", "wine", 20, 301, "natural", "variant", "quality"),
-    ("beijing-pm25", "beijing_pm25", 365, 918, "random", "cbwd", "pm2.5"),
-    ("online-retail", "online_retail", 250, 317, "random", "Country", "Quantity"),
-    ("tpch-sf001", "orders", 200, 629, "random", "o_orderstatus", "o_orderpriority"),
-]
 
 
 @pytest.mark.requires_data

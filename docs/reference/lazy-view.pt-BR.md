@@ -13,10 +13,10 @@ outro objeto com os mesmos métodos, então os filtros encadeiam.
 
 ## O que ela lê
 
-`#TCF.8M` (multi-coluna), `#TCF.8R` (registros: a `list[dict]` retangular e plana, que desde o
+`#TCF1M` (multi-coluna), `#TCF1R` (registros: a `list[dict]` retangular e plana, que desde o
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) é um wire multi com o
-discriminador trocado), `#TCF.8H` quando é tabela retangular, e a rota de coluna única em
-todas as suas formas (`#TCF.8`, `#TCF.8n`, `#TCF.8b`, `#TCF.8bB`, `#TCF.8 :spec`, e as
+discriminador trocado), `#TCF1H` quando é tabela retangular, e a rota de coluna única em
+todas as suas formas (`#TCF1`, `#TCF1n`, `#TCF1b`, `#TCF1bB`, `#TCF1 :spec`, e as
 densas `B`/`C`), mais o wire **órfão** sem magic (`stamp=False`), lido como o `decode` o lê.
 Na coluna única o nome é `"0"`, como em qualquer coluna anônima
 ([ADR-0029](../adr/0029-version-format-identification-semi-implicit.md)). Wires escritos por
@@ -45,7 +45,7 @@ blob = encode(tabela)         # 70 bytes
 Esse blob, linha a linha:
 
 ```
-#TCF.8M!b=uf,aN=valor,11B=ativo   header: nome, modo e tamanho por coluna.
+#TCF1M!b=uf,aN=valor,11B=ativo   header: nome, modo e tamanho por coluna.
                                   `N` e `B` são as tags de tipo, um byte cada.
 SP                                corpo de `uf`: modo raw, uma linha por valor
 SP
@@ -122,7 +122,7 @@ v.where("uf", None)                              # None casa nulo
 O `where` devolve um objeto com os mesmos métodos de consulta, restrito às linhas que
 casaram. Você pode contar, agregar, agrupar, projetar ou filtrar de novo sobre ele.
 
-**A superfície do recorte é a da view, com uma exceção.** Desde a 0.8.4 ele também
+**A superfície do recorte é a da view, com uma exceção.** Ele também
 responde `columns`, `nrows`, `agg_by`, `strict()` e a telemetria inteira (`total_bytes`,
 `column_bytes`, `materialized_bytes`, `report()`), que antes só existiam na view de origem.
 A telemetria é o caso que mais importa aqui, porque o filtro **é** a consulta, e o que se
@@ -238,7 +238,7 @@ v.where("valor", 30).count()     # 1   int, porque a coluna é `N`
 v.where("ativo", True).count()   # 3   bool, porque a coluna é `B`
 ```
 
-Uma coluna tipada **não** tira a tabela do `.8M`: o tipo custa a tag de 1 byte no header.
+Uma coluna tipada **não** tira a tabela do `#TCF1M`: o tipo custa a tag de 1 byte no header.
 
 ### Soft por padrão, strict quando você quiser
 
@@ -281,7 +281,7 @@ truthiness vale para texto e não vale para número.
 
 ### A coluna de UNIÃO, e os quatro modos de perguntar
 
-Numa coluna que mistura bool e string (`#TCF.8bB`, [ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md))
+Numa coluna que mistura bool e string (`#TCF1bB`, [ADR-0039](../adr/0039-lazytype-bool-cabeca-congelada-extras.md))
 a string **não** é a grafia de um bool: ela é um valor da coluna, tão legítimo quanto o
 booleano ao lado. Por isso o cast acima não se aplica ali, e um valor `str` no filtro é
 comparado como está, no soft e no strict.
@@ -303,7 +303,7 @@ levanta, porque `int` ainda é convertido.
 
 > Até 2026-08-29 o filtro por string nessa coluna devolvia a linha do **booleano**, e os
 > extras ficavam inalcançáveis embora `distinct` e `select` os mostrassem. A `view` lia só
-> o `b` do índice 6 do header e ignorava o `B` do índice 7, que é o marcador da união.
+> o `b` do índice 5 do header e ignorava o `B` do índice 6, que é o marcador da união.
 
 ## O que ela não faz
 
@@ -314,10 +314,10 @@ dentro de uma coluna o predicado expressa OR:
 
 Não lê o que não é tabela. Aninhado, ragged e campo opcional fazem a view recusar com uma
 mensagem que manda usar `decode()`; um `dict` de colunas de comprimentos diferentes
-(`#TCF.8H#O`) é recusado na abertura pela mesma frase. Nulo **não** é ausência:
-`encode([{"a": 1}, {"a": None}])` produz um blob (`#TCF.8R5N=a...`) que a view lê como
+(`#TCF1H#O`) é recusado na abertura pela mesma frase. Nulo **não** é ausência:
+`encode([{"a": 1}, {"a": None}])` produz um blob (`#TCF1R5N=a...`) que a view lê como
 tabela, e `select`, `where("a", None)` e `group_count` respondem o mesmo que a tabela
-equivalente em `.8M`, porque desde o
+equivalente em `#TCF1M`, porque desde o
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) é por ali que ele passa.
 Wire sem magic (`stamp=False`) também é lido, espelhando o `decode`: uma coluna `"0"` de
 strings.

@@ -9,10 +9,8 @@
 ## Por que este doc existe
 
 Um port para C/Rust precisa reproduzir **byte-por-byte** o output do encode
-(GATE byte-canonical **vigente**: D1-D9=**1545**B, D17a=**300**B, real-world=**89430**B,
-pinados em `tests/test_core_rt.py`, `tests/test_regression_v1_baseline.py`,
-`tests/test_multi_col_rt.py` e `tests/test_real_world_snapshots.py`; **os testes são a
-régua**, não este texto).
+conforme [regressão sintética](../../tests/test_regression_v1_baseline.py)
+e [amostras de referência](../../tests/test_real_world_snapshots.py).
 
 determinísticas). Tudo que é Python-only (paralelismo, trace de debug, lazy view)
 fica de fora sem afetar bytes. Este doc separa os dois e define cada estrutura
@@ -144,8 +142,8 @@ O `~` é **operador composicional**, não par open/close; ver
 ## Multi-coluna e modos V2 (camada acima do single-col)
 
 `multi/core.py` orquestra N colunas. Header textual:
-`#TCF.8M` + meta INLINE na mesma linha, `<size>=<nome>` por coluna, **size em HEX**
-e a última coluna sem size (ex.: `#TCF.8M!3=id,!nome`). Cada coluna escolhe um **modo**
+`#TCF1M` + meta INLINE na mesma linha, `<size>=<nome>` por coluna, **size em HEX**
+e a última coluna sem size (ex.: `#TCF1M!3=id,!nome`). Cada coluna escolhe um **modo**
 (decisão por-coluna, byte-driven):
 
 - (sem prefixo): pipeline HCC normal acima.

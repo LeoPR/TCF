@@ -11,6 +11,7 @@ CALADO. Corrupcao silenciosa > crash na escala de gravidade do projeto.
 Contrato: wire produzido pelo encoder NUNCA cai nestes ramos (garantia do owner). Sao todos
 caminho-de-erro => BYTE-NEUTRO por construcao (baselines D1-D9/D17a/real-world intactos).
 """
+
 import pytest
 
 from tcf import encode, decode
@@ -19,15 +20,18 @@ from tcf import encode, decode
 class TestCorpoMalformadoFailLoud:
     """Todo corpo nao-canonico levanta ValueError com mensagem acionavel — nunca crash cru."""
 
-    @pytest.mark.parametrize("wire,trecho", [
-        ("9rue\n",           "fragmento inexistente"),   # o achado original do lab 1832
-        ("ab\n1~9\n",        "fragmento inexistente"),   # pendente dentro de composicao
-        ("ab\ncd\n0..9\n",   "fragmento inexistente"),   # range estourando a faixa
-        ("ab\n^7\n",         "fora de faixa"),           # ref de linha alta
-        ("ab\n^x\n",         "referencia de linha invalida"),
-        ("ab\n*|cd\n",       "contador RLE invalido"),
-        ("ab\n*x|cd\n",      "contador RLE invalido"),
-    ])
+    @pytest.mark.parametrize(
+        "wire,trecho",
+        [
+            ("9rue\n", "fragmento inexistente"),  # o achado original do lab 1832
+            ("ab\n1~9\n", "fragmento inexistente"),  # pendente dentro de composicao
+            ("ab\ncd\n0..9\n", "fragmento inexistente"),  # range estourando a faixa
+            ("ab\n^7\n", "fora de faixa"),  # ref de linha alta
+            ("ab\n^x\n", "referencia de linha invalida"),
+            ("ab\n*|cd\n", "contador RLE invalido"),
+            ("ab\n*x|cd\n", "contador RLE invalido"),
+        ],
+    )
     def test_fail_loud_com_mensagem(self, wire, trecho):
         with pytest.raises(ValueError, match=trecho):
             decode(wire)
@@ -36,8 +40,8 @@ class TestCorpoMalformadoFailLoud:
         """REGRESSAO da corrupcao silenciosa: `^0` devolvia `nos_decl[-1]` (o ULTIMO no'
         declarado), calado. Desde a pre-alocacao (slot 0 = null) `^0` tem significado
         proprio — o que NAO pode voltar e' ele resolver pra um no' de DADO."""
-        assert decode("ab\ncd\n^0\n") == ["ab", "cd", None]      # nao 'cd'
-        assert decode("ab\ncd\n0\n") == ["ab", "cd", None]       # grafia otimizada
+        assert decode("ab\ncd\n^0\n") == ["ab", "cd", None]  # nao 'cd'
+        assert decode("ab\ncd\n0\n") == ["ab", "cd", None]  # grafia otimizada
 
     def test_ref_negativa_ainda_fail_loud(self):
         """A faixa agora comeca em 0, mas negativo segue fora dela (indice negativo do
@@ -48,7 +52,7 @@ class TestCorpoMalformadoFailLoud:
     def test_propaga_pelo_ramo_tipado(self):
         """A tag `b` nao mascara nem re-embrulha: o fail-loud do core atravessa."""
         with pytest.raises(ValueError, match="fragmento inexistente"):
-            decode("#TCF.8b\n9rue\n")
+            decode("#TCF1b\n9rue\n")
 
 
 class TestLoopInfinito:
@@ -61,12 +65,15 @@ class TestLoopInfinito:
     Guard de PROGRESSO (generico): iteracao que nao consome 1 char => fail-loud.
     """
 
-    @pytest.mark.parametrize("wire", [
-        "ab\n*~2\n",        # o caso exato que travou o lab
-        "ab\n~x\n",         # '~' na posicao 0 do segmento
-        "ab\n*~\n",
-        "#TCF.8b\n*~2\n",   # atraves do ramo tipado
-    ])
+    @pytest.mark.parametrize(
+        "wire",
+        [
+            "ab\n*~2\n",  # o caso exato que travou o lab
+            "ab\n~x\n",  # '~' na posicao 0 do segmento
+            "ab\n*~\n",
+            "#TCF1b\n*~2\n",  # atraves do ramo tipado
+        ],
+    )
     def test_nao_trava_e_fail_loud(self, wire):
         with pytest.raises(ValueError, match="caractere inesperado"):
             decode(wire)
@@ -75,20 +82,25 @@ class TestLoopInfinito:
         """O guard nao pode matar o '~' VALIDO (separador de composicao, sempre apos digito)."""
         dados = [f"pedido-2026-{i:04d}" for i in range(30)]
         wire = encode(dados)
-        assert "~" in wire                    # confirma que este wire exercita composicao
+        assert "~" in wire  # confirma que este wire exercita composicao
         assert decode(wire) == dados
 
 
 class TestByteNeutro:
     """O weld e' caminho-de-erro: wire VALIDO decoda identico e o encode nao muda 1 byte."""
 
-    @pytest.mark.parametrize("dados", [
-        ["ab", "cd", "ab"],                       # exercita ref de linha '^N'
-        ["x"] * 40,                               # exercita RLE '*N|'
-        ["pre" + s for s in ("aa", "bb", "cc")],  # exercita fragmento/composicao
-        [f"item-{i:03d}" for i in range(60)],
-        [""], ["", ""], ["a"],
-    ])
+    @pytest.mark.parametrize(
+        "dados",
+        [
+            ["ab", "cd", "ab"],  # exercita ref de linha '^N'
+            ["x"] * 40,  # exercita RLE '*N|'
+            ["pre" + s for s in ("aa", "bb", "cc")],  # exercita fragmento/composicao
+            [f"item-{i:03d}" for i in range(60)],
+            [""],
+            ["", ""],
+            ["a"],
+        ],
+    )
     def test_roundtrip_intacto(self, dados):
         assert decode(encode(dados)) == dados
 
@@ -106,15 +118,27 @@ class TestContadorRLEForaDoCanonico:
     encoder so' emite N >= 2 em digitos ASCII (runs iniciam em 2), entao todo o
     espaco rejeitado aqui e' INEMITIVEL — byte-neutro por construcao."""
 
-    @pytest.mark.parametrize("wire,trecho", [
-        ("ab\n*0|cd\n",    "fora do canonico"),      # linha declarada 0x: sumia calada
-        ("ab\n*1|cd\n",    "fora do canonico"),      # N=1 inemitivel (encoder usa linha nua)
-        ("ab\n*-3|cd\n",   "fora do canonico"),      # negativo: 0 copias E burlava o teto
-        ("ab\n*+4|cd\n",   "fora do canonico"),      # sinal: int() cru aceitava
-        ("ab\n*\u0664|cd\n", "contador RLE"),        # digito unicode (int() aceita; grafia nao)
-        ("ab\n*0+1|5\n",   "contador RLE invalido"), # seq-RLE: emitia 1 linha fantasma (template)
-        ("ab\n*1+1|5\n",   "contador RLE invalido"), # seq-RLE N=1 idem
-    ])
+    @pytest.mark.parametrize(
+        "wire,trecho",
+        [
+            ("ab\n*0|cd\n", "fora do canonico"),  # linha declarada 0x: sumia calada
+            (
+                "ab\n*1|cd\n",
+                "fora do canonico",
+            ),  # N=1 inemitivel (encoder usa linha nua)
+            ("ab\n*-3|cd\n", "fora do canonico"),  # negativo: 0 copias E burlava o teto
+            ("ab\n*+4|cd\n", "fora do canonico"),  # sinal: int() cru aceitava
+            (
+                "ab\n*\u0664|cd\n",
+                "contador RLE",
+            ),  # digito unicode (int() aceita; grafia nao)
+            (
+                "ab\n*0+1|5\n",
+                "contador RLE invalido",
+            ),  # seq-RLE: emitia 1 linha fantasma (template)
+            ("ab\n*1+1|5\n", "contador RLE invalido"),  # seq-RLE N=1 idem
+        ],
+    )
     def test_contador_rejeitado(self, wire, trecho):
         with pytest.raises(ValueError, match=trecho):
             decode(wire)
@@ -131,7 +155,7 @@ class TestWireConcatenadoFailLoud:
     dois wires validos corrompia CALADO — as refs do segundo resolviam na tabela
     acumulada do primeiro (129/288 valores errados, 0 excecoes). A gramatica do
     corpo agora rejeita linha-header. Falso-positivo zero em corpo tcf:
-    `_escape_lit` escapa runs de digito em literal, entao VALOR '#TCF.8...'
+    `_escape_lit` escapa runs de digito em literal, entao VALOR '#TCF1...'
     nunca aparece bare (corpo raw e' verbatim e nao passa por este parser —
     limite documentado)."""
 
@@ -151,10 +175,10 @@ class TestWireConcatenadoFailLoud:
         """A regra e' da GRAMATICA do corpo, nao da rota: qualquer '#TCF.<digito>'
         em linha de corpo tcf e' juncao, nunca dado (dado legitimo sai escapado)."""
         with pytest.raises(ValueError, match="concatenad"):
-            decode("ab\ncd\n#TCF.8M@17\nef\n")
+            decode("ab\ncd\n#TCF1M@17\nef\n")
 
     def test_valor_que_imita_header_roundtrip(self):
-        """CONTRA-PROVA do falso-positivo: valor literal '#TCF.8...' viaja escapado
+        """CONTRA-PROVA do falso-positivo: valor literal '#TCF1...' viaja escapado
         e o RT segue inteiro apos o guard."""
-        vals = ["#TCF.8Mpedido", "comum", "#TCF.8Mpedido", "#TCF.9zz"]
+        vals = ["#TCF1Mpedido", "comum", "#TCF1Mpedido", "#TCF.9zz"]
         assert decode(encode(vals)) == vals

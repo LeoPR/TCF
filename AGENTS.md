@@ -31,52 +31,28 @@ Vale para **código, documentação e índices**, sem exceção:
 - **Ponteiro ≠ narrativa**: citar `ADR-NNNN` como autoridade vigente fica; contar a
   novela de como se chegou lá, não.
 
-**Limpeza pré-1.0.** Manter o que explica, executa ou verifica um contrato vigente,
+**Limpeza.** Manter o que explica, executa ou verifica um contrato vigente,
 uma decisão ou uma hipótese aberta. Para cada candidato à remoção, conferir consumidores,
 testes, links e proveniência. Consolidar duplicatas na fonte responsável. Excluir da árvore
 o material versionado superado e corrigir os ponteiros vivos. O histórico fica no Git.
 Para localizar um caminho removido, usar `git log --all -- caminho`.
 
 Preservar ADRs aceitos, `CHANGELOG.md`, labs fechados, evidência de resultados publicados
-e dados locais fora do Git. Para o prazo do formato em disco, ver **I8**.
+e dados locais fora do Git. Para o contrato do formato em disco, ver **I8**.
 
 > Strata §3: o traço é *append-only*; a **superfície decai ativamente**. Aplicar
 > *append-only* à superfície é o erro que faz a leitura apodrecer sob o peso do que já não
 > vale. Apagar da superfície com autorização **não** é edição furtiva: o commit é o
 > tombstone.
 
-### I8 A era do wire tem prazo escrito: janela N-1, e o registro tem 2 linhas
+### I8 Assinatura do formato e versão do processador são independentes
 
-Corolário do I1 aplicado ao **formato**, com mecanismo. A era do wire vive em
-[`src/tcf/wire.py`](src/tcf/wire.py), e só ali: no máximo **duas** eras, a vigente e a
-anterior com **data de sunset escrita no commit que promoveu a sucessora**.
-
-**Esquecer tem três níveis, e eles não acontecem juntos:**
-
-| nível | quando | o quê |
-|---|---|---|
-| parar de **servir** | no dia da virada, janela zero | emissão e decode da era anterior saem do `src`, com fail-loud nomeando o caminho de volta |
-| parar de **citar** | na data de sunset | a superfície deixa de nomear a era. É este nível que dá velocidade de busca |
-| apagar do **disco** | na data de sunset | só o regenerável: fixtures, blobs de lab, snapshots |
-
-**A janela não custa código legado vivo.** O comparativo migratório entre duas eras roda com
-a era anterior instalada do PyPI (`pip install tcf-format==0.N.*`) ou pela tag do git, em
-ambiente à parte. É por isso que "parar de servir" não é perder o dado, e é o que torna o
-esquecimento barato.
-
-**Dois eixos.** A era do WIRE é o contrato on-disk; a versão do PACOTE é o que o PyPI guarda
-para sempre, e é ela o leitor da era morta (a separação que o Apache Arrow faz entre Format
-Version e Library Version). O minor do pacote acompanha o formato (ADR-0028).
-
-O que sustenta, sem depender de alguém lembrar:
-[`test_wire_eras.py`](tests/test_wire_eras.py) (limite de duas eras, e a catraca que impede
-a grafia solta de crescer) e
-[`test_superficie_sem_versao_morta.py`](tests/test_superficie_sem_versao_morta.py) (a janela,
-com o relógio no commit do `HEAD` para a história não ficar vermelha retroativamente).
-
-> Precedente: a regra número 1 do Kubernetes é *a versão antiga não se edita, ela para de ser
-> servida*. Esta invariante é **pré-1.0** e morre no 1.0, quando a base instalada deixar de
-> ser desprezível.
+A assinatura vive em [wire.py](src/tcf/wire.py). Ela identifica o contrato
+necessário para interpretar o arquivo. O pacote tem versão própria em
+[pyproject.toml](pyproject.toml). Acelerar ou reorganizar a busca preservando
+a gramática mantém a assinatura. Mudanças de interpretação exigem decisão
+explícita, testes de leitura e política de migração. Ver [ADR-0053](docs/adr/0053-assinatura-publica.md)
+e [testes do formato](tests/test_wire.py).
 
 ### I2 ⟳ Lab sem evidência em disco é lab NÃO FEITO
 
@@ -118,14 +94,14 @@ Strata): mudança pequena não exige.
 
 ## 1. O projeto em 1 parágrafo
 
-**TCF** (Tabular Compact Format): formato **`#TCF.8` default** (ADR-0032; pacote
+**TCF** (Tabular Compact Format): formato **`#TCF1`** (ADR-0053; pacote
 `tcf-format` no PyPI, versão em [`pyproject.toml`](pyproject.toml)). Compressão de strings tabulares, **textual e inspecionável** (não compete com
 gzip/brotli/zstd). Pipeline canonical delta-aware (M10 baseline, ADR-0011):
 
 - **Pré-pass**: `analyze_column` (features) + `detect_cadence` (ADR-0008) + `detect_min_len` (ADR-0010)
 - **OBAT** (Online Bidirectional Affix Tokenizer): `src/tcf/core/` + `obat_shape.py`
 - **HCC** (Hierarchical Compositional Coding M8.A + seq-RLE): `src/tcf/composicional/`
-- **Hierárquico** `#TCF.8H`: `src/tcf/hierarchical.py` (shredding L2/L3, reusa o L1)
+- **Hierárquico** `#TCF1H`: `src/tcf/hierarchical.py` (shredding L2/L3, reusa o L1)
 
 API: `from tcf import encode, decode`.
 
@@ -176,7 +152,7 @@ afirmações**; o **caderno de trabalho** fica reservado.
 |---|---|
 | `src/` · `tests/` · `docs/` (incl. ADRs) · `datasets/` · `scripts/` · `tickets/` | `experiments/lab/dirty/`: labs, **notas de direção**, **diários de sessão** |
 | `experiments/lab/clean/`: experimentos publicáveis | `experiments/lab/archive/` |
-| `experiments/results/evidencia-0.8/`: as medições do release | `.claude/` |
+| `experiments/results/`: medições publicadas | `.claude/` |
 | `experiments/lab/framework/`: harness dos clean | |
 
 O Git publica três notas de referência de `dirty/notas/2026-05/` pelas exceções
@@ -272,7 +248,7 @@ Mapa de estratégias: [`docs/theory/strategies/INDEX.md`](docs/theory/strategies
 | linguagem do relatório | "aponta para", "o teto é", "vale investigar" | "não quebrou", "ainda melhora em X", "o pin segurou" |
 
 O ciclo **dirty ↔ clean vai e volta**; o último estágio é **soldar de fato** e testar com
-mais dados se for o caso. No foco atual (ajustar o `.8`), o clean é um misto de *soldar* e
+mais dados se for o caso. Na verificação do formato, o clean é um misto de *soldar* e
 *testar que nada regrediu*. Um clean que só repete o dirty com mais casos não cumpriu o
 papel: ele carrega o candidato de weld **e** o gate de regressão.
 
@@ -321,30 +297,9 @@ Detalhe canônico + gabarito: `experiments/lab/dirty/notas/2026-07/dirty-lab-con
 
 ### Formato TCF (wire)
 
-- Magic `#TCF.<minor>`: **`#TCF.8` = default** (ADR-0032). `.6`/`.7` = legado cortado
-  de `src/tcf` (git-as-compat). Major 0 omite o "0".
-- **Discriminador de 1 char** após `#TCF.8` (ADR-0029/0031/0033/0036/0037/0039/0049), **10
-  valores**: `\n` = version-stamp · `M` = multi-col (meta inline) · `R` = **registros**
-  (ADR-0049: corpo e meta do `.8M`, e o `R` só registra que a entrada veio como `list[dict]`
-  retangular, para o `decode` remontar) · `H` = hierárquico (**soldado**, ADR-0033; não é mais
-  reservado) · espaço = single+spec · `b`/`n`/`s` = single-col **tipado** (bool / número /
-  string-explícita) · `B`/`C` = **bN de domínio** (ADR-0036: `B` domínio-primeiro, `C`
-  domínio-por-último). Fora desses 10 → **fail-loud**.
-  - **Assimetria emite × decoda**: `s` e `C` **decodam mas o encoder nunca os emite** (o `s` perde
-    pra forma implícita sem tag; o `C` é ~1 B menor mas não streama, então só o `B` sai por default
-    (ADR-0036)). Os outros 8 são emitidos.
-  - Sob a tag `b`, o **índice 7** carrega o modo: `b1` denso (bool sem null) · `b2` ternário
-    (bool com null, ADR-0037) · `bB` lazytype (união `{bool, str, None}`, ADR-0039) · **`b` puro**
-    (sem char no índice 7) quando o denso perde o `min()`.
-- **O carimbo `#TCF.8` é DEFAULT em 100% dos casos** no single-col (ADR-0034, 2026-07-24). O
-  **órfão (body-only, 0 B de header) é ESCAPE explícito** via `stamp=False`, **não** é o default.
-  Verificável: `encode(["abc","abcd"])` → `'#TCF.8\nabc\n1d\n'` (14 B) ·
-  `encode(["abc","abcd"], stamp=False)` → `'abc\n1d\n'` (7 B).
-- Multi-col `#TCF.8M<meta>`: byte-sizes em **HEX**, nomes com separador escapados com `\`,
-  coluna `[!@%]<size>[=<nome>][:id]`, última sem size.
-- Hierárquico `#TCF.8H<meta>`: shredding em colunas; folha escalar aceita nature via `:id`.
-- **LF only, UTF-8.** Compat pré-1.0: versão antiga é ponto de comparação no git, não
-  produção. No 1.0 o passado morre no git (sem `if .7`/`if .6`).
+A primeira assinatura pública é `#TCF1`. Obter assinaturas e posições de
+`src/tcf/wire.py`. LF, UTF-8. A [especificação](docs/algorithms/TCF-format.pt-BR.md)
+define os discriminadores e as exceções, incluindo `stamp=False`.
 
 ### Status markers (hipóteses)
 
@@ -409,4 +364,4 @@ O ticket é **dispositivo**; checkpoint e memória são ponteiros **probatórios
 dataset de design (realista) de dataset de stress (artificial).
 
 Doc-mãe cross-projeto (fora deste repo): `Methodologies/README.md`, com o Strata em
-`Methodologies/recipe/knowledge-architecture.md`.
+`Methodologies/recipe/knowledge-architecture.pt-BR.md`.

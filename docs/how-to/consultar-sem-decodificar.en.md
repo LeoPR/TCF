@@ -38,7 +38,7 @@ v.where("uf", "SP").sum("valor")       # 180.0, touching only uf and valor
 
 The same table written as a **list of records** opens the same way. Since
 [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) *(Portuguese)* a flat
-rectangular `list[dict]` comes out as `#TCF.8R`, the multi wire with the discriminator
+rectangular `list[dict]` comes out as `#TCF1R`, the multi wire with the discriminator
 swapped, so everything on this page holds over it without changing a line:
 
 ```python
@@ -202,7 +202,7 @@ v.where("plano", "A").group_count("uf")         # {'SP': 1, 'RJ': 1, 'MG': 1}
 ### Grouping over a contiguous layout? (`agg_by`, `group_ranges`)
 
 **Cost: the same as the `group_*` family.** These are the two **experimental** calls on the
-surface, and the one trap in 0.8.4 that returns an exception in production lives here.
+surface, and the one trap that returns an exception in production lives here.
 
 `agg_by` is the group-by that uses the ranges when the groups are contiguous and falls to the
 order-free path when they are not. It **never raises over layout**, so you can call it without
@@ -242,12 +242,12 @@ v.select()                     # all of them, equivalent to decode()
 
 "Equivalent" means different things depending on the input's shape. On a records blob a bare
 `select()` is **literally** `decode()`: the same `list[dict]`, comparable with `==`. On a
-`.8M` the two are not equal, and should not be: there `decode()` returns the dict of columns
+`#TCF1M` the two are not equal, and should not be: there `decode()` returns the dict of columns
 that went in, and `select()` returns aligned rows.
 
 ```python
 rv.select() == decode(rb)      # True: records in, records out
-v.select() == decode(blob)     # False: the .8M comes back as a dict of columns
+v.select() == decode(blob)     # False: the #TCF1M comes back as a dict of columns
 ```
 
 ## The contract
@@ -270,7 +270,7 @@ extremes, and column pruning.
 | `group_*` from the structure, without materializing | cross the two columns' index streams without building any row value | prototype measured: 71.8% fewer bytes | direct `.9` optimization; preserve null/empty semantics |
 | `sum`/`min`/`max`/`avg` over a dictionary | aggregate the K uniques weighted by frequency | measured: 99.6% fewer bytes; `min`/`max` are exact by construction | direct `.9` candidate; filtered and typed cases still gate it |
 | answering "does any row match?" without building the index list | defer index construction inside the `where` result | not implemented | latent-result design; lab before API |
-| emit a filtered/projected child TCF | slice raw, dictionary and split bodies; fallback for core | `.8M` mechanism and differential oracle proven | `.9` API; [`T-CODE-VIEW-SUBTCF-RECORTE`](../../tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) |
+| emit a filtered/projected child TCF | slice raw, dictionary and split bodies; fallback for core | `#TCF1M` mechanism and differential oracle proven | `.9` API; [`T-CODE-VIEW-SUBTCF-RECORTE`](../../tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) |
 
 And what is **not** possible, for structural reasons rather than for lack of work:
 

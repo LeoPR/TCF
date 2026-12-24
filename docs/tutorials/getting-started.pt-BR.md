@@ -47,7 +47,7 @@ python -c "from tcf import encode, decode; print('TCF OK')"
 Vamos começar com três strings que compartilham prefixos comuns. Abra um terminal Python ou crie um arquivo `hello_tcf.py`:
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 data = ["abc", "abcd", "abcde"]
 text = encode(data)
@@ -69,15 +69,15 @@ Saída esperada:
 ```
 Dados originais: ['abc', 'abcd', 'abcde']
 Texto TCF:
-#TCF.8
+#TCF1
 abc
 1d
 1,2e
 
-Repr: '#TCF.8\nabc\n1d\n1,2e\n'
+Repr: '#TCF1\nabc\n1d\n1,2e\n'
 ```
 
-A primeira linha, `#TCF.8`, é o **carimbo de versão**. Ele é emitido por padrão desde a
+A primeira linha, `#TCF1`, é o **carimbo de versão**. Ele é emitido por padrão desde a
 [ADR-0034](../adr/0034-header-default-100-porcento-single-col.md), é o que permite a um decoder saber qual
 formato está lendo em vez de adivinhar.
 
@@ -129,7 +129,7 @@ TCF, começando por um dado que se repete, que é do que a compressão precisa:
 
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 emails = [
     "joao@gmail.com",
@@ -143,6 +143,7 @@ emails = [
 encoded = encode(emails)
 
 # Tamanho bruto
+assert decode(encoded) == emails
 raw_bytes = sum(len(e) + 1 for e in emails)
 tcf_bytes = len(encoded.encode('utf-8'))
 
@@ -156,9 +157,9 @@ Saída esperada:
 
 ```
 Raw (newline-delimited): 100 bytes
-TCF encoded:              71 bytes
-Taxa de compressão:       71.0%
-Economia:                 29 bytes (29.0%)
+TCF encoded:              70 bytes
+Taxa de compressão:       70.0%
+Economia:                 30 bytes (30.0%)
 ```
 
 Com dados que compartilham prefixos e sufixos comuns, TCF reduz o tamanho. As duas camadas (OBAT + HCC) detectam e exploram esses padrões automaticamente.
@@ -168,12 +169,13 @@ Com dados que compartilham prefixos e sufixos comuns, TCF reduz o tamanho. As du
 A mesma medição em três strings curtas sem nada em comum:
 
 ```python
-from tcf import encode
+from tcf import encode, decode
 
 data = ["abc", "abcd", "abcde"]
 text = encode(data)
 
 # Calcular tamanho bruto (newline-delimited)
+assert decode(text) == data
 raw_bytes = sum(len(s) + 1 for s in data)  # cada string + 1 newline
 tcf_bytes = len(text.encode('utf-8'))
 
@@ -187,13 +189,13 @@ Saída esperada:
 
 ```
 Raw (newline-delimited): 15 bytes
-TCF encoded:              19 bytes
-Taxa de compressão:       126.7%
-Economia:                 -4 bytes
+TCF encoded:              18 bytes
+Taxa de compressão:       120.0%
+Economia:                 -3 bytes
 ```
 
 **Aqui o TCF cresceu, e esse é o resultado honesto.** Em 15 bytes de entrada, o carimbo
-de versão de 7 bytes custa mais do que o core economiza. Compressão precisa de
+de versão de 6 bytes custa mais do que o core economiza. Compressão precisa de
 *repetição para explorar*, e três strings curtas não fornecem isso. Os emails acima, que de
 fato se repetem, são onde o sinal se inverte. Um formato que só mostrasse o caso favorável
 estaria fazendo propaganda, não documentação.
@@ -232,7 +234,7 @@ Tabela original:
 {'id': ['1', '2', '3'], 'name': ['Alice', 'Bob', 'Charlie']}
 
 Texto TCF:
-'#TCF.8M!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
+'#TCF1M!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
 
 Decodificado:
 {'id': ['1', '2', '3'], 'name': ['Alice', 'Bob', 'Charlie']}
@@ -242,7 +244,7 @@ Round-trip OK? True
 
 Observe a estrutura do texto TCF multi-coluna:
 
-- **Linha 1**: `#TCF.8M!5=id,!name`, a assinatura e o meta inline. `M` significa multi-coluna;
+- **Linha 1**: `#TCF1M!5=id,!name`, a assinatura e o meta inline. `M` significa multi-coluna;
     tamanhos estão em hexadecimal; `!` significa raw; a última coluna não leva tamanho e vai até o EOF.
 - **Bytes seguintes**: os corpos são concatenados byte a byte; o decoder fatia o primeiro pelo tamanho
     declarado e atribui o restante à última coluna. Detalhe: [TCF-format.md](../algorithms/TCF-format.md).
@@ -270,19 +272,19 @@ cols = encode({"id": ["1", "2", "3"], "name": ["Alice", "Bob", "Charlie"]})
 print("Texto TCF:    ", repr(wire))
 print("Decodificado: ", decode(wire))
 print("Round-trip OK?", decode(wire) == rows)
-print("Mesmo corpo?  ", wire[7:] == cols[7:], "| header:", cols[:7], "->", wire[:7])
+print("Mesmo corpo?  ", wire[len("#TCF1R"):] == cols[len("#TCF1R"):], "| header:", cols[:len("#TCF1R")], "->", wire[:len("#TCF1R")])
 ```
 
 Saída esperada:
 
 ```
-Texto TCF:     '#TCF.8R!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
+Texto TCF:     '#TCF1R!5=id,!name\n1\n2\n3Alice\nBob\nCharlie'
 Decodificado:  [{'id': '1', 'name': 'Alice'}, {'id': '2', 'name': 'Bob'}, {'id': '3', 'name': 'Charlie'}]
 Round-trip OK? True
-Mesmo corpo?   True | header: #TCF.8M -> #TCF.8R
+Mesmo corpo?   True | header: #TCF1M -> #TCF1R
 ```
 
-Duas coisas para ler aí. O header diz `#TCF.8R`, onde o `R` é de **registros**, e o `decode`
+Duas coisas para ler aí. O header diz `#TCF1R`, onde o `R` é de **registros**, e o `decode`
 devolve a lista de dicts, não o dict de colunas. E tudo depois do header é byte a byte o corpo da
 tabela acima: a única diferença no wire inteiro é o sétimo caractere, `M` para colunas e `R` para
 registros. A forma que você escreveu é metadado, não outro formato
@@ -290,7 +292,7 @@ registros. A forma que você escreveu é metadado, não outro formato
 
 A rota `R` pede uma tabela retangular e plana: as mesmas chaves em todo registro, e um escalar em
 cada célula. Registros ragged, aninhados, ou que carregam um array na célula vão para o
-`#TCF.8H`, a família hierárquica, e fazem round-trip lá do mesmo jeito. A peneira completa está
+`#TCF1H`, a família hierárquica, e fazem round-trip lá do mesmo jeito. A peneira completa está
 em [`api.md`](../reference/api.md).
 
 ## Passo 5: Consultar a tabela sem materializar tudo
@@ -333,16 +335,6 @@ Você cobriu os fundamentos:
 - **[Formato TCF](../algorithms/TCF-format.md)**: a especificação do formato, completa.
 - **[Algoritmos](../algorithms/)**: OBAT (Online Bidirectional Affix Tokenizer) e HCC (Hierarchical Compositional Coding).
 
-### Benchmarks e validação
+### Benchmarks
 
-TCF foi validado em múltiplos datasets:
-
-- **Sintético D1-D9**: 1545 bytes (51.8% ratio), round-trip 9/9.
-- **Real-world Adult+TPC-H**: 57 colunas, -33% weighted vs raw, -31% vs single-column naive.
-- **Benchmark vs csv/jsonl + gzip/brotli/zstd**: TCF vence 7/9 datasets.
-
-Ver [`README.md`](../../README.md) e [`docs/algorithms/`](../algorithms/) para detalhes.
-
----
-
-**Dúvidas?** Abra uma issue em [LeoPR/TCF](https://github.com/LeoPR/TCF/issues).
+[JSON, TCF, quick](../../experiments/results/format1/README.md)

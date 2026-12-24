@@ -10,9 +10,10 @@ tira endereco de ninguem — e evita que null consuma um endereco VIVO se fosse 
 como valor comum. Nada viaja no wire: a consistencia encode/decode vem da versao do formato.
 
 ESCOPO DESTE WELD: so' o DECODE (resolucao de referencia). O encode ainda nao emite `^0`/`0`
-— a rota flat exige `list[str]` (`_lista_flat`) e desvia coluna com `None` pro `.8H`. Abrir
+— a rota flat exige `list[str]` (`_lista_flat`) e desvia coluna com `None` pro `#TCF1H`. Abrir
 essa rota e' o proximo weld, e e' onde mora o ganho de bytes.
 """
+
 import pytest
 
 from tcf import decode, encode
@@ -60,10 +61,18 @@ class TestNaoRoubaEnderecoDeDado:
         for n in range(1, 6):
             assert decode(base + f"^{n}\n")[-1] == chr(ord("a") + n - 1) * 2
 
-    @pytest.mark.parametrize("dados", [
-        ["ab", "cd", "ab"], ["x"] * 40, [f"pedido-2026-{i:04d}" for i in range(30)],
-        ["", "a", ""], ["0"], ["0", "1"], ["a", "0"],
-    ])
+    @pytest.mark.parametrize(
+        "dados",
+        [
+            ["ab", "cd", "ab"],
+            ["x"] * 40,
+            [f"pedido-2026-{i:04d}" for i in range(30)],
+            ["", "a", ""],
+            ["0"],
+            ["0", "1"],
+            ["a", "0"],
+        ],
+    )
     def test_roundtrip_intacto(self, dados):
         assert decode(encode(dados)) == dados
 
@@ -72,21 +81,24 @@ class TestNaoRoubaEnderecoDeDado:
         Por isso o slot esta' livre (1179 colunas adversariais no lab 2026-07-24-2210)."""
         for col in (["0"], ["0", "0"], ["a", "0", "b"], ["0", "1", "10", "00"]):
             w = encode(col, stamp=False)
-            assert "\n0\n" not in "\n" + w         # nenhuma linha inteira igual a '0'
+            assert "\n0\n" not in "\n" + w  # nenhuma linha inteira igual a '0'
             assert decode(w) == col
 
 
 class TestEncodeEmiteNull:
     """Rota flat aberta p/ `str | None` — antes, 1 null expulsava a coluna
-    inteira pro envelope `.8H`."""
+    inteira pro envelope `#TCF1H`."""
 
-    @pytest.mark.parametrize("col,wire", [
-        ([None],                       "#TCF.8\n0\n"),
-        ([None, None],                 "#TCF.8\n*2|0\n"),          # RLE sobre o slot
-        (["a", None, "b"],             "#TCF.8\na\n0\nb\n"),
-        ([None, "a", None],            "#TCF.8\n0\na\n0\n"),       # endereco ESTAVEL
-        (["ok"] * 3 + [None] * 2,      "#TCF.8\n*3|ok\n*2|0\n"),
-    ])
+    @pytest.mark.parametrize(
+        "col,wire",
+        [
+            ([None], "#TCF1\n0\n"),
+            ([None, None], "#TCF1\n*2|0\n"),  # RLE sobre o slot
+            (["a", None, "b"], "#TCF1\na\n0\nb\n"),
+            ([None, "a", None], "#TCF1\n0\na\n0\n"),  # endereco ESTAVEL
+            (["ok"] * 3 + [None] * 2, "#TCF1\n*3|ok\n*2|0\n"),
+        ],
+    )
     def test_wire_exato(self, col, wire):
         assert encode(col) == wire
         assert decode(wire) == col
@@ -94,14 +106,14 @@ class TestEncodeEmiteNull:
     def test_exemplo_do_owner(self):
         col = [None, "", "true", "false", "oi", None, "null"]
         w = encode(col)
-        assert w == "#TCF.8\n0\n\ntrue\nfalse\noi\n0\nnull\n"
-        assert decode(w) == col          # as 4 vias sobrevivem: null/""/"null"/literais
+        assert w == "#TCF1\n0\n\ntrue\nfalse\noi\n0\nnull\n"
+        assert decode(w) == col  # as 4 vias sobrevivem: null/""/"null"/literais
 
     def test_todo_null_e_o_mesmo_endereco(self):
         """Nao ha' '1o null declara, demais referenciam' — o slot e' pre-alocado."""
         w = encode([None, "x", None, "y", None])
         assert w.count("\n0\n") + w.endswith("\n0\n") >= 2
-        assert "^" not in w              # nenhum null virou referencia a no' DECLARADO
+        assert "^" not in w  # nenhum null virou referencia a no' DECLARADO
 
     def test_null_nao_vira_string_vazia(self):
         """`_to_str` achatava None -> '' (perda SILENCIOSA de `null` != `""`)."""
@@ -111,44 +123,43 @@ class TestEncodeEmiteNull:
     def test_null_convive_com_qualquer_tag(self):
         """2026-07-25: a rota tipada foi generalizada e null passou a conviver com as tags.
         null nao pertence a um TIPO — e' a ausencia do valor, no slot 0."""
-        assert encode([1, None, 3]).startswith("#TCF.8n\n")    # numero + null -> tipado
+        assert encode([1, None, 3]).startswith("#TCF1n\n")  # numero + null -> tipado
         # bool + null -> tipado. Weld b2 (ADR-0037): o FLOOR escolhe o modo —
-        # CORE ('#TCF.8b\n') ou DENSO TERNARIO ('#TCF.8b2<n>'). Com a grafia slot default
-        #(ADR-0038) o core de n=2 EMPATA com o b2 (12 = 12) e o FLOOR fica no
+        # CORE ('#TCF1b\n') ou DENSO TERNARIO ('#TCF1b2<n>'). Com a grafia slot default
+        # (ADR-0038) o core de n=2 EMPATA com o b2 (12 = 12) e o FLOOR fica no
         # 1o candidato (core, mais inspecionavel). Nomes seguem decodaveis.
-        assert encode([True, None]) == "#TCF.8b\n\\2\n0\n"     # bool + null -> core em slots
+        assert (
+            encode([True, None]) == "#TCF1b\n\\2\n0\n"
+        )  # bool + null -> core em slots
         assert decode(encode([1, None, 3])) == [1, None, 3]
         assert decode(encode([True, None])) == [True, None]
 
     def test_multi_col_com_null_no_8m(self):
-        """A lacuna fechou: multi-col com null fica no `.8M`, usando o slot 0 do core."""
+        """A lacuna fechou: multi-col com null fica no `#TCF1M`, usando o slot 0 do core."""
         w = encode({"a": ["x", None]})
-        assert w.startswith("#TCF.8M")
+        assert w.startswith("#TCF1M")
         assert decode(w) == {"a": ["x", None]}
 
 
 class TestByteNeutroSemNull:
     """Coluna SEM null tem que sair byte-identica: o slot 0 nao rouba endereco."""
 
-    @pytest.mark.parametrize("dados", [
-        ["ativo", "inativo", "ativo"], ["x"] * 40,
-        [f"pedido-2026-{i:04d}" for i in range(30)], ["", "a", ""], ["0", "1", "10"],
-    ])
+    @pytest.mark.parametrize(
+        "dados",
+        [
+            ["ativo", "inativo", "ativo"],
+            ["x"] * 40,
+            [f"pedido-2026-{i:04d}" for i in range(30)],
+            ["", "a", ""],
+            ["0", "1", "10"],
+        ],
+    )
     def test_wire_nao_muda(self, dados):
         w = encode(dados)
-        assert "0\n" != w[7:9] or dados[0] == "0"   # nao apareceu slot onde nao ha' null
+        assert (
+            "0\n" != w[len("#TCF1\n") : len("#TCF1\n") + 2] or dados[0] == "0"
+        )  # nao apareceu slot onde nao ha' null
         assert decode(w) == dados
-
-    def test_gates_byte_canonicos_cobrem(self):
-        """Guard-rail: os baselines D1-D9/real-world sao o gate real desta afirmacao."""
-        import csv
-        from pathlib import Path
-        ds = Path(__file__).resolve().parent.parent / "datasets" / "synthetic"
-        with (ds / "D1-emails-simples.csv").open(encoding="utf-8") as f:
-            r = csv.reader(f)
-            next(r)
-            vals = [row[0] for row in r if row]
-        assert len(encode(vals).encode()) == 125       # pino do ADR-0034
 
 
 class TestFailLoudPreservado:

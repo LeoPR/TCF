@@ -1,6 +1,6 @@
-# Família bN: bits densos de domínio (`#TCF.8B` / `#TCF.8C`)
+# Família bN: bits densos de domínio (`#TCF1B` / `#TCF1C`)
 
-> **Estado: preliminar.** Descreve o comportamento **soldado e medido** hoje (`#TCF.8`).
+> **Estado: preliminar.** Descreve o comportamento **soldado e medido** hoje (`#TCF1`).
 > É referência de comportamento, ainda não o manual final: a redação será revista quando
 > a família fechar (ver [O que ainda não está aqui](#o-que-ainda-não-está-aqui)).
 >
@@ -18,7 +18,7 @@ conjunto de valores **uma vez** (o *domínio*) e o resto vira **índices em bits
 em base64.
 
 ```
-['a','b'] * 50            →  #TCF.8B164↵a↵b↵=VVVVVVVVVVVVVVVVUA          34 B
+['a','b'] * 50            →  #TCF1B164↵a↵b↵=VVVVVVVVVVVVVVVVUA
 ```
 
 Cada célula custa **1 bit**. As mesmas 100 células por extenso custariam 200 B de corpo.
@@ -30,14 +30,14 @@ Essa invariante é testada caso a caso no EXP-016 (prova *nunca-pior* e prova *c
 ## O wire
 
 ```
-#TCF.8 B  w  n ↵  <domínio, uma linha por valor> ↵ = <base64 dos índices>
+#TCF1 B  w  n ↵  <domínio, uma linha por valor> ↵ = <base64 dos índices>
        │  │  │
        │  │  └─ n = número de células, em hex minúsculo, sem zero à esquerda
        │  └──── w = bits por índice = ceil(log2(k)), 1..8
        └─────── discriminador: B = domínio primeiro · C = domínio por último
 ```
 
-O discriminador mora no **índice 6** da linha 1, o slot de tag de tipo do `#TCF.8`
+O discriminador mora no **primeiro caractere após a assinatura** da linha 1, o slot de tag de tipo do `#TCF1`
 (ADR-0029). Nada é declarado além disso: `k` (tamanho do domínio) se deduz contando as
 linhas, e `w` já está no header.
 
@@ -45,8 +45,8 @@ linhas, e `w` já está no header.
 
 | modo | forma | quando |
 |---|---|---|
-| **`B`**: domínio primeiro | `#TCF.8B<w><n>↵<domínio>↵=<b64>` | **default.** O leitor já tem a tabela de tradução quando os bits começam a chegar: serve streaming |
-| **`C`**: domínio por último | `#TCF.8C<w><n>↵<b64>↵<domínio>` | lote. Decodável, não emitido pelo encoder de hoje |
+| **`B`**: domínio primeiro | `#TCF1B<w><n>↵<domínio>↵=<b64>` | **default.** O leitor já tem a tabela de tradução quando os bits começam a chegar: serve streaming |
+| **`C`**: domínio por último | `#TCF1C<w><n>↵<b64>↵<domínio>` | lote. Decodável, não emitido pelo encoder de hoje |
 
 O `C` é **1 byte menor** que o `B` e mesmo assim o default é o `B`. Não é indecisão: são
 **duas trocas conhecidas**, e a escolha é do produtor sobre como o dado vai ser consumido:
@@ -60,25 +60,24 @@ Medido no `lab 2026-08-07-2055`.
 O `B` é o default porque transmissão é o caso comum; o `C` serve quem lê o arquivo inteiro
 em disco. O **opt-in de emissão** do `C` é o `T-BN-LOTE` (`.9`); o decode já o aceita hoje.
 
-### A forma TIPADA: `#TCF.8nB<w><n>`
+### A forma TIPADA: `#TCF1nB<w><n>`
 
 Coluna **numérica** de baixa cardinalidade usa o mesmo mecanismo, com a tag de tipo no
-índice 6 e o discriminador empurrado pro 7:
+início do sufixo, antes do discriminador:
 
 ```
-['0','1'] como STRING  →  #TCF.8B1c8↵…      (rota flat)
-[0, 1]    como INT     →  #TCF.8nB1c8↵…     (rota tipada, +1 byte de tag)
+['0','1'] como STRING  →  #TCF1B1c8↵…      (rota flat)
+[0, 1]    como INT     →  #TCF1nB1c8↵…     (rota tipada, +1 byte de tag)
 ```
 
-Não é grafia nova: o `#TCF.8bB` (lazy bool, ADR-0039) já usa esta forma. O corpo é o mesmo,
+Não é grafia nova: o `#TCF1bB` (lazy bool, ADR-0039) já usa esta forma. O corpo é o mesmo,
 e o decode **reescreve o cabeçalho e delega** ao `decode_bn`, então herda todas as
 checagens de canonicidade sem duplicá-las. Na volta, o cast reconstrói `int`/`float` pela
 grafia.
 
-Medido (n=200): `int` 0/1 **608 → 55 B**; `int` 0..3 **604 → 93 B**; `float` **612 → 59 B**.
-
-`bool` **não** entra nesta rota: o denso `b1`/`b2` tem domínio implícito e vence por
-construção (47 B contra 57 B sem null; 79 B contra 92 B com null).
+Para `bool` os modos `b1` e `b2` têm domínio implícito. Os
+[testes de coluna tipada](../../tests/test_typed_singlecol.py) verificam a escolha
+entre os candidatos e a reconstrução.
 
 `C` é *decodável-não-emitido*: o decoder aceita, o encoder não produz. É o mesmo precedente
 dos nomes `true`/`false` no bool tipado: a forma existe no wire para quem a escrever, sem
@@ -93,7 +92,7 @@ char de padding do base64: já pertence ao vocabulário do payload.
 Se um valor do domínio começar com `=`, ele leva um escape:
 
 ```
-['=a','b'] * 30           →  #TCF.8B13c↵\=a↵b↵=VVVVVVVVVVA               29 B
+['=a','b'] * 30           →  #TCF1B13c↵\=a↵b↵=VVVVVVVVVVA
 ```
 
 Só a **primeira** posição da linha importa: `a=b` não é ambíguo e não paga nada.
@@ -112,9 +111,9 @@ Nos exemplos abaixo, à esquerda está o valor **real** (uma contrabarra é uma 
 direita o wire literal:
 
 ```
-valor = contrabarra + "x"   →  #TCF.8B13c↵\\\\x↵b↵=VVVVVVVVVVA          31 B
-valores "0" e "1"           →  #TCF.8B13c↵\\\0↵\1↵=VVVVVVVVVVA          31 B
-valores "" e "a"            →  #TCF.8B13c↵↵a↵=VVVVVVVVVVA               26 B
+valor = contrabarra + "x"   →  #TCF1B13c↵\\\\x↵b↵=VVVVVVVVVVA
+valores "0" e "1"           →  #TCF1B13c↵\\\0↵\1↵=VVVVVVVVVVA
+valores "" e "a"            →  #TCF1B13c↵↵a↵=VVVVVVVVVVA
 ```
 
 O caso `['0','1']` é o mais caro dos três e mostra por quê: `0` é gravado como `\0` (a grafia
@@ -126,7 +125,7 @@ que distingue o valor `"0"` do slot nulo), e aí o core escapa o `\` **e** o dí
 qualquer domínio:
 
 ```
-['s','n',None] * 20       →  #TCF.8B23c↵\0↵s↵n↵=YYY…                    39 B
+['s','n',None] * 20       →  #TCF1B23c↵\0↵s↵n↵=YYY…
 ```
 
 A grafia é **injetiva por construção**: `None` → `0`; qualquer valor que *seria* grafado `0`
@@ -150,7 +149,7 @@ valores usa 3 bits, não 4; um de 100 usa 7, não 8. É o `_largura` em
 
 | `k` | `w` | o que acontece |
 |---:|---:|---|
-| 1 | 0 | **não ativa**: o core resolve com RLE (`*100\|a`, 14 B) |
+| 1 | 0 | **não ativa**: o core resolve com RLE (`*100\|a`) |
 | 2 | 1 | ativa |
 | 3–4 | 2 | ativa |
 | 5–8 | 3 | ativa |
@@ -169,11 +168,10 @@ Ativar não é automático: mesmo dentro da faixa, o `min()` pode preferir outro
 caso mais claro é o corpo perfeitamente RLE-ável:
 
 ```
-['a']*100 + ['b']*100     →  #TCF.8↵*100|a↵*100|b↵                      21 B   (o bN perde)
+['a']*100 + ['b']*100     →  #TCF1↵*100|a↵*100|b↵   (o bN perde)
 ```
 
-Dois blocos de RLE custam 21 B; nenhum esquema de bits chega perto disso. **É o
-comportamento certo**: o FLOOR está fazendo o trabalho dele.
+Nesse caso o escritor escolhe os dois blocos de RLE.
 
 ## Integridade do payload base64
 
@@ -234,7 +232,7 @@ outros dois moram numa hipótese ou decisão já registrada, indicada na linha:
 |---|---|
 | [`T-BN-LOTE`](../../tickets/T-BN-LOTE.md) | o modo `C` é decodável mas nunca emitido |
 | [`T-BN-LARGURA-VARIAVEL`](../../tickets/T-BN-LARGURA-VARIAVEL.md) | `w` é uniforme; larguras mistas não foram exploradas |
-| `T-BN-MULTICOL` | o bN só entra na rota single-col; mora no [`ROADMAP.md`](../../ROADMAP.md), em *Decisões do owner ainda abertas* (bN-dense no FLOOR, escopo `.8M`) |
+| `T-BN-MULTICOL` | o bN só entra na rota single-col; mora no [`ROADMAP.md`](../../ROADMAP.md), em *Decisões do owner ainda abertas* (bN-dense no FLOOR, escopo `#TCF1M`) |
 | `T-BN-GZIP` | como o bN se comporta sob compressor externo; mora nas hipóteses H-TYPE-02 (medida: o ganho colapsa sob brotli) e H-TYPE-03 (aberta: o uso terminal é representativo?) do [registry](../../experiments/lab/dirty/notas/2026-05/roadmap-hipoteses.md) |
 | [`T-DENSO-PADDING`](../../tickets/T-DENSO-PADDING.md) | o padding `=` do base64 dos densos `b1` e `b2`, dedutível de `n` e `w` |
 

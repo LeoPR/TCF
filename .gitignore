@@ -37,6 +37,7 @@ src/tcf/_core/*.html
 # results/ segue ignorado ('/*' + negacao porque dir excluido nao re-inclui filho).
 experiments/results/*
 !experiments/results/evidencia-0.8/
+!experiments/results/format1/
 experiments/scratch/
 experiments/data/
 experiments/images/

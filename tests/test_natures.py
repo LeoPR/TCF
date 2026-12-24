@@ -197,7 +197,7 @@ class TestEncodeIntegration:
 
 
 # ===========================================================================
-# Self-describing — nature-id no header (#TCF.8, ADR-0027)
+# Self-describing — nature-id no header (#TCF1, ADR-0027)
 # ===========================================================================
 
 
@@ -216,18 +216,18 @@ class TestNatureMarkHeader:
         table = {"doc": ["11.222.333/0001-81"], "plain": ["x"]}
         text = encode(table, schema={"doc": SPEC_CNPJ})
         line0 = text.split("\n")[0]
-        assert line0.startswith("#TCF.8M")  # disc M, SEM espaco (ADR-0029)
-        assert not line0.startswith("#TCF.8 ")  # nao colide com single+spec
+        assert line0.startswith("#TCF1M")  # disc M, SEM espaco (ADR-0029)
+        assert not line0.startswith("#TCF1 ")  # nao colide com single+spec
         assert ":cnpj" in line0  # meta INLINE na linha do shebang
 
     def test_default_no_nature_id(self):
-        """Sem nature -> #TCF.8M sem sufixo :id (ADR-0032 default; determinístico)."""
+        """Sem nature -> #TCF1M sem sufixo :id (ADR-0032 default; determinístico)."""
         table = {"a": ["529.982.247-25", "111.444.777-35"], "b": ["x", "y"]}
         text = encode(table)  # SEM nature
         line0 = text.split("\n", 1)[0]
-        assert line0.startswith("#TCF.8M")
+        assert line0.startswith("#TCF1M")
         assert text == encode(table)  # determinístico
-        assert ":" not in line0[len("#TCF.8M") :]  # nenhum :id no meta inline
+        assert ":" not in line0[len("#TCF1M") :]  # nenhum :id no meta inline
 
     def test_no_double_apply_with_nature_in_decode(self):
         """Precedência: encode+decode ambos com nature_per_col -> RT (header vence)."""
@@ -239,7 +239,7 @@ class TestNatureMarkHeader:
     def test_ip_self_describing(self):
         table = {"ip": ["192.168.1.1", "10.0.0.1"], "x": ["a", "b"]}
         text = encode(table, schema={"ip": SPEC_IP})
-        assert text.startswith("#TCF.8M")  # inline meta (ADR-0029)
+        assert text.startswith("#TCF1M")  # inline meta (ADR-0029)
         assert decode(text) == table
 
     def test_unknown_nature_id_raises(self):
@@ -299,7 +299,7 @@ class TestDropNames:
 
     def test_forca_tcf8m(self):
         text = encode({"a": ["x"], "b": ["y"]}, drop_names=True)
-        assert text.startswith("#TCF.8M")  # anonimo = feature v8
+        assert text.startswith("#TCF1M")  # anonimo = feature v8
 
     def test_meta_sem_nomes(self):
         text = encode({"aaa": ["x"], "bbb": ["y"]}, drop_names=True)
@@ -324,65 +324,65 @@ class TestDropNames:
 
 
 # ===========================================================================
-# Discriminador #TCF.8 (1 char apos '#TCF.8': M / espaco / newline) — ADR-0029
+# Discriminador #TCF1 (1 char apos '#TCF1': M / espaco / newline) — ADR-0029
 # ===========================================================================
 
 
-class TestDiscriminatorV8:
+class TestDiscriminator:
     def test_disc_multi_M(self):
         t = encode(
             {"doc": ["11.222.333/0001-81"], "x": ["a"]},
             schema={"doc": SPEC_CNPJ},
         )
-        assert t[:7] == "#TCF.8M"  # M logo apos #TCF.8 (sem espaco)
+        assert t.startswith("#TCF1M")  # M logo apos #TCF1 (sem espaco)
         assert decode(t) == {"doc": ["11.222.333/0001-81"], "x": ["a"]}
 
     def test_disc_single_space(self):
         t = encode(["529.982.247-25", "111.444.777-35"], schema=SPEC_CPF)
-        assert t[:7] == "#TCF.8 "  # espaco apos #TCF.8
+        assert t.startswith("#TCF1 ")  # espaco apos #TCF1
 
     def test_version_stamp_emit_and_interpret(self):
-        """#TCF.8\\n = carimbo opt-in (magic-number p/ file/libmagic)."""
+        """#TCF1\\n = carimbo opt-in (magic-number p/ file/libmagic)."""
         vals = ["a@b.com", "c@d.com", "a@b.com"]
         t = encode(vals, stamp=True)
-        assert t.split("\n")[0] == "#TCF.8"  # linha so' '#TCF.8' (disc = newline)
+        assert t.split("\n")[0] == "#TCF1"  # linha so' '#TCF1' (disc = newline)
         assert decode(t) == vals  # interpreta -> list (single-col)
 
     def test_version_stamp_e_o_default(self):
         """ADR-0034 (supersede o default do ADR-0029): header e' DEFAULT em 100% dos casos.
         O escape (orfao) existe, mas so' EXPLICITO — transmissao / container tipo parquet."""
         vals = ["a@b.com", "c@d.com"]
-        assert encode(vals).startswith("#TCF.8\n")                 # default = COM header
-        assert not encode(vals, stamp=False).startswith("#TCF.")   # escape explicito
+        assert encode(vals).startswith("#TCF1\n")  # default = COM header
+        assert not encode(vals, stamp=False).startswith("#TCF.")  # escape explicito
 
     def test_version_stamp_interpret_construido(self):
-        """Capacidade de interpretar um #TCF.8\\n<body> (mesmo construido a mao)."""
+        """Capacidade de interpretar um #TCF1\\n<body> (mesmo construido a mao)."""
         plain = encode(["x", "y", "x"], stamp=False)  # body orfao (escape explicito)
-        stamped = "#TCF.8\n" + plain
+        stamped = "#TCF1\n" + plain
         assert decode(stamped) == ["x", "y", "x"]
 
     def test_stamp_ignorado_com_nature(self):
         """Com nature, o header de spec ja' versiona -> stamp e' no-op."""
         t = encode(["529.982.247-25"], schema=SPEC_CPF, stamp=True)
-        assert t.startswith("#TCF.8 ")  # forma de spec, nao '#TCF.8\\n'
+        assert t.startswith("#TCF1 ")  # forma de spec, nao '#TCF1\\n'
         assert decode(t) == ["529.982.247-25"]
 
 
 # ===========================================================================
-# Self-describing SINGLE-COL — nature-id no header (#TCF.8 sem M, ADR-0027)
+# Self-describing SINGLE-COL — nature-id no header (#TCF1 sem M, ADR-0027)
 # ===========================================================================
 
 
 class TestNatureMarkSingleCol:
     def test_no_spec_byte_identico(self):
-        """Single-col SEM spec -> version-stamp `#TCF.8`, nunca header de spec (ADR-0034)."""
+        """Single-col SEM spec -> version-stamp `#TCF1`, nunca header de spec (ADR-0034)."""
         vals = ["529.982.247-25", "111.444.777-35", "529.982.247-25"]
         text = encode(vals)  # sem nature
-        # version-stamp (default), nao '#TCF.8 :id'. O sufixo de POLARIDADE (weld
-        # 2026-07-26) pode acompanhar o stamp: `#TCF.8`, `#TCF.8!` ou `#TCF.8!!`.
+        # version-stamp (default), nao '#TCF1 :id'. O sufixo de POLARIDADE (weld
+        # 2026-07-26) pode acompanhar o stamp: `#TCF1`, `#TCF1!` ou `#TCF1!!`.
         linha0 = text.split("\n")[0]
-        assert linha0.startswith("#TCF.8") and ":" not in linha0
-        assert not text.startswith("#TCF.8 ")  # nenhum header de spec
+        assert linha0.startswith("#TCF1") and ":" not in linha0
+        assert not text.startswith("#TCF1 ")  # nenhum header de spec
         assert text == encode(vals)  # deterministico
         assert decode(text) == vals
 
@@ -395,9 +395,9 @@ class TestNatureMarkSingleCol:
     def test_magic_sem_m_uma_linha(self):
         cpfs = ["529.982.247-25", "111.444.777-35"]
         text = encode(cpfs, schema=SPEC_CPF)
-        # header numa LINHA SO': '#TCF.8 :cpf' (sem ' M' -> single; nome vazio)
-        assert text.split("\n")[0] == "#TCF.8 :cpf"
-        assert not text.startswith("#TCF.8 M")  # nao colide com multi
+        # header numa LINHA SO': '#TCF1 :cpf' (sem ' M' -> single; nome vazio)
+        assert text.split("\n")[0] == "#TCF1 :cpf"
+        assert not text.startswith("#TCF1 M")  # nao colide com multi
 
     def test_retorna_list_nao_dict(self):
         text = encode(["529.982.247-25"], schema=SPEC_CPF)
@@ -406,14 +406,14 @@ class TestNatureMarkSingleCol:
     def test_nome_opcional(self):
         cpfs = ["529.982.247-25", "111.444.777-35"]
         text = encode(cpfs, schema=SPEC_CPF, name="docs")
-        assert text.split("\n")[0] == "#TCF.8 docs:cpf"  # nome no header
+        assert text.split("\n")[0] == "#TCF1 docs:cpf"  # nome no header
         assert decode(text) == cpfs  # nome nao afeta os valores
 
     def test_nome_comecando_com_m_nao_colide(self):
-        """Regressao: nome 'Meu' -> '#TCF.8 Meu:cpf' NAO pode virar multi."""
+        """Regressao: nome 'Meu' -> '#TCF1 Meu:cpf' NAO pode virar multi."""
         cpfs = ["529.982.247-25", "111.444.777-35"]
         text = encode(cpfs, schema=SPEC_CPF, name="Meu")
-        assert text.split("\n")[0] == "#TCF.8 Meu:cpf"
+        assert text.split("\n")[0] == "#TCF1 Meu:cpf"
         assert decode(text) == cpfs  # decodifica como single, nao multi
 
     def test_ip_single_col_self_describing(self):
@@ -426,7 +426,7 @@ class TestNatureMarkSingleCol:
         assert decode(text) == ips  # RT independe do win
         line0 = text.split("\n")[0]
         # win (spec) OU piso (version-stamp, com ou sem sufixo de polaridade)
-        assert line0 == "#TCF.8 :ip" or (line0.startswith("#TCF.8") and ":" not in line0)
+        assert line0 == "#TCF1 :ip" or (line0.startswith("#TCF1") and ":" not in line0)
 
     def test_unknown_id_raises(self):
         # ERRO estrito (BUG-13b, owner — antes: warning + cru calado)
@@ -448,7 +448,7 @@ class TestNatureMarkSingleCol:
         custom = replace(SPEC_CPF, name="custom-cpf", wire_id="xcpf")
         cpfs = ["529.982.247-25", "111.444.777-35"]
         text = encode(cpfs, schema=custom)
-        assert text.split("\n", 1)[0] == "#TCF.8 :xcpf"
+        assert text.split("\n", 1)[0] == "#TCF1 :xcpf"
         with pytest.raises(ValueError, match="desconhecido"):
             decode(text)
         assert decode(text, schema=custom) == cpfs
@@ -562,16 +562,16 @@ class TestDataIsoSpec:
 
         casos = [
             ("2026-01-31", "compressible"),
-            ("20260131", "length_wrong"),        # forma BASICA da ISO 8601
+            ("20260131", "length_wrong"),  # forma BASICA da ISO 8601
             ("2026-1-1", "length_wrong"),
-            ("2026-01-31Z", "length_wrong"),     # sufixo de fuso
+            ("2026-01-31Z", "length_wrong"),  # sufixo de fuso
             ("2026-01-31+02:00", "length_wrong"),
-            ("+10000-12-31", "length_wrong"),    # fora de 0000-9999 (chrono emite)
-            ("31-JAN-26", "length_wrong"),       # o default do Oracle
+            ("+10000-12-31", "length_wrong"),  # fora de 0000-9999 (chrono emite)
+            ("31-JAN-26", "length_wrong"),  # o default do Oracle
             ("5/1/2021", "length_wrong"),
             ("", "empty_value"),
             ("nao-e-data", "format_mismatch"),
-            ("2026-02-30", "format_mismatch"),   # data que nao existe
+            ("2026-02-30", "format_mismatch"),  # data que nao existe
         ]
         for v, esperado in casos:
             assert S.classify_value(v) == esperado, v
@@ -615,14 +615,14 @@ class TestDataIsoSpec:
         mensal = [(base + dt.timedelta(days=30 * i)).isoformat() for i in range(200)]
         w = encode(mensal, schema=S)
         # weld A ADR-0041: o header carrega o wire_id `dt`.
-        assert w.startswith("#TCF.8 :dt"), w[:24]
+        assert w.startswith("#TCF1 :dt"), w[:24]
         assert len(w.encode()) < len(encode(mensal).encode()) // 10
         assert decode(w) == mensal
 
         # agrupado: o RLE do core ja' resolve; o spec o DESTRUIRIA -> o FLOOR recusa
         agrup = [(base + dt.timedelta(days=i // 20)).isoformat() for i in range(200)]
         w2 = encode(agrup, schema=S)
-        assert not w2.startswith("#TCF.8 :dt")
+        assert not w2.startswith("#TCF1 :dt")
         assert len(w2.encode()) <= len(encode(agrup).encode())
         assert decode(w2) == agrup
 
@@ -690,9 +690,11 @@ class TestNatureFloorVeOBaselineReal:
         from tcf import decode, encode
         from tcf.natures import SPEC_CPF, SPEC_IP
 
-        for spec, v1, v2 in [(SPEC_CPF, "000.000.000-00", "111.111.111-11"),
-                             (SPEC_IP, "192.168.0.1", "10.0.0.1")]:
-            col = [v1, v2] * 30                       # k=2 -> o bN e' o baseline real
+        for spec, v1, v2 in [
+            (SPEC_CPF, "000.000.000-00", "111.111.111-11"),
+            (SPEC_IP, "192.168.0.1", "10.0.0.1"),
+        ]:
+            col = [v1, v2] * 30  # k=2 -> o bN e' o baseline real
             sem = encode(col)
             com = encode(col, schema=spec)
             assert len(com.encode()) <= len(sem.encode()), (
@@ -734,11 +736,11 @@ class TestWireIdDoisPlanos:
         for n, vence in [(10, False), (11, True), (12, True)]:
             vals = [(base + dt.timedelta(days=i)).isoformat() for i in range(n)]
             w = encode(vals, schema=S)
-            assert w.startswith("#TCF.8 :dt") == vence, (n, w.splitlines()[0])
+            assert w.startswith("#TCF1 :dt") == vence, (n, w.splitlines()[0])
             assert decode(w) == vals
 
     def test_emissao_recusa_grafia_hostil_nas_tres_rotas(self):
-        """A validacao mora na PORTA do encode — a rota .8H envolve a emissao num
+        """A validacao mora na PORTA do encode — a rota #TCF1H envolve a emissao num
         try/except que cai pro piso, e validar la' dentro ENGOLIRIA o spec hostil."""
         import dataclasses
         import datetime as dt
@@ -752,8 +754,19 @@ class TestWireIdDoisPlanos:
         datas = [(base + dt.timedelta(days=30 * i)).isoformat() for i in range(60)]
         v = [str(i % 3) for i in range(60)]
         recs = [{"quando": d} for d in datas]
-        for ruim in ("DT", "Dt", "8d", "ab_c", "x-y", "", "a" * 9, "a,b", "a:b",
-                     "dt fim", "data-iso"):
+        for ruim in (
+            "DT",
+            "Dt",
+            "8d",
+            "ab_c",
+            "x-y",
+            "",
+            "a" * 9,
+            "a,b",
+            "a:b",
+            "dt fim",
+            "data-iso",
+        ):
             spec = dataclasses.replace(S, wire_id=ruim) if ruim else _sem_wire(S)
             with pytest.raises(ValueError, match="wire_id"):
                 encode(datas, schema=spec)
@@ -798,8 +811,8 @@ class TestWireIdDoisPlanos:
         base = dt.date(2026, 1, 1)
         vals = [(base + dt.timedelta(days=30 * i)).isoformat() for i in range(60)]
         w = encode(vals, schema=S)
-        assert w.startswith("#TCF.8 :dt\n")
-        velho = w.replace("#TCF.8 :dt\n", "#TCF.8 :data-iso\n", 1)  # wire pre-rename
+        assert w.startswith("#TCF1 :dt\n")
+        velho = w.replace("#TCF1 :dt\n", "#TCF1 :data-iso\n", 1)  # wire pre-rename
         with pytest.raises(ValueError, match="data-iso.*out-of-band"):
             decode(velho)
         # spec out-of-band DIVERGENTE do id tambem falha alto (nunca escolhe calado)
@@ -828,9 +841,11 @@ class TestWireIdDoisPlanos:
 def _sem_wire(spec):
     """Spec com wire_id='' SEM passar pelo __post_init__ (que faria fallback pro name):
     simula objeto hostil que nem dataclass e'."""
+
     class _Falso:
         name = spec.name
         wire_id = ""
+
     return _Falso()
 
 
@@ -901,7 +916,10 @@ class TestLacunaImpostorDuckType:
                 return "compressible"
 
             def encode_value(self, v):
-                return (str(dt.date.fromisoformat(v).toordinal() + 1000), "compressible")
+                return (
+                    str(dt.date.fromisoformat(v).toordinal() + 1000),
+                    "compressible",
+                )
 
             def decode_value(self, p):
                 return dt.date.fromordinal(int(p) - 1000).isoformat()
@@ -909,8 +927,8 @@ class TestLacunaImpostorDuckType:
         base = dt.date(2026, 1, 1)
         datas = [(base + dt.timedelta(days=30 * i)).isoformat() for i in range(200)]
         w = encode(datas, schema=_Impostor())
-        assert w.startswith("#TCF.8 :dt")     # venceu o FLOOR e carimbou id do core
-        assert decode(w) != datas             # LACUNA: corrompe calado (T-SPEC-IMPOSTOR)
+        assert w.startswith("#TCF1 :dt")  # venceu o FLOOR e carimbou id do core
+        assert decode(w) != datas  # LACUNA: corrompe calado (T-SPEC-IMPOSTOR)
 
     def test_spec_sem_wire_id_recusa_ensinando(self):
         """Consequencia NOVA do weld: spec duck-typed escrito antes do ADR-0041 nao
@@ -952,10 +970,10 @@ class TestIntPadSpecWeld:
         spec = int_pad_para(vals)
         assert spec is not None and spec.largura == 3
         base, w = encode(vals), encode(vals, schema=spec)
-        assert w.startswith("#TCF.8n :ipad"), w[:24]
+        assert w.startswith("#TCF1n :ipad"), w[:24]
         assert len(w.encode()) < len(base.encode())
         assert decode(w) == vals
-        assert all(type(x) is int for x in decode(w))     # o TIPO volta, nao a grafia
+        assert all(type(x) is int for x in decode(w))  # o TIPO volta, nao a grafia
 
     def test_decode_resolve_sozinho_pelo_registry(self):
         """`:ipad` esta' no registry: o wire e' auto-contido, sem out-of-band."""
@@ -964,7 +982,7 @@ class TestIntPadSpecWeld:
 
         vals = [i * 7 for i in range(600)]
         w = encode(vals, schema=int_pad_para(vals))
-        assert decode(w) == vals          # sem passar schema=
+        assert decode(w) == vals  # sem passar schema=
 
     def test_nunca_pior_e_recusa_onde_nao_paga(self):
         """A metade que sustenta tudo: onde o pad nao ativa nada, o FLOOR fica no core."""
@@ -976,7 +994,9 @@ class TestIntPadSpecWeld:
         rnd = random.Random(20260814)
         casos = {
             "largura ja fixa": [100000 + i for i in range(300)],
-            "baixa cardinalidade": [rnd.choice([10, 20, 30, 40, 50]) for _ in range(300)],
+            "baixa cardinalidade": [
+                rnd.choice([10, 20, 30, 40, 50]) for _ in range(300)
+            ],
             "negativos": [rnd.randrange(-500, 501) for _ in range(300)],
             "aleatorio sem progressao": [rnd.randrange(1, 99999) for _ in range(300)],
             "quase constante": [42] * 297 + [43, 44, 45],
@@ -985,7 +1005,9 @@ class TestIntPadSpecWeld:
             spec = int_pad_para(vals)
             base = encode(vals)
             w = encode(vals, schema=spec) if spec else base
-            assert len(w.encode()) <= len(base.encode()), f"NUNCA-PIOR violado em {nome}"
+            assert len(w.encode()) <= len(base.encode()), (
+                f"NUNCA-PIOR violado em {nome}"
+            )
             assert decode(w) == vals, nome
 
     def test_slot_nulo_atravessa(self):
@@ -994,11 +1016,13 @@ class TestIntPadSpecWeld:
         from tcf.natures import int_pad_para
 
         vals = [None if i % 37 == 0 else i for i in range(1, 601)]
-        assert vals.count(None) == 16 and vals[0] == 1     # ancora o regime do teste
+        assert vals.count(None) == 16 and vals[0] == 1  # ancora o regime do teste
         w = encode(vals, schema=int_pad_para(vals))
         got = decode(w)
         assert got == vals
-        assert got[36] is None and type(got[0]) is int     # o nulo volta nulo, o int volta int
+        assert (
+            got[36] is None and type(got[0]) is int
+        )  # o nulo volta nulo, o int volta int
 
     def test_guard_de_canonicidade_recusa_zero_a_esquerda(self):
         """`'007'` NAO e' o inteiro 7 — mesma tecnica de re-emissao do `data_iso`."""
@@ -1018,7 +1042,7 @@ class TestIntPadSpecWeld:
     def test_dimensiona_recusa_quando_nao_ha_o_que_padear(self):
         from tcf.natures import int_pad_para
 
-        assert int_pad_para([100, 200, 300]) is None      # largura ja' uniforme
+        assert int_pad_para([100, 200, 300]) is None  # largura ja' uniforme
         assert int_pad_para([]) is None
         assert int_pad_para([None, None]) is None
         assert int_pad_para([1, 22, 333]).largura == 3
@@ -1076,12 +1100,12 @@ class TestCnpjAlfanumerico:
 
     def test_dv_errado_e_recusado_e_vira_literal(self):
 
-        v = "12.ABC.345/01DE-34"          # mesmo corpo, DV trocado
+        v = "12.ABC.345/01DE-34"  # mesmo corpo, DV trocado
         assert SPEC_CNPJ.classify_value(v) == "check_invalid"
         payload, status = SPEC_CNPJ.encode_value(v)
         assert status == "check_invalid"
         assert payload.startswith(MARKER_LITERAL)
-        assert SPEC_CNPJ.decode_value(payload) == v      # nunca perde dado
+        assert SPEC_CNPJ.decode_value(payload) == v  # nunca perde dado
 
     def test_letra_e_numero_pelo_mapeamento_da_IN(self):
         """`_valor` e' ASCII-48 — universal nos dois dominios."""
@@ -1114,24 +1138,30 @@ class TestCnpjAlfanumerico:
         from tcf.natures import ALFABETO_CNPJ
 
         assert len(ALFABETO_CNPJ) == 36
-        assert SPEC_CNPJ.encoded_length_compacto == 7   # base 10 -> 7 chars
-        assert SPEC_CNPJ.encoded_length == 10           # base 36 -> 10 chars
+        assert SPEC_CNPJ.encoded_length_compacto == 7  # base 10 -> 7 chars
+        assert SPEC_CNPJ.encoded_length == 10  # base 36 -> 10 chars
         # os DOIS sao MINIMOS em base-80: nao ha' versao menor a achar
-        assert len(BASE94) ** 6 < 10 ** 12 <= len(BASE94) ** 7
-        assert len(BASE94) ** 9 < 36 ** 12 <= len(BASE94) ** 10
-        assert 36 ** 12 <= len(BASE94) ** 10
+        assert len(BASE94) ** 6 < 10**12 <= len(BASE94) ** 7
+        assert len(BASE94) ** 9 < 36**12 <= len(BASE94) ** 10
+        assert 36**12 <= len(BASE94) ** 10
         # o mapeamento LEGAL como base (43, por causa do gap 10-16) NAO caberia
-        assert 43 ** 12 > len(BASE94) ** 10
+        assert 43**12 > len(BASE94) ** 10
 
     def test_extremos_do_dominio(self):
         """ADR-0043: corpo 100% decimal agora COMPACTA em 7 chars (o caso
         particular por valor); qualquer letra no corpo -> 10. RT nos dois."""
 
-        for corpo, esperado in (("000000000000", 7), ("999999999999", 7),
-                                ("ZZZZZZZZZZZZ", 10), ("A00000000000", 10),
-                                ("99999999999Z", 10), ("0000000000ZZ", 10)):
-            dv = "".join(str(d) for d in SPEC_CNPJ.check_fn(
-                [ord(c) - 48 for c in corpo]))
+        for corpo, esperado in (
+            ("000000000000", 7),
+            ("999999999999", 7),
+            ("ZZZZZZZZZZZZ", 10),
+            ("A00000000000", 10),
+            ("99999999999Z", 10),
+            ("0000000000ZZ", 10),
+        ):
+            dv = "".join(
+                str(d) for d in SPEC_CNPJ.check_fn([ord(c) - 48 for c in corpo])
+            )
             s = corpo + dv
             v = f"{s[:2]}.{s[2:5]}.{s[5:8]}/{s[8:12]}-{s[12:]}"
             payload, status = SPEC_CNPJ.encode_value(v)
@@ -1145,14 +1175,14 @@ class TestCnpjAlfanumerico:
         col = ["12.ABC.345/01DE-35", "12.ABC.345/01DE-35", "AA.AAA.AAA/AAAA-38"]
         col = [v for v in col if SPEC_CNPJ.classify_value(v) == "compressible"]
         texto = encode(col, schema=SPEC_CNPJ)
-        assert texto.startswith("#TCF.8 :cnpj")
-        assert decode(texto) == col          # resolve pelo registry, sem out-of-band
+        assert texto.startswith("#TCF1 :cnpj")
+        assert decode(texto) == col  # resolve pelo registry, sem out-of-band
 
     def test_spec_cnpj_numerico_ficou_byte_intocado(self):
         """O legado nao paga pelo novo: mesmo wire e mesmo tamanho de payload."""
         col = [_cnpj_num(i) for i in range(5)]
         texto = encode(col, schema=SPEC_CNPJ)
-        assert texto.startswith("#TCF.8 :cnpj\n")
+        assert texto.startswith("#TCF1 :cnpj\n")
         assert decode(texto) == col
         for v in col:
             payload, status = SPEC_CNPJ.encode_value(v)
@@ -1182,14 +1212,19 @@ class TestCnpjAlfanumerico:
             n //= len(BASE94)
         payload_legado = "".join(reversed(chars))
 
-        assert SPEC_CNPJ.encode_value(v)[0] == payload_legado   # emite igual
-        assert SPEC_CNPJ.decode_value(payload_legado) == v      # e le' de volta
+        assert SPEC_CNPJ.encode_value(v)[0] == payload_legado  # emite igual
+        assert SPEC_CNPJ.decode_value(payload_legado) == v  # e le' de volta
 
     def test_sem_o_compacto_o_legado_corromperia_calado(self):
         """A prova por contraste do que o teste acima protege — e a justificativa
         de o caso compacto ser LOAD-BEARING e nao otimizacao."""
-        sem = replace(SPEC_CNPJ, name="sem-compacto", wire_id="xsemc",
-                      alfabeto_compacto=None, encoded_length_compacto=0)
+        sem = replace(
+            SPEC_CNPJ,
+            name="sem-compacto",
+            wire_id="xsemc",
+            alfabeto_compacto=None,
+            encoded_length_compacto=0,
+        )
         payload_legado = SPEC_CNPJ.encode_value("06.147.563/0001-93")[0]
         assert len(payload_legado) == 7
         # nao levanta: devolve o payload cru como se fosse o valor
@@ -1199,7 +1234,7 @@ class TestCnpjAlfanumerico:
         """Unificar nao pode custar byte nenhum a quem so' tem CNPJ numerico."""
         col = [_cnpj_num(i) for i in range(50)]
         texto = encode(col, schema=SPEC_CNPJ)
-        assert texto.splitlines()[0] == "#TCF.8 :cnpj"
+        assert texto.splitlines()[0] == "#TCF1 :cnpj"
         assert decode(texto) == col
         assert all(len(SPEC_CNPJ.encode_value(v)[0]) == 7 for v in col)
 
@@ -1244,7 +1279,7 @@ class TestCnpjAlfanumerico:
             for _ in range(7):
                 chars.append(BASE94[n % len(BASE94)])
                 n //= len(BASE94)
-            esperado = "".join(reversed(chars))     # o que o spec numerico emitia
+            esperado = "".join(reversed(chars))  # o que o spec numerico emitia
             assert SPEC_CNPJ.encode_value(v)[0] == esperado, v
 
     def test_minuscula_nao_pertence_ao_dominio(self):
@@ -1256,7 +1291,7 @@ class TestCnpjAlfanumerico:
         assert SPEC_CNPJ.classify_value(v) == "format_mismatch"
         payload, _ = SPEC_CNPJ.encode_value(v)
         assert payload == MARKER_LITERAL + v
-        assert SPEC_CNPJ.decode_value(payload) == v      # byte-RT intacto
+        assert SPEC_CNPJ.decode_value(payload) == v  # byte-RT intacto
 
     def test_digito_unicode_mudou_de_ROTULO_e_nao_de_byte(self):
         """A unica mudanca de comportamento do weld do alfabeto, pinada de
@@ -1266,10 +1301,10 @@ class TestCnpjAlfanumerico:
         mesmos — os dois status caem em literal —, muda so' a telemetria, e o
         rotulo novo e' o mais fiel (o simbolo nao pertence ao alfabeto)."""
         v = "\u0665\u0662\u0669\u0669\u0668\u0662\u0662\u0664\u0667\u0662\u0665"
-        assert len(v) == 11 and v.isdigit()          # o `isdigit()` antigo dizia sim
+        assert len(v) == 11 and v.isdigit()  # o `isdigit()` antigo dizia sim
         assert classify_value(SPEC_CPF, v) == "format_mismatch"
         payload, status = encode_value(SPEC_CPF, v)
-        assert payload == MARKER_LITERAL + v         # BYTE identico ao pre-weld
+        assert payload == MARKER_LITERAL + v  # BYTE identico ao pre-weld
         assert decode_value(SPEC_CPF, payload) == v
 
     def test_contrato_do_compacto_falha_alto(self):
@@ -1286,25 +1321,41 @@ class TestCnpjAlfanumerico:
             replace(SPEC_CNPJ, name="y3", wire_id="y3", encoded_length_compacto=6)
         # base 1: o laco de expansao do decode nao terminaria (n%1=0, n//1=n)
         with pytest.raises(ValueError, match="PROPRIO"):
-            replace(SPEC_CNPJ, name="y4", wire_id="y4",
-                    alfabeto_compacto="0", encoded_length_compacto=1)
+            replace(
+                SPEC_CNPJ,
+                name="y4",
+                wire_id="y4",
+                alfabeto_compacto="0",
+                encoded_length_compacto=1,
+            )
         # vazio + comprimento 0: colidiria com o pass-through do payload ''
         with pytest.raises(ValueError, match="PROPRIO"):
-            replace(SPEC_CNPJ, name="y5", wire_id="y5",
-                    alfabeto_compacto="", encoded_length_compacto=0)
+            replace(
+                SPEC_CNPJ,
+                name="y5",
+                wire_id="y5",
+                alfabeto_compacto="",
+                encoded_length_compacto=0,
+            )
         with pytest.raises(ValueError, match=">=1"):
             replace(SPEC_CNPJ, name="y6", wire_id="y6", encoded_length_compacto=0)
         # igualdade ao alfabeto pleno: o ramo de 10 chars nunca emitiria
         with pytest.raises(ValueError, match="PROPRIO"):
-            replace(SPEC_CNPJ, name="y7", wire_id="y7",
-                    alfabeto_compacto=SPEC_CNPJ.alfabeto)
+            replace(
+                SPEC_CNPJ, name="y7", wire_id="y7", alfabeto_compacto=SPEC_CNPJ.alfabeto
+            )
         # o caso INVERSO: comprimento sem sub-alfabeto e'
         # estado inconsistente esperando alguem confiar nele
         with pytest.raises(ValueError, match="sem alfabeto_compacto"):
             replace(SPEC_CNPJ, name="y8", wire_id="y8", alfabeto_compacto=None)
         # e a forma correta de derivar um spec SEM compacto constroi
-        sem = replace(SPEC_CNPJ, name="y9", wire_id="y9",
-                      alfabeto_compacto=None, encoded_length_compacto=0)
+        sem = replace(
+            SPEC_CNPJ,
+            name="y9",
+            wire_id="y9",
+            alfabeto_compacto=None,
+            encoded_length_compacto=0,
+        )
         assert sem.alfabeto_compacto is None
 
     # --- ADR-0045: bordas -------------------------------------------------
@@ -1315,10 +1366,12 @@ class TestCnpjAlfanumerico:
         por checar o comprimento."""
         from tcf.natures import SPEC_IP
 
-        for spec, base in ((SPEC_CPF, "529.982.247-25"),
-                           (SPEC_CNPJ, "11.222.333/0001-81"),
-                           (SPEC_CNPJ, "12.ABC.345/01DE-35"),
-                           (SPEC_IP, "192.168.0.1")):
+        for spec, base in (
+            (SPEC_CPF, "529.982.247-25"),
+            (SPEC_CNPJ, "11.222.333/0001-81"),
+            (SPEC_CNPJ, "12.ABC.345/01DE-35"),
+            (SPEC_IP, "192.168.0.1"),
+        ):
             v = base + chr(10)
             payload, _ = encode_value(spec, v)
             assert payload == MARKER_LITERAL + v, (spec.name, base)
@@ -1332,13 +1385,17 @@ class TestCnpjAlfanumerico:
         from tcf.natures import SPEC_IP
 
         LF, TAB = chr(10), chr(9)
-        bordados = ["  11.222.333/0001-81  ", "11.222.333/0001-81" + TAB,
-                    "11.222.333/0001-81" + LF, LF + "11.222.333/0001-81"]
+        bordados = [
+            "  11.222.333/0001-81  ",
+            "11.222.333/0001-81" + TAB,
+            "11.222.333/0001-81" + LF,
+            LF + "11.222.333/0001-81",
+        ]
         for v in bordados:
             assert classify_value(SPEC_CNPJ, v) == "format_bordered", v
             payload, status = encode_value(SPEC_CNPJ, v)
             assert status == "format_bordered"
-            assert payload == MARKER_LITERAL + v      # BYTE de literal, como antes
+            assert payload == MARKER_LITERAL + v  # BYTE de literal, como antes
             assert decode_value(SPEC_CNPJ, payload) == v
         # o rotulo vale para os DOIS tipos de spec
         assert classify_value(SPEC_IP, " 192.168.0.1 ") == "format_bordered"
@@ -1358,26 +1415,31 @@ class TestCnpjAlfanumerico:
         with pytest.raises(ValueError, match="simbolo repetido"):
             replace(SPEC_CNPJ, name="x1", wire_id="x1", alfabeto="0012")
         with pytest.raises(ValueError, match="digitos decimais"):
-            replace(SPEC_CNPJ, name="x2", wire_id="x2",
-                    alfabeto="ABCDEFGHIJKL")
+            replace(SPEC_CNPJ, name="x2", wire_id="x2", alfabeto="ABCDEFGHIJKL")
         with pytest.raises(ValueError, match="insuficiente"):
             replace(SPEC_CNPJ, name="x3", wire_id="x3", encoded_length=7)
 
 
-
 class TestHierNatureTelemetria:
-    """#15 da auditoria de consistência (2026-08-28): o `.8H` era a única família onde
+    """#15 da auditoria de consistência (2026-08-28): o `#TCF1H` era a única família onde
     um spec descartado era invisível (`nature_apply` sempre `None`, zero aviso). Agora
-    tem a MESMA telemetria de `.8`/`.8M`, e o descarte por valor não representável
+    tem a MESMA telemetria de `.8`/`#TCF1M`, e o descarte por valor não representável
     (LF) AVISA. Descarte por FLOOR não avisa: paridade com as outras duas, que ali
     só contam `used=False`. Bytes idênticos com ou sem `side_outputs` (ADR-0014)."""
 
-    IPS = ["203.47.211.94", "178.54.193.67", "191.86.245.32", "159.203.74.89",
-           "187.109.33.46", "203.107.198.245"]
+    IPS = [
+        "203.47.211.94",
+        "178.54.193.67",
+        "191.86.245.32",
+        "159.203.74.89",
+        "187.109.33.46",
+        "203.107.198.245",
+    ]
 
     def test_spec_que_vence_e_contado(self):
         import warnings
         from tcf.side_outputs import SideOutputs
+
         ds = [{"c": v} for v in self.IPS[:5]]
         so = SideOutputs()
         with warnings.catch_warnings():
@@ -1386,12 +1448,13 @@ class TestHierNatureTelemetria:
         assert ":ip" in w.split("\n", 1)[0]
         assert so.nature_apply["c"]["used"] is True
         assert so.nature_apply["c"]["total"] == 5
-        assert encode(ds, schema={"c": "ip"}) == w      # byte-neutro
+        assert encode(ds, schema={"c": "ip"}) == w  # byte-neutro
 
     def test_spec_derrubado_por_lf_avisa_e_conta(self):
         from tcf.side_outputs import SideOutputs
+
         suja = list(self.IPS)
-        suja[1] = "x\n5"                                 # o .8H aceita LF; o codec flat não
+        suja[1] = "x\n5"  # o #TCF1H aceita LF; o codec flat não
         ds = [{"c": v} for v in suja]
         so = SideOutputs()
         with pytest.warns(UserWarning, match="descartado"):
@@ -1399,13 +1462,14 @@ class TestHierNatureTelemetria:
         assert ":ip" not in w.split("\n", 1)[0]
         assert so.nature_apply["c"]["used"] is False
         assert "dropped" in so.nature_apply["c"]
-        assert decode(w) == ds                           # lossless intacto
+        assert decode(w) == ds  # lossless intacto
         with pytest.warns(UserWarning, match="descartado"):
-            assert encode(ds, schema={"c": "ip"}) == w   # avisa TAMBÉM sem side_outputs
+            assert encode(ds, schema={"c": "ip"}) == w  # avisa TAMBÉM sem side_outputs
 
     def test_descarte_por_floor_conta_sem_avisar(self):
         import warnings
         from tcf.side_outputs import SideOutputs
+
         ds = [{"doc": c} for c in ["52998224725", "15350946056", "11144477735"]]
         so = SideOutputs()
         with warnings.catch_warnings():
@@ -1429,8 +1493,10 @@ class TestDecodeSchemaIgnoradoAvisa:
 
     def _wire(self):
         from tcf import SPEC_IP
-        return encode({"ip": ["10.0.0.1", "10.0.0.2"], "x": ["a", "b"]},
-                      schema={"ip": SPEC_IP})
+
+        return encode(
+            {"ip": ["10.0.0.1", "10.0.0.2"], "x": ["a", "b"]}, schema={"ip": SPEC_IP}
+        )
 
     def test_chave_que_nao_nomeia_coluna_avisa(self):
         w = self._wire()
@@ -1448,6 +1514,7 @@ class TestDecodeSchemaIgnoradoAvisa:
         """
         import warnings as _w
         from tcf import SPEC_IP
+
         w = self._wire()
         for schema in ({"x": "cpf"}, {"ip": SPEC_IP}, {0: "cpf"}):
             with _w.catch_warnings(record=True) as capturados:
@@ -1457,6 +1524,7 @@ class TestDecodeSchemaIgnoradoAvisa:
 
     def test_sem_schema_nao_avisa(self):
         import warnings as _w
+
         w = self._wire()
         with _w.catch_warnings(record=True) as capturados:
             _w.simplefilter("always")
@@ -1465,17 +1533,17 @@ class TestDecodeSchemaIgnoradoAvisa:
 
 
 class TestFloorDoSpecNoHier:
-    """O `.8H` decidia o spec cobrando um header que ele nao emite (fechado 2026-09-01).
+    """O `#TCF1H` decidia o spec cobrando um header que ele nao emite (fechado 2026-09-01).
 
     Ele delega a decisao ao flat com `stamp=False`, e nesse modo o flat compara
-    `'#TCF.8 :id\\n' + corpo_nat` contra o corpo cru. O header de 11 B e' jogado fora na
+    `'#TCF1 :id\\n' + corpo_nat` contra o corpo cru. O header de 11 B e' jogado fora na
     linha seguinte: o que este container emite e' o `:id` dentro do meta da coluna. O
     candidato levava um handicap que nao correspondia a byte emitido nenhum, e perdia
     disputas apertadas, tipicamente em coluna de data curta.
 
     O conserto tem uma armadilha, e este teste guarda os dois lados dela. Cobrar so' o
     `:id` under-estima: uma coluna SEM nature pode omitir o tamanho (corpo ate' o fim) e
-    COM nature tem de declara-lo, entao o meta `#TCF.8Hc` (8 B) vira `#TCF.8Hc:32:dt`
+    COM nature tem de declara-lo, entao o meta `#TCF1Hc` (8 B) vira `#TCF1Hc:32:dt`
     (14 B). Cobrando 3 B o wire crescia de 46 B pra 47 B, ou seja o FLOOR deixava de ser
     nunca-pior. A conta emitida cobra `:<size>:<id>`, o pior caso REAL.
     """
@@ -1485,10 +1553,20 @@ class TestFloorDoSpecNoHier:
         "data-N11": ([f"2026-01-{d:02d}" for d in range(1, 12)], "data-iso"),
         "data-N13": ([f"2026-01-{d:02d}" for d in range(1, 14)], "data-iso"),
         "data-N30": ([f"2026-01-{d:02d}" for d in range(1, 31)], "data-iso"),
-        "data-N60": ([f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(60)],
-                     "data-iso"),
-        "ip-5": (["203.47.211.94", "178.54.193.67", "191.86.245.32",
-                  "159.203.74.89", "187.109.33.46"], "ip"),
+        "data-N60": (
+            [f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(60)],
+            "data-iso",
+        ),
+        "ip-5": (
+            [
+                "203.47.211.94",
+                "178.54.193.67",
+                "191.86.245.32",
+                "159.203.74.89",
+                "187.109.33.46",
+            ],
+            "ip",
+        ),
         "ip-40": ([f"10.{i % 7}.{i % 13}.{i % 251}" for i in range(40)], "ip"),
         "cpf-20": (["111.444.777-35", "529.982.247-25"] * 10, "cpf"),
         "cpf-40": ([f"111.444.777-{i % 90 + 10}" for i in range(40)], "cpf"),
@@ -1500,29 +1578,39 @@ class TestFloorDoSpecNoHier:
     def test_nunca_pior_e_round_trip(self, nome):
         """A invariante que sustenta todo candidato do projeto, pinada por caso."""
         from tcf.hierarchical import _encode_hierarchical
+
         vals, sid = self.CASOS[nome]
         regs = [{"c": v} for v in vals]
         com = _encode_hierarchical(regs, nature_per_col={"c": SPEC_REGISTRY[sid]})
         sem = _encode_hierarchical(regs)
         assert len(com.encode("utf-8")) <= len(sem.encode("utf-8")), (
             f"{nome}: o spec fez o wire CRESCER, {len(com.encode())} B contra "
-            f"{len(sem.encode())} B. O FLOOR deixou de ser nunca-pior.")
+            f"{len(sem.encode())} B. O FLOOR deixou de ser nunca-pior."
+        )
         assert decode(com) == regs
 
     def test_o_caso_que_a_conta_errada_quebrava(self):
         """`data-N10` e' a fronteira: com o preco errado ele aplicava e crescia 1 B."""
         from tcf.hierarchical import _encode_hierarchical
+
         regs = [{"c": f"2026-01-{d:02d}"} for d in range(1, 11)]
-        com = _encode_hierarchical(regs, nature_per_col={"c": SPEC_REGISTRY["data-iso"]})
-        assert ":dt" not in com.split("\n", 1)[0]     # descarta, e esta' certo
-        assert len(com.encode("utf-8")) == len(_encode_hierarchical(regs).encode("utf-8"))
+        com = _encode_hierarchical(
+            regs, nature_per_col={"c": SPEC_REGISTRY["data-iso"]}
+        )
+        assert ":dt" not in com.split("\n", 1)[0]  # descarta, e esta' certo
+        assert len(com.encode("utf-8")) == len(
+            _encode_hierarchical(regs).encode("utf-8")
+        )
 
     def test_o_handicap_de_header_deixou_de_descartar_spec_que_paga(self):
         """N=11 a N=30: o spec PAGA e antes era descartado pelos 11 B de header fantasma."""
         from tcf.hierarchical import _encode_hierarchical
+
         for n in (11, 13, 30):
             regs = [{"c": f"2026-01-{d:02d}"} for d in range(1, n + 1)]
-            com = _encode_hierarchical(regs, nature_per_col={"c": SPEC_REGISTRY["data-iso"]})
+            com = _encode_hierarchical(
+                regs, nature_per_col={"c": SPEC_REGISTRY["data-iso"]}
+            )
             sem = _encode_hierarchical(regs)
             assert ":dt" in com.split("\n", 1)[0], f"N={n}: o spec deveria ter vencido"
             assert len(com.encode("utf-8")) < len(sem.encode("utf-8"))

@@ -4,10 +4,10 @@ Tests SEM dependencias externas — rodam em CI sem precisar de
 Z:/tcf-data SQLite. Validam:
 - encode(dict) / decode(text) round-trip (API unificada, ADR-0014)
 - Edge cases: tabela vazia, lengths diferentes, nomes invalidos
-- Self-describing format (decoder dispatcha pelo shebang #TCF.8M)
+- Self-describing format (decoder dispatcha pelo shebang #TCF1M)
 
 Conexao:
-- ADR-0032 (#TCF.8M vira default; legado #TCF.6/.7 cortado)
+- ADR-0032 (#TCF1M vira default; legado #TCF.6/.7 cortado)
 - ADR-0014 (API unificada encode(list|dict) + side_outputs)
 - ADR-0013 (multi-column canonical API welded)
 - ADR-0011 (Pacote 1 canonical M10 single-col, base do multi)
@@ -22,14 +22,14 @@ from tcf import encode, decode, view
 from tcf.pipeline import DEFAULT_PIPELINE
 from tcf.side_outputs import SideOutputs
 
-# #TCF.8M e' o UNICO multi-col vivo (ADR-0032). Legado #TCF.6/.7 cortado de src/tcf
-# (git-as-compat pra comparacao historica). Meta INLINE apos o magic '#TCF.8M'.
+# #TCF1M e' o UNICO multi-col vivo (ADR-0032). Legado #TCF.6/.7 cortado de src/tcf
+# (git-as-compat pra comparacao historica). Meta INLINE apos o magic '#TCF1M'.
 
-_MAGIC = "#TCF.8M"
+_MAGIC = "#TCF1M"
 
 
 def _meta8(text: str) -> str:
-    """Meta INLINE do #TCF.8M: apos o magic (7 chars), ate' a 1a '\\n'."""
+    """Meta INLINE do #TCF1M: apos o magic (7 chars), ate' a 1a '\\n'."""
     line0 = text.split("\n", 1)[0]
     assert line0.startswith(_MAGIC), f"esperado {_MAGIC!r}: {line0[:12]!r}"
     return line0[len(_MAGIC) :]
@@ -83,7 +83,7 @@ class TestUnifiedDispatch:
         assert decode(text) == ["abc", "abcd", "abcde"]
 
     def test_encode_dict_returns_multi_with_shebang(self):
-        # #TCF.8M e' o default agora (ADR-0032; meta INLINE apos o magic)
+        # #TCF1M e' o default agora (ADR-0032; meta INLINE apos o magic)
         text = encode({"x": ["1", "2"]})
         assert text.startswith(_MAGIC)
 
@@ -96,11 +96,11 @@ class TestUnifiedDispatch:
         assert isinstance(decode(text), list)
 
     def test_encode_escalar_solto_vira_8h(self):
-        # CONTRATO ATUALIZADO (Passo 2): escalar solto deixou de ser TypeError e vira `.8H`
+        # CONTRATO ATUALIZADO (Passo 2): escalar solto deixou de ser TypeError e vira `#TCF1H`
         # `#V` (envelope; decode desembrulha e devolve o escalar). Dado nao-serializavel
-        # (ex.: funcao) continua fail-loud na fronteira do .8H.
+        # (ex.: funcao) continua fail-loud na fronteira do #TCF1H.
         assert decode(encode(123)) == 123
-        assert encode(123).startswith("#TCF.8H#V")
+        assert encode(123).startswith("#TCF1H#V")
         with pytest.raises(Exception):
             encode(lambda: 1)
 
@@ -114,12 +114,12 @@ class TestUnifiedDispatch:
 
 
 # ---------------------------------------------------------------------------
-# Default #TCF.8M (ADR-0032): fallback (ADR-0022) + header minimo (ADR-0023)
+# Default #TCF1M (ADR-0032): fallback (ADR-0022) + header minimo (ADR-0023)
 # ---------------------------------------------------------------------------
 
 
 class TestDefault08:
-    """#TCF.8M e' o default do encode multi-col (ADR-0032): fallback (min(TCF,raw,
+    """#TCF1M e' o default do encode multi-col (ADR-0032): fallback (min(TCF,raw,
     dict,split) por coluna) + header minimo (meta inline, ultima coluna sem size).
     Single-col nao tem header -> inalterado (orfao, 0029/0030)."""
 
@@ -169,7 +169,7 @@ class TestDefault08:
 
     def test_single_col_unaffected(self):
         text = encode(["abc", "abcd"])
-        assert text.startswith("#TCF.8\n")  # version-stamp, nao o multi '#TCF.8M'
+        assert text.startswith("#TCF1\n")  # version-stamp, nao o multi '#TCF1M'
         assert decode(text) == ["abc", "abcd"]
 
     @pytest.mark.parametrize(
@@ -193,7 +193,7 @@ class TestDefault08:
 
 class TestExplicitControls:
     """fallback/min_header re-expostos como knobs OPT-OUT (default True). Todo
-    multi-col sai #TCF.8M (ADR-0032); `min_header` controla so' a omissao do size
+    multi-col sai #TCF1M (ADR-0032); `min_header` controla so' a omissao do size
     da ultima coluna; `fallback` controla os `!`/`@`/`%` (raw/dict/split)."""
 
     def _table(self):
@@ -211,7 +211,7 @@ class TestExplicitControls:
 
     def test_fallback_off_keeps_min_header(self):
         # todas TCF (sem '!' nem '@') mas header minimo (ultima bare).
-        # fallback=False desliga raw E dict (V2-B). Ainda #TCF.8M (ADR-0032).
+        # fallback=False desliga raw E dict (V2-B). Ainda #TCF1M (ADR-0032).
         t = self._table()
         text = encode(t, fallback=False, min_header=True)
         assert text.startswith(_MAGIC)
@@ -223,7 +223,7 @@ class TestExplicitControls:
 
     def test_min_header_off_keeps_fallback(self):
         # fallback ('!'/'@') mas sem header minimo: a ultima coluna MANTEM size
-        # (todos os pares tem '='). Ainda #TCF.8M.
+        # (todos os pares tem '='). Ainda #TCF1M.
         t = self._table()
         text = encode(t, fallback=True, min_header=False)
         assert text.startswith(_MAGIC)
@@ -249,7 +249,7 @@ class TestExplicitControls:
             with pytest.raises(ValueError, match="VARIAS colunas"):
                 encode(["abc", "abcd"], **kw)
         text = encode(["abc", "abcd"])
-        assert text.startswith("#TCF.8\n")  # version-stamp, nao o multi '#TCF.8M'
+        assert text.startswith("#TCF1\n")  # version-stamp, nao o multi '#TCF1M'
         assert decode(text) == ["abc", "abcd"]
         # o `min_len` segue valendo no single-col, e é o que separa os dois casos
         ids = [f"{i:08d}" for i in range(40)]
@@ -405,7 +405,7 @@ class TestV2BDict:
         assert side.multi_info["dict_cols"] == []
 
     def test_dict_off_when_fallback_off(self):
-        # fallback=False desliga raw E dict -> #TCF.8M byte-limpo (so' tcf)
+        # fallback=False desliga raw E dict -> #TCF1M byte-limpo (so' tcf)
         t = self._lowcard_table()
         text = encode(t, fallback=False, min_header=False)
         assert text.startswith(_MAGIC)
@@ -549,15 +549,15 @@ class TestStructSplit:
 
 class TestEdgeCases:
     def test_dict_vazio_vira_8h_E(self):
-        # CONTRATO ATUALIZADO (Passo 2): `{}` (definicao vazia) vira `.8H` `#E`, nao fail-loud.
-        assert encode({}) == "#TCF.8H#E\n"
+        # CONTRATO ATUALIZADO (Passo 2): `{}` (definicao vazia) vira `#TCF1H` `#E`, nao fail-loud.
+        assert encode({}) == "#TCF1H#E\n"
         assert decode(encode({})) == {}
 
     def test_dict_ragged_vira_8h_objeto(self):
         # CONTRATO ATUALIZADO (Passo 2): dict com colunas de tamanhos diferentes (ragged) deixa
-        # de ser erro-de-tabela e vira `.8H` OBJETO (cada campo = seu proprio array). RT preserva.
+        # de ser erro-de-tabela e vira `#TCF1H` OBJETO (cada campo = seu proprio array). RT preserva.
         d = {"a": ["1", "2"], "b": ["x"]}
-        assert encode(d).startswith("#TCF.8H#O")
+        assert encode(d).startswith("#TCF1H#O")
         assert decode(encode(d)) == d
 
     @pytest.mark.parametrize(
@@ -596,32 +596,25 @@ class TestEdgeCases:
             assert decode(encode({nome: ["1", "2"]})) == {nome: ["1", "2"]}
 
     def test_coluna_com_none_fica_no_8m(self):
-        # A tabela RETANGULAR fica no `.8M` mesmo com `None` ou com coluna tipada: o
+        # A tabela RETANGULAR fica no `#TCF1M` mesmo com `None` ou com coluna tipada: o
         # tipo viaja como tag de 1 byte no meta e o nulo pelo slot 0 do core. Antes ela
-        # ia pro `.8H`, que nao roda o `min(tcf,raw,dict,split)` e cobrava ate' +43,6%
+        # ia pro `#TCF1H`, que nao roda o `min(tcf,raw,dict,split)` e cobrava ate' +43,6%
         # de bytes. O `None` segue PRESERVADO (nao vira '').
         table = {"a": ["x", None, "y"]}
-        assert encode(table).startswith("#TCF.8M")
+        assert encode(table).startswith("#TCF1M")
         assert decode(encode(table)) == {"a": ["x", None, "y"]}  # None PRESERVADO
-        # o que E' aninhado continua no `.8H`
-        assert encode([{"a": {"b": 1}}]).startswith("#TCF.8H")
-
-    def test_decode_legacy_magic_raises(self):
-        # #TCF.6/.7 CORTADOS (ADR-0032) -> fail-loud com dica de git
-        with pytest.raises(ValueError, match="legado"):
-            decode("#TCF.6 M\nbad\n")
-        with pytest.raises(ValueError, match="legado"):
-            decode("#TCF.7 M\nbad\n")
+        # o que E' aninhado continua no `#TCF1H`
+        assert encode([{"a": {"b": 1}}]).startswith("#TCF1H")
 
     def test_decode_unknown_discriminator_raises(self):
-        # discriminador desconhecido apos #TCF.8 -> fail-loud, nao decode orfao silencioso.
+        # discriminador desconhecido apos #TCF1 -> fail-loud, nao decode orfao silencioso.
         # ('H' NAO e' mais reservado — foi WELDED, T-CODE-TCF8H-WELD; ver test abaixo.)
         with pytest.raises(ValueError, match="desconhecido"):
-            decode("#TCF.8Zfoo\nbody")
+            decode("#TCF1Zfoo\nbody")
 
     def test_decode_hierarchical_welded(self):
-        # #TCF.8H agora DECODA (weld T-CODE-TCF8H-WELD): RT de um documento aninhado via
-        # a API unica encode()/decode() (Passo 2 — encode rota list[dict] pro .8H).
+        # #TCF1H agora DECODA (weld T-CODE-TCF8H-WELD): RT de um documento aninhado via
+        # a API unica encode()/decode() (Passo 2 — encode rota list[dict] pro #TCF1H).
         doc = [
             {"nome": "Ana", "telefones": ["t1", "t2"]},
             {"nome": "Bruno", "telefones": ["t3"]},
@@ -634,9 +627,9 @@ class TestEdgeCases:
 
 
 class TestTagDeTipoNoMeta:
-    """A tabela retangular TIPADA fica no `.8M`, e o tipo custa 1 byte de header.
+    """A tabela retangular TIPADA fica no `#TCF1M`, e o tipo custa 1 byte de header.
 
-    Antes, uma coluna `int` ou um `None` mandavam a tabela inteira pro `.8H`, que nao
+    Antes, uma coluna `int` ou um `None` mandavam a tabela inteira pro `#TCF1H`, que nao
     roda o `min(tcf,raw,dict,split)`: medido, +43,6% de bytes no adult-census.
     """
 
@@ -644,7 +637,7 @@ class TestTagDeTipoNoMeta:
         t = {"a": ["x", "y"], "n": [1, 2], "z": ["p", "q"]}
         texto = {"a": ["x", "y"], "n": ["1", "2"], "z": ["p", "q"]}
         w, w_txt = encode(t), encode(texto)
-        assert w.startswith("#TCF.8M")
+        assert w.startswith("#TCF1M")
         assert len(w) - len(w_txt) == 1  # so' a tag
         assert "N=n" in w.splitlines()[0]
 
@@ -666,7 +659,7 @@ class TestTagDeTipoNoMeta:
     def test_tabela_de_texto_nao_muda(self):
         """Sem coluna tipada, o header sai igual ao de antes: a tag e' opt-in do dado."""
         t = {"a": ["x", "y"], "z": ["p", "q"]}
-        assert encode(t).splitlines()[0] == "#TCF.8M!3=a,!z"
+        assert encode(t).splitlines()[0] == "#TCF1M!3=a,!z"
 
     def test_bool_usa_a_grafia_do_8h(self):
         """`true`/`false`, nao `True`/`False`: duas grafias quebrariam a canonicidade."""
@@ -674,15 +667,15 @@ class TestTagDeTipoNoMeta:
         assert "true" in corpo and "True" not in corpo
 
     def test_aninhado_continua_no_8h(self):
-        """O `.8H` segue dono do que E' aninhado: dict na celula e ragged.
+        """O `#TCF1H` segue dono do que E' aninhado: dict na celula e ragged.
 
         O 0-linha RETANGULAR saiu desta lista em 2026-08-26: ele ganhou grafia propria
-        no `.8M` (corpo `@` com tabelinha vazia). O ragged continua aqui.
+        no `#TCF1M` (corpo `@` com tabelinha vazia). O ragged continua aqui.
         """
-        assert encode([{"a": {"b": 1}}]).startswith("#TCF.8H")
-        assert encode([{"a": 1}, {"b": 2}]).startswith("#TCF.8H")
-        assert encode({"a": [], "b": ["x"]}).startswith("#TCF.8H")
-        assert encode({"a": []}) == "#TCF.8M@a\n0\n"
+        assert encode([{"a": {"b": 1}}]).startswith("#TCF1H")
+        assert encode([{"a": 1}, {"b": 2}]).startswith("#TCF1H")
+        assert encode({"a": [], "b": ["x"]}).startswith("#TCF1H")
+        assert encode({"a": []}) == "#TCF1M@a\n0\n"
 
     def test_size_hex_canonico(self):
         """A tag so' e' inequivoca porque o size e' hex minusculo canonico."""

@@ -3,19 +3,16 @@
 Pos-ADR-0014 (API unificada): a funcao publica e' `encode(dict)` /
 `decode(text)` em `tcf.encoder` / `tcf.decoder`. Este modulo provê a
 implementacao interna `_encode_multi` + `_decode_multi`, chamados por
-`encode()` / `decode()` quando dispatch identifica tipo dict ou shebang `#TCF.8M`.
+`encode()` / `decode()` quando dispatch identifica tipo dict ou shebang `#TCF1M`.
 
 Candidatos por coluna (fallback V2-A): tcf (sempre) / raw (`!`) / dict (`@`,
 [`dict_v2b`](dict_v2b.py)) / split (`%`, [`split`](split.py)). Paralelismo em
 [`parallel`](parallel.py) (host). Re-export publico em [`__init__`](__init__.py).
 
-Header format. **#TCF.8M e' o DEFAULT** (ADR-0032). Legado #TCF.6/#TCF.7
-CORTADO de src/tcf (git-as-compat pra comparacao historica; decode fail-loud).
-
-#TCF.8M — meta INLINE na linha do shebang (discriminador 1-char `M`, ADR-0029);
+#TCF1M — meta INLINE na linha do shebang (discriminador 1-char `M`, ADR-0029);
 byte-sizes em HEX (T-FMT-HEADER-BASE-HEX):
 
-    #TCF.8M<s1>=<n1>,!<s2>=<n2>,...,<nN>
+    #TCF1M<s1>=<n1>,!<s2>=<n2>,...,<nN>
     <body1><raw_body2>...<bodyN>
 
     - `!`/`@`/`%` antes do size = coluna raw (V2-A) / dict (V2-B) / split (V2-C).
@@ -27,7 +24,7 @@ byte-sizes em HEX (T-FMT-HEADER-BASE-HEX):
 Contratos de fronteira (T-FMT-NAME-ESCAPING M2 + T-QA-8 F0):
 - Nomes de coluna com `,`/`=`/`:`/`\\` e prefixo `!@%` sao ESCAPADOS com
   backslash no meta (aceitos); so' `\\n` e' proibido (separador de linha).
-- Nome '' = nome VAZIO, emitido como `\\z` no meta (ADR-0046, espelho do `.8H`) e
+- Nome '' = nome VAZIO, emitido como `\\z` no meta (ADR-0046, espelho do `#TCF1H`) e
   preservado no decode. Coluna ANONIMA (posicional) so' via `drop_names`.
 - Todas colunas devem ter mesmo numero de valores (0 inclusive: a tabela de 0 linhas
   sai com corpo `@` de tabelinha vazia, que diz zero sem ambiguidade).
@@ -52,11 +49,11 @@ from tcf.side_outputs import SideOutputs
 from tcf.wire import MAGIC_BASE_B, MAGIC_MULTI_B
 
 MAGIC_MULTI_V3 = MAGIC_MULTI_B  # multi-col DEFAULT (ADR-0032). Discriminador de 1 char:
-# 'M' logo apos #TCF.8 (SEM espaco); meta INLINE na linha
-# do shebang ('#TCF.8M<meta>\n'). Legado #TCF.6/.7 cortado.
+# 'M' logo apos #TCF1 (SEM espaco); meta INLINE na linha
+# do shebang ('#TCF1M<meta>\n').
 MAGIC_SINGLE_V3 = MAGIC_BASE_B  # single-col self-describing (SEM flag M -> single,
-# decode retorna list). Header numa linha: '#TCF.8 [nome]:spec'
-# (espaco = single+spec) ou '#TCF.8' (newline = version-stamp).
+# decode retorna list). Header numa linha: '#TCF1 [nome]:spec'
+# (espaco = single+spec) ou '#TCF1' (newline = version-stamp).
 # Opt-in. ADR-0027/0029.
 
 
@@ -192,11 +189,11 @@ def _unesc_name_strict(s: str) -> str:
 _HEX = "0123456789abcdef"
 
 # TAG DE TIPO por coluna, logo DEPOIS do size (`!aN=valor`). Duas tags bastam:
-# string e' o default (sem tag) e int-vs-float se deduz do valor, como o `.8H`
+# string e' o default (sem tag) e int-vs-float se deduz do valor, como o `#TCF1H`
 # ja' faz. MAIUSCULA porque o size e' hex minusculo canonico: fora do alfabeto
 # hex, a tag e' inequivoca e nenhum wire ja' emitido pode ser mal-lido.
 _TAG_DO_TIPO = {int: "N", float: "N", bool: "B"}
-_TIPO_DA_TAG = {"N": "n", "B": "b"}  # -> a grafia interna, a mesma do `.8H`
+_TIPO_DA_TAG = {"N": "n", "B": "b"}  # -> a grafia interna, a mesma do `#TCF1H`
 _TAGS = frozenset(_TIPO_DA_TAG)
 
 
@@ -205,7 +202,7 @@ def _hex_size(s: str) -> int:
 
     Canonico = o que `format(n, 'x')` emite: minusculo, sem zero a esquerda, sem
     sinal, sem '0x', sem separador, sem espaco. E' a MESMA regra que a familia .8
-    ja' aplica no bN de dominio (`dominio_bn.py`) e no `#TCF.8bB` (`decoder.py`),
+    ja' aplica no bN de dominio (`dominio_bn.py`) e no `#TCF1bB` (`decoder.py`),
     pela mesma razao: duas grafias para o mesmo valor quebram a canonicidade do
     wire, e um blob que so' UM lado aceita nao e' um formato.
 
@@ -216,20 +213,20 @@ def _hex_size(s: str) -> int:
     """
     if not s or any(c not in _HEX for c in s):
         raise ValueError(
-            f"meta corrompido: size hex invalido {s!r} no meta do #TCF.8M "
+            f"meta corrompido: size hex invalido {s!r} no meta do #TCF1M "
             f"(canonico: minusculo, sem sinal, sem '0x', sem zero a esquerda)"
         )
     n = int(s, 16)
     if f"{n:x}" != s:  # grafia MINIMA: '05' nao e' '5'
         raise ValueError(
-            f"meta corrompido: size nao-canonico {s!r} no meta do #TCF.8M "
+            f"meta corrompido: size nao-canonico {s!r} no meta do #TCF1M "
             f"(canonico: {n:x})"
         )
     return n
 
 
 def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | None]]:
-    """Parse do meta INLINE do #TCF.8M -> [(size, name, mode, nature_id)] por coluna.
+    """Parse do meta INLINE do #TCF1M -> [(size, name, mode, nature_id)] por coluna.
 
     FONTE UNICA do parse do meta — `_decode_multi_impl` E `tcf.view` consomem
     daqui: paridade decode/view por CONSTRUCAO, nao por verificacao (BUG-02,
@@ -295,7 +292,7 @@ def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | 
             size = _hex_size(size_str)
             # O sentinela de corrupcao e' o TOKEN CRU vazio ('<size>='), checado
             # ANTES do unescape — `\z` des-escapa pra '' e e' LEGITIMO (ADR-0046,
-            # mesmo desenho do `.8H`: "o parse passou a checar o TOKEN CRU").
+            # mesmo desenho do `#TCF1H`: "o parse passou a checar o TOKEN CRU").
             if name == "":
                 raise ValueError(
                     "meta corrompido: nome de coluna DECLARADO vazio ('<size>=') — "
@@ -338,7 +335,7 @@ def _nomes_resolvidos(pairs) -> list[str]:
     Resolvendo aqui, a paridade e' por CONSTRUCAO e o guard e' herdado.
 
     Fail-loud em colisao: um nome EXPLICITO
-    que casa com o posicional de uma anonima (ex.: `#TCF.8M!5,!5=0,!fim`) fazia o
+    que casa com o posicional de uma anonima (ex.: `#TCF1M!5,!5=0,!fim`) fazia o
     `decode` devolver MENOS colunas do que o header declara — a 2a sobrescrevia a 1a no
     dict — e a `view` servir os MESMOS bytes em duas chaves, reportando as 3 colunas
     (pior: a contagem nao denunciava). Nos dois casos CALADO, e os cheques do BUG-05 nao
@@ -390,11 +387,10 @@ def _encode_multi(
             Fase 1). Default = M10 canonical.
         fallback: candidatos V2 por coluna (ADR-0022/0025/0026). **Default
             True**: escolhe min(tcf, raw, dict, split). False -> so' candidato
-            tcf em toda coluna (comparacao/regressao; o magic segue #TCF.8M —
-            legado #TCF.6 CORTADO, ADR-0032, git-as-compat).
+            tcf em toda coluna (comparacao/regressao; o magic segue #TCF1M).
         min_header: ultima coluna sem size (corpo ate' EOF; ADR-0023,
             O-FMT-15). **Default True**. False -> todas as colunas com size
-            (inspecao); meta segue INLINE (#TCF.8M). Ultima coluna ANONIMA e'
+            (inspecao); meta segue INLINE (#TCF1M). Ultima coluna ANONIMA e'
             SEMPRE sem size (gramatica: size bare no ultimo token colidiria
             com nome — achado adversarial F0).
         min_len: override do min_len do OBAT (mesmo p/ todas as colunas). None
@@ -431,7 +427,7 @@ def _encode_multi(
         # nao pode vencer o FLOOR por construcao (original e transformado tem o mesmo
         # tamanho, e o `:id` so' soma bytes). Deixar passar seria descartar em silencio o
         # que o chamador declarou, que e' a classe de defeito do T-NATURE-IGNORADA-CALADA.
-        # Antes de 2026-08-26 esta entrada nem chegava aqui: ela caia no `.8H`, que ja'
+        # Antes de 2026-08-26 esta entrada nem chegava aqui: ela caia no `#TCF1H`, que ja'
         # levantava. Fail-loud CONTINUA, so' muda o ponto e a mensagem.
         alvo = sorted(set(nature_specs) & set(table))
         if alvo:
@@ -441,7 +437,7 @@ def _encode_multi(
             )
 
     for col_name in table.keys():
-        # #TCF.8M default (ADR-0032): separadores do meta (,/=/:) + '\' + prefixo de
+        # #TCF1M default (ADR-0032): separadores do meta (,/=/:) + '\' + prefixo de
         # modo (!@%) inicial sao ESCAPADOS no nome (_esc_name, T-FMT-NAME-ESCAPING, M2).
         # LF e CR ficam proibidos. O LF e' o separador de linha do meta (irrepresentavel); o
         # CR viajava CRU no wire (medido: `encode({'c\r': [...]})` emitia o byte 0d dentro do
@@ -519,11 +515,11 @@ def _encode_multi(
     # escolhe min(TCF, raw). Raw = "\n".join(valores), usado so' quando e'
     # ESTRITAMENTE menor E seguro (sem '\n' embutido — que quebraria o split
     # do decode). Marca raw com '!' ANTES do size no par meta (`!<size>=<name>`)
-    # — '!' nunca colide com nomes (size e' hex-digito). Sempre #TCF.8M (ADR-0032);
+    # — '!' nunca colide com nomes (size e' hex-digito). Sempre #TCF1M (ADR-0032);
     # `fallback`/`min_header` controlam so' os candidatos/last-col-sizeless.
     # Candidatos por coluna: tcf (sempre), raw (V2-A, ADR-0022), dict (V2-B,
     # ADR-0025). Escolhe o MENOR -> zero-regressao por construcao. Tudo gated por
-    # `fallback`: com fallback=False so' tcf -> #TCF.6 legado byte-identico.
+    # `fallback`: com fallback=False so' tcf.
     # FLOOR (T-SPEC-DEEPDIVE §5.1): a nature vira candidato do min() por coluna.
     # nature_ids EMITIDO = so' as colunas onde a nature venceu (nao mais input).
     nature_ids: dict[str, str] = {}
@@ -550,7 +546,7 @@ def _encode_multi(
             ultima_bare = (min_header or drop_names) and i == last_i
             if tag and ultima_bare and not (drop_names and last_i == 0):
                 # sem size nao ha' onde ancorar a tag: a coluna tipada PAGA o size.
-                # Mesmo trade que o `.8H` ja' faz ("coluna tipada sempre emite
+                # Mesmo trade que o `#TCF1H` ja' faz ("coluna tipada sempre emite
                 # :size+tag"). Custa 3 a 6 B, uma vez por tabela.
                 #
                 # EXCECAO: tabela ANONIMA de UMA coluna. Ali `!3N` seria ambiguo com
@@ -659,10 +655,7 @@ def _encode_multi(
 
     used_fallback = bool(fallback_cols)
     used_v2 = used_fallback or bool(dict_cols) or bool(split_cols) or min_header
-    # #TCF.8M e' o formato DEFAULT do multi-col (ADR-0032). O legado
-    # #TCF.6/#TCF.7 foi CORTADO de src/tcf (git-as-compat pra comparacao historica).
-    # Single-col NAO muda (orfao default, 0029/0030). used_v2 mantido so' p/ o campo
-    # de side_outputs (nao decide mais o magic).
+    # used_v2 alimenta o diagnóstico sem mudar a assinatura.
     body_concat = b"".join(b for _, b, _ in final_bodies)
     full = _serialize(final_bodies, nature_ids)
     header_bytes = len(full) - len(body_concat)
@@ -676,7 +669,7 @@ def _encode_multi(
             "header_bytes": header_bytes,
             "body_bytes": len(body_concat),
             "parallel_workers": n_workers if use_parallel else 0,
-            "format": "v3",  # #TCF.8M (ADR-0032 default); used_v2 abaixo detalha as features
+            "format": "v3",  # #TCF1M (ADR-0032 default); used_v2 abaixo detalha as features
             "used_v2_features": used_v2,
             "fallback_cols": list(fallback_cols),
             "dict_cols": list(dict_cols),
@@ -707,7 +700,7 @@ def _decode_multi_impl(
     Retorna (result, nature_ids, casts_adiados).
 
     `nature_ids` = {col_name -> nature-id STRING} extraido do sufixo ':id' do meta-line
-    (#TCF.8, ADR-0027); vazio pra #TCF.6/7. A APLICACAO da nature (resolve +
+    (#TCF1, ADR-0027). A APLICACAO da nature (resolve +
     decode_value) fica no `decode()` publico, que resolve a precedencia
     header-vs-usuario. Mantem multi/core agnostico de nature (so' PARSEIA a tag, nao
     depende de tcf.natures).
@@ -717,8 +710,7 @@ def _decode_multi_impl(
     desfaze-la le' `01` como numero e levanta. O chamador aplica `_dec_scalar` DEPOIS do
     `decode_value`. Coluna sem nature segue castada aqui mesmo, como sempre.
 
-    Aceita SO' #TCF.8M (ADR-0032; legado #TCF.6/.7 cortado -> fail-loud no decode()
-    publico). Meta INLINE: `!` = raw (V2-A), `@` = dict (V2-B), `%` = split; sufixo
+    Meta INLINE: `!` = raw (V2-A), `@` = dict (V2-B), `%` = split; sufixo
     `:id` = nature; par sem `=` = ultima coluna (corpo ate' EOF). Sizes em HEX.
     Self-describing: magic + forma dos pares dizem tudo.
     """
@@ -730,15 +722,11 @@ def _decode_multi_impl(
     if nl1 == -1:
         raise ValueError("formato invalido: sem linha 1 (shebang)")
     line1 = raw[:nl1]
-    # #TCF.8M e' o UNICO multi-col vivo (ADR-0032). Legado #TCF.6/#TCF.7
-    # CORTADO de src/tcf — fail-loud com dica de git (o decode() publico ja' rejeita
-    # antes com msg de legado; aqui e' defesa em profundidade).
     if not line1.startswith(MAGIC_MULTI_V3):
         raise ValueError(
-            f"multi-col: esperado {MAGIC_MULTI_V3!r} (#TCF.8M). Legado #TCF.6/#TCF.7 "
-            f"cortado (ADR-0032) — git checkout <pre-0.8> pra ler; got {line1[:20]!r}"
+            f"multi-col: esperado {MAGIC_MULTI_V3!r}, recebido {line1[:20]!r}"
         )
-    # meta INLINE na linha do shebang (#TCF.8M<meta>\n<bodies>).
+    # meta INLINE na linha do shebang (#TCF1M<meta>\n<bodies>).
     meta_str = line1[len(MAGIC_MULTI_V3) :].decode("utf-8")
     cursor = nl1 + 1
     # BUG-08 (lote 3, fold): meta vazio + body vazio e' NAO-EMITIVEL (0-rows e'
@@ -748,7 +736,7 @@ def _decode_multi_impl(
     # definitiva do vazio: T-API-BOUNDARY-CONTRACTS (pre-1.0).
     if not meta_str and cursor >= len(raw):
         raise ValueError(
-            "blob corrompido: meta vazio sem body ('#TCF.8M\\n' nao-emitivel — "
+            "blob corrompido: meta vazio sem body ('#TCF1M\\n' nao-emitivel — "
             "0 linhas nao e' representavel; T-QA-8 BUG-08)"
         )
     # Parse POSITION-AWARE (ADR-0029) delegado a `_parse_meta` — FONTE UNICA
@@ -817,7 +805,7 @@ def _decode_multi_impl(
                 casts_adiados[col] = tipo
             else:
                 # o header declarou o tipo: devolve o VALOR, nao a grafia. `_dec_scalar`
-                # e' o mesmo do `.8H`, entao as duas rotas concordam por construcao
+                # e' o mesmo do `#TCF1H`, entao as duas rotas concordam por construcao
                 # (int vs float sai do proprio valor; nulo continua nulo).
                 from tcf.hierarchical import _dec_scalar
 
@@ -867,7 +855,7 @@ def _decode_multi(
 def _to_str(v) -> str:
     """Stringify uniforme. NULL/None -> '' (ADR-0013).
 
-    `bool` sai `true`/`false`, nao `True`/`False`: e' a grafia que o `.8H` ja'
+    `bool` sai `true`/`false`, nao `True`/`False`: e' a grafia que o `#TCF1H` ja'
     emite e que o `_dec_scalar` le'. Uma segunda grafia pro mesmo valor quebraria
     a canonicidade do wire, e as duas rotas divergiriam no round-trip.
     """

@@ -21,15 +21,15 @@ SAMPLES = ROOT / "datasets" / "samples"
 
 # O tamanho mostra a variação de custo. O digest detecta trocas de mesmo tamanho.
 REAL_WORLD_BYTES_FROZEN = {
-    "retail-description-2k": (27588, "online-retail/description-2k.csv"),
-    "retail-stockcode-2k": (11237, "online-retail/stockcode-2k.csv"),
-    "lineitem-comment-2k": (50605, "tpch-sf001/lcomment-2k.csv"),
+    "retail-description-2k": (27587, "online-retail/description-2k.csv"),
+    "retail-stockcode-2k": (11236, "online-retail/stockcode-2k.csv"),
+    "lineitem-comment-2k": (50604, "tpch-sf001/lcomment-2k.csv"),
 }
 
 REAL_WORLD_SHA256 = {
-    "retail-description-2k": "042c7a4b1ca021a302c952deb75b86da54f1a8bc84a16a577e4d03e61bb9a951",  # pragma: allowlist secret
-    "retail-stockcode-2k": "5ed2d1190461ef824f3a9542e79844b7eefa0e80b42597533c568717e5136b70",  # pragma: allowlist secret
-    "lineitem-comment-2k": "04ddb0229df141f35775003ed5b05b0bb943d49ab3312648c8294075570955fd",  # pragma: allowlist secret
+    "retail-description-2k": "bd53ad11b4622241623063df2d029a9ebebb69233ca7e619a4ae86557a5810d2",  # pragma: allowlist secret
+    "retail-stockcode-2k": "cdfc403ee7519849e82ca63c13094d3383475c6c2e58ac2155aa11d43c26b545",  # pragma: allowlist secret
+    "lineitem-comment-2k": "bfeae26c2c8eb6a94ee9ae525b8a77fbf5ffc69a3130f4f59b42665be802f839",  # pragma: allowlist secret
 }
 
 

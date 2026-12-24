@@ -28,21 +28,21 @@ def test_limite_invalido_antes_de_rotear(bad):
 @pytest.mark.parametrize(
     "data, prefix, limit",
     [
-        (["ok"] * 5000, "#TCF.8\n", 5000),
-        ([f"pedido-2026-{i:05d}" for i in range(5000)], "#TCF.8!", 5000),
-        ([True, False] * 25, "#TCF.8b1", 50),
-        ([None, False, True] * 25, "#TCF.8b2", 75),
-        (["SP", "RJ"] * 40, "#TCF.8B", 80),
-        ([1, 2] * 60, "#TCF.8nB", 120),
-        ({"a": ["a", "b", "c"], "b": ["x", "y", "z"]}, "#TCF.8M!", 3),
-        ({"a": ["SP", "RJ"] * 40}, "#TCF.8M@", 80),
-        ({"a": [f"{i * 97}.{i % 100:02d}" for i in range(80)]}, "#TCF.8M%", 80),
-        ([{"x": i} for i in range(3)], "#TCF.8R", 3),
-        ([{"x": {"y": str(i)}} for i in range(5)], "#TCF.8H", 5),
-        ([{}, {}, {}], "#TCF.8H#D", 3),
-        ({"id": 1, "v": [1, 2, 3]}, "#TCF.8H#O", 3),
-        ([[1, 2], [3]], "#TCF.8H#V", 3),
-        ([{"v": [1, 2]}, {"v": [3, 4]}], "#TCF.8H", 4),
+        (["ok"] * 5000, "#TCF1\n", 5000),
+        ([f"pedido-2026-{i:05d}" for i in range(5000)], "#TCF1!", 5000),
+        ([True, False] * 25, "#TCF1b1", 50),
+        ([None, False, True] * 25, "#TCF1b2", 75),
+        (["SP", "RJ"] * 40, "#TCF1B", 80),
+        ([1, 2] * 60, "#TCF1nB", 120),
+        ({"a": ["a", "b", "c"], "b": ["x", "y", "z"]}, "#TCF1M!", 3),
+        ({"a": ["SP", "RJ"] * 40}, "#TCF1M@", 80),
+        ({"a": [f"{i * 97}.{i % 100:02d}" for i in range(80)]}, "#TCF1M%", 80),
+        ([{"x": i} for i in range(3)], "#TCF1R", 3),
+        ([{"x": {"y": str(i)}} for i in range(5)], "#TCF1H", 5),
+        ([{}, {}, {}], "#TCF1H#D", 3),
+        ({"id": 1, "v": [1, 2, 3]}, "#TCF1H#O", 3),
+        ([[1, 2], [3]], "#TCF1H#V", 3),
+        ([{"v": [1, 2]}, {"v": [3, 4]}], "#TCF1H", 4),
     ],
     ids=[
         "rle",
@@ -77,7 +77,7 @@ def test_dominio_apos_os_indices():
 
     values = ["SP", "MG"] * 8
     _, wire = candidatos(values, _encode_column, None)
-    assert wire.startswith("#TCF.8C")
+    assert wire.startswith("#TCF1C")
     assert decode(wire, max_length=len(values)) == values
     with pytest.raises(ValueError, match="max_length"):
         decode(wire, max_length=len(values) - 1)
@@ -87,7 +87,7 @@ def test_limite_de_uniao_inclui_cabeca_e_extras():
     data = [True, "sim", None] * 15
     with pytest.warns(UserWarning, match="MISTOS"):
         wire = encode(data)
-    assert wire.startswith("#TCF.8bB")
+    assert wire.startswith("#TCF1bB")
     assert decode(wire, max_length=len(data)) == data
     with pytest.raises(ValueError, match="max_length"):
         decode(wire, max_length=len(data) - 1)
@@ -157,7 +157,7 @@ def test_teto_antes_da_remontagem(monkeypatch):
 def test_subtabela_de_digitos_nao_admite_outro_split():
     data = {"c0": [f"{i * 97}.{i % 100:02d}" for i in range(80)], "c1": ["1"] * 80}
     sub = encode(data)
-    assert sub.startswith("#TCF.8M%")
+    assert sub.startswith("#TCF1M%")
     with pytest.raises(ValueError, match="split aninhado"):
         _decode_struct_split(b"7\n0:1:.0:" + sub.encode())
 

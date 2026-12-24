@@ -4,6 +4,7 @@ O runner é FERRAMENTA de medição: precisa de validação própria antes de us
 validação (regra de tools científicos). Aqui: contrato do registro + o pino
 rápido (D17a) — a validação COMPLETA dos 3 pinos é `--validate-pins` (F1-4).
 """
+
 from __future__ import annotations
 
 import sys
@@ -15,7 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from bench_evidencia import (  # noqa: E402
-    PIN_D17A, load_csv_multi, run_case, serialize_side, validate_pins,
+    PIN_D17A,
+    load_csv_multi,
+    run_case,
+    serialize_side,
+    validate_pins,
 )
 from bench_evidencia_probes import env_fingerprint, measure_repeat  # noqa: E402
 
@@ -36,8 +41,13 @@ class TestRunnerContract:
         assert set(rec["side"]["multi_info"]["col_modes"]) == {"a", "b"}
 
     def test_transform_uses_content_plus_idempotence(self):
-        rec = run_case("mini-sort", {"k": ["b", "a", "b"], "v": ["1", "2", "3"]},
-                       {"sort_by": "k"}, n=1, warmup=0)
+        rec = run_case(
+            "mini-sort",
+            {"k": ["b", "a", "b"], "v": ["1", "2", "3"]},
+            {"sort_by": "k"},
+            n=1,
+            warmup=0,
+        )
         assert rec["rt_ok"] is True
         assert rec["rt_mode"] == "conteudo-sob-transformacao + idempotencia-2a-geracao"
 
@@ -45,16 +55,23 @@ class TestRunnerContract:
         # achado da verificação F1: idempotência sozinha aceitava decode
         # constante — o cheque de CONTEÚDO (multiset de linhas) tem que pegar
         import bench_evidencia as be
+
         const = {"k": ["z", "z", "z"], "v": ["9", "9", "9"]}
         monkeypatch.setattr(be, "decode", lambda blob: dict(const))
-        rec = be.run_case("evil", {"k": ["b", "a", "c"], "v": ["1", "2", "3"]},
-                          {"sort_by": "k"}, n=1, warmup=0)
+        rec = be.run_case(
+            "evil",
+            {"k": ["b", "a", "c"], "v": ["1", "2", "3"]},
+            {"sort_by": "k"},
+            n=1,
+            warmup=0,
+        )
         assert rec["rt_ok"] is False and "bytes" not in rec
 
     def test_stamp_header_classified(self):
-        rec = run_case("stamped", ["alpha", "beta", "alpha"],
-                       {"stamp": True}, n=1, warmup=0)
-        assert rec["rt_ok"] and rec["bytes"]["header"] == len("#TCF.8\n")
+        rec = run_case(
+            "stamped", ["alpha", "beta", "alpha"], {"stamp": True}, n=1, warmup=0
+        )
+        assert rec["rt_ok"] and rec["bytes"]["header"] == len("#TCF1\n")
 
     def test_rt_gate_no_numbers_without_rt(self, monkeypatch):
         monkeypatch.setattr("bench_evidencia.decode", lambda blob: ["a"])
@@ -63,19 +80,22 @@ class TestRunnerContract:
         assert {"bytes", "timing", "memory"}.isdisjoint(rec)
 
     def test_d17a_pin_fast(self):
-        cols = load_csv_multi(ROOT / "datasets" / "synthetic"
-                              / "D17a-multi-column-mixed.csv")
+        cols = load_csv_multi(
+            ROOT / "datasets" / "synthetic" / "D17a-multi-column-mixed.csv"
+        )
         rec = run_case("D17a", cols, n=1, warmup=0)
         assert rec["bytes"]["total"] == PIN_D17A, (
-            "runner divergiu do pino D17a — bug do RUNNER (F1-4)")
+            "runner divergiu do pino D17a — bug do RUNNER (F1-4)"
+        )
 
     def test_serialize_side_is_json_safe(self):
         import json
         from tcf.side_outputs import SideOutputs
         from tcf import encode
+
         side = SideOutputs()
         encode({"a": ["x", "x", "x"], "b": ["1", "2", "3"]}, side_outputs=side)
-        json.dumps(serialize_side(side))    # não pode estourar
+        json.dumps(serialize_side(side))  # não pode estourar
 
 
 class TestProbesPortable:
@@ -112,4 +132,5 @@ class TestPinsFull:
         for probe in ("measure_repeat", "peak_heap_bytes", "peak_rss_bytes"):
             monkeypatch.setattr(f"bench_evidencia.{probe}", unexpected_probe)
         assert validate_pins(verbose=False), (
-            "runner divergiu da régua (D1-D9/D17a/real-world) — bug do RUNNER")
+            "runner divergiu da régua (D1-D9/D17a/real-world) — bug do RUNNER"
+        )

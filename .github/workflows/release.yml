@@ -7,8 +7,8 @@ name: Release
 # (https://docs.pypi.org/trusted-publishers/). Enquanto nao cadastrado,
 # o passo de publish falha de forma explicita (build/gate continuam validos).
 #
-# Versionamento (ADR-0024): a tag e' o contador de release (desacoplado do
-# formato #TCF.N). Antes de taggear: bumpar `version` no pyproject.toml e
+# Versionamento (ADR-0053): a tag e' o contador de release (desacoplado do
+# formato #TCF1). Antes de taggear: bumpar `version` no pyproject.toml e
 # garantir CI verde no commit alvo.
 
 on:
@@ -111,7 +111,10 @@ jobs:
           import os, tcf
           esperada = os.environ["ESPERADA"].lstrip("v")
           t = {"a": ["1", "2", "3"], "b": ["x", "y", "z"]}
-          assert tcf.decode(tcf.encode(t)) == t, "round-trip da wheel falhou"
+          wire = tcf.encode(t)
+          assert wire.startswith("#TCF1M"), "assinatura do formato não confere"
+          assert tcf.decode(wire) == t, "round-trip da wheel falhou"
+          assert tcf.decode("#TCF1\nabc\n1d\n") == ["abc", "abcd"]
           assert tcf.__version__ == esperada, f"wheel {tcf.__version__} != tag {esperada}"
           print("smoke OK —", tcf.__version__)
           PY

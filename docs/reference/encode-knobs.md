@@ -1,7 +1,7 @@
 # Reference: knobs de `encode()`
 
 Referência dos parâmetros opt-in de [`tcf.encode`](../../src/tcf/encoder.py). O uso sem argumentos
-produz o formato **0.8** sem perdas (`#TCF.8M`, ou `#TCF.8R` se a entrada for lista de registros);
+produz o formato **1.0** sem perdas (`#TCF1M`, ou `#TCF1R` se a entrada for lista de registros);
 os parâmetros abaixo só mudam bytes/layout **quando passados explicitamente**.
 
 <!-- doctest: skip -->
@@ -39,9 +39,9 @@ Avalie a política na ordem de entrada da aplicação, incluindo o custo da leit
 | `min_header` | bool | `True` | header mínimo (meta inline, tamanhos hex, última coluna sem size) | economiza bytes de header |
 | `min_len` | int\|None | `None` (auto) | override do `min_len` do OBAT (afixos com `length < min_len` viram literal) | muda bytes só quando passado |
 | `sort_by` | str\|None | `None` | **autoriza** reordenar as linhas pela coluna nomeada; o encoder emite as duas versões e fica com a menor | **zero-regressão** por construção (escolhe o menor), **order-free** |
-| `drop_names` | bool | `False` | tira os nomes das colunas do header; a **ordem** passa a ser o contrato | economiza o header dos nomes (medido: 39 → 31 B em 2 colunas); o `decode` devolve `'0'`, `'1'`, ... |
-| `stamp` | bool\|None | `None` | emite ou não a magic `#TCF.8` | só tem efeito em **single-col**: `False` tira a magic. Em multi-col a magic é estrutural e o knob não muda o wire |
-| `name` | str\|None | `None` | rótulo do header em single-col **com** `schema` (`#TCF.8 nome:spec`) | soma o tamanho do rótulo; sem `schema` a chamada **levanta**, em vez de ignorar calado |
+| `drop_names` | bool | `False` | tira os nomes das colunas do header; a **ordem** passa a ser o contrato | economiza o header dos nomes; o `decode` devolve `'0'`, `'1'`, ... |
+| `stamp` | bool\|None | `None` | emite ou não a magic `#TCF1` | só tem efeito em **single-col**: `False` tira a magic. Em multi-col a magic é estrutural e o knob não muda o wire |
+| `name` | str\|None | `None` | rótulo do header em single-col **com** `schema` (`#TCF1 nome:spec`) | soma o tamanho do rótulo; sem `schema` a chamada **levanta**, em vez de ignorar calado |
 
 ### `fallback` (default `True`)
 O encoder calcula o corpo TCF e compara o tamanho com os candidatos
@@ -52,7 +52,7 @@ pode abrir uma tabela de campos. Com `fallback=False`, permanece o corpo TCF,
 ressalvado o marcador obrigatório das colunas de zero linhas.
 
 ### `min_header` (default `True`)
-Header compacto: meta inline após `#TCF.8M`, tamanhos em hexadecimal e **última coluna sem `size`** (corpo até EOF).
+Header compacto: meta inline após `#TCF1M`, tamanhos em hexadecimal e **última coluna sem `size`** (corpo até EOF).
 - `min_header=False` → todas as colunas não-anônimas recebem tamanho no meta.
 
 ### `min_len` (int ≥ 1, ou `None`)
@@ -89,13 +89,13 @@ ganha = {"k":      ["2", "10", "2", "10", "3", "2", "10", "3"],
          "nome":   ["beta", "alfa", "beta", "alfa", "gama", "beta", "alfa", "gama"],
          "cidade": ["Recife", "Natal", "Recife", "Natal", "Belem", "Recife", "Natal", "Belem"]}
 
-len(encode(ganha)), len(encode(ganha, sort_by="k"))    # 104, 98: ordenar encolhe
+assert len(encode(ganha, sort_by="k").encode()) < len(encode(ganha).encode())
 decode(encode(ganha, sort_by="k"))["k"]                # ['10','10','10','2','2','2','3','3']
 
 perde = dict(ganha, nome=["a", "b", "c", "d", "e", "f", "g", "h"],
                     cidade=["p", "q", "r", "s", "t", "u", "v", "w"])
 
-len(encode(perde)), len(encode(perde, sort_by="k"))    # 77, 77: o encoder desistiu
+assert len(encode(perde, sort_by="k").encode()) == len(encode(perde).encode())
 decode(encode(perde, sort_by="k"))["k"]                # ['2','10','2','10','3','2','10','3']
 ```
 
@@ -119,6 +119,6 @@ continua estrito, porque ele é o inspetor de layout.
 
 - [ADR-0022](../adr/0022-v2a-fallback-identity-weld.md) (V2-A `!`), [ADR-0025](../adr/0025-v2b-dictionary-categorical-weld.md) (V2-B `@`), [ADR-0026](../adr/0026-structural-split-weld.md) (split `%`)
 - [ADR-0023](../adr/0023-v2-minimal-header-weld.md) (header mínimo)
-- [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) (`#TCF.8R`, a forma da entrada como metadado), [ADR-0050](../adr/0050-sort-by-vira-candidato-o-floor-decide.md) (`sort_by` vira candidato)
+- [ADR-0049](../adr/0049-marcador-r-a-forma-da-entrada-e-metadado.md) (`#TCF1R`, a forma da entrada como metadado), [ADR-0050](../adr/0050-sort-by-vira-candidato-o-floor-decide.md) (`sort_by` vira candidato)
 - [docs/algorithms/TCF-format.md](../algorithms/TCF-format.md) (spec do formato)
 - [how-to/inspect-compression.md](../how-to/inspect-compression.md)

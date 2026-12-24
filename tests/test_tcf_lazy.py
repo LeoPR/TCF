@@ -16,13 +16,13 @@ from tcf import encode, decode, view, SPEC_CNPJ  # noqa: E402
 from tcf.natures import SPEC_DATA_ISO  # noqa: E402
 
 
-# ---- #TCF.8 self-describing: natures (revertidas lazy) + colunas anonimas ----
+# ---- #TCF1 self-describing: natures (revertidas lazy) + colunas anonimas ----
 
 
 def test_lazy_tcf8_nature_reverte():
     table = {"doc": ["11.222.333/0001-81", "11.222.333/0001-81"], "x": ["a", "b"]}
     blob = encode(table, schema={"doc": SPEC_CNPJ})
-    assert blob.startswith("#TCF.8M")  # familia self-describing
+    assert blob.startswith("#TCF1M")  # familia self-describing
     v = view(blob)
     assert v.columns == ["doc", "x"]
     # coluna com nature volta REVERTIDA (decode_value lazy no _col)
@@ -40,7 +40,7 @@ def test_lazy_tcf8_nature_em_modo_dict_reverte_no_where_e_group():
     `LazyTCF._reverte_nature`, usada pelos DOIS caminhos.
 
     O regime importa: a nature so' vence o FLOOR em modo dict com k moderado — k=50/n=400
-    emite `#TCF.8M@...=dt:dt,@v` (re-pin 2026-08-13, weld A ADR-0041: o `:id` e' o
+    emite `#TCF1M@...=dt:dt,@v` (re-pin 2026-08-13, weld A ADR-0041: o `:id` e' o
     wire_id `dt`; a coluna por acaso tambem se chama `dt`). Com k pequeno o dict sem
     nature ganha e a coluna nem carrega `:id`, que era por que o bug passava despercebido.
     """
@@ -387,8 +387,8 @@ class TestColunaPosicionalNaView:
         assert vb.where("qtd", "10").count() == 3  # o tipo certo passa igual
 
 
-# ---- Weld 2026-08-23: view() sobre `.8H` que e' TABELA RETANGULAR ----
-# Uma coluna tipada (ou um None) tira o dict do `.8M`, e o view recusava a tabela
+# ---- Weld 2026-08-23: view() sobre `#TCF1H` que e' TABELA RETANGULAR ----
+# Uma coluna tipada (ou um None) tira o dict do `#TCF1M`, e o view recusava a tabela
 # inteira: `BUG-VIEW-RECUSA-COLUNA-TIPADA`. O tipo primitivo ja' e' um spec, so' que
 # implicito, e ja' viaja no header; aqui o view passa a ler o que esta' declarado.
 
@@ -453,7 +453,7 @@ class TestViewSobreTabelaTipada:
         assert vt.materialized_bytes < vt.total_bytes
 
     def test_null_em_coluna_de_texto(self):
-        """Um `None` tambem tirava a tabela do `.8M`, sem tipo nenhum envolvido."""
+        """Um `None` tambem tirava a tabela do `#TCF1M`, sem tipo nenhum envolvido."""
         v = view(encode({"a": ["x", None, "z"], "b": ["1", "2", "3"]}))
         assert v.select() == [
             {"a": "x", "b": "1"},
@@ -1308,9 +1308,9 @@ class TestNuloNaChaveDeGrupo:
 
 
 class TestViewDesfazEscapeDoHierarquico:
-    """A `view` do `.8H` des-escapa a folha, como o `decode` (onda 2, 2026-08-27).
+    """A `view` do `#TCF1H` des-escapa a folha, como o `decode` (onda 2, 2026-08-27).
 
-    O `.8H` escapa a barra invertida e LF/CR nas folhas (`_esc_leaf`). O `decode`
+    O `#TCF1H` escapa a barra invertida e LF/CR nas folhas (`_esc_leaf`). O `decode`
     desfazia; a `view`
     nao, entao TODA coluna de texto voltava escapada. `c:\tmp` virava `c:\\tmp`, o
     `where` pelo valor real respondia 0 e o `group_count` inventava chave. Atinge caminho
@@ -1337,7 +1337,7 @@ class TestViewDesfazEscapeDoHierarquico:
         assert view(wire).distinct("a") == ["c:\tmp", "x"]
 
     def test_as_outras_rotas_nao_regridem(self):
-        """Contra-prova: `.8M` e single-col NAO escapam folha, e nao podem ser tocados.
+        """Contra-prova: `#TCF1M` e single-col NAO escapam folha, e nao podem ser tocados.
 
         Elas proibem LF no valor em vez de escapar, entao um des-escape ali comeria
         barras legitimas do dado.
@@ -1426,7 +1426,7 @@ class TestContarValoresPresentesVsPosicoes:
 
 
 class TestViewObjetoNaoRetangular:
-    """#7: `#TCF.8H#O` de colunas desiguais era ACEITO pela view, que respondia `nrows`
+    """#7: `#TCF1H#O` de colunas desiguais era ACEITO pela view, que respondia `nrows`
     sobre uma tabela inexistente e depois acusava corrupção de um blob íntegro.
     Agora recusa na abertura, com a frase das outras formas não tabulares.
     tickets/BUG-VIEW-OBJETO-NAO-RETANGULAR.md"""
@@ -1448,15 +1448,15 @@ class TestViewObjetoNaoRetangular:
         assert "corromp" not in msg and "truncad" not in msg
 
     def test_retangular_via_O_continua_abrindo(self):
-        # o encode não emite #O retangular (vai pro .8M); wire à mão, validado pelo decode
-        w = "#TCF.8H#Oa#:3[]:6n,b#:3[]:6n\n\\2\n\\1\n\\2\n\\2\n\\3\n\\4\n"
+        # o encode não emite #O retangular (vai pro #TCF1M); wire à mão, validado pelo decode
+        w = "#TCF1H#Oa#:3[]:6n,b#:3[]:6n\n\\2\n\\1\n\\2\n\\2\n\\3\n\\4\n"
         assert decode(w) == {"a": [1, 2], "b": [3, 4]}
         v = view(w)
         assert v.nrows == 2
         assert v.select() == [{"a": 1, "b": 3}, {"a": 2, "b": 4}]
 
     def test_contraprova_truncamento_de_verdade_continua_acusando(self):
-        # última coluna .8M sem size (min_header): cortar 2 B perde uma linha só dela,
+        # última coluna #TCF1M sem size (min_header): cortar 2 B perde uma linha só dela,
         # e o cross-check do select() TEM de seguir chamando isso de corrupção
         w = encode({"a": ["x", "y", "x", "y"], "b": ["p", "q", "p", "q"]})
         with pytest.warns(UserWarning, match="divergentes"):  # o aviso do #12 vem antes
@@ -1477,7 +1477,7 @@ class TestViewOrfaoSemMagic:
             [""],
             ["x", "x", "x"],  # o RLE `*3|` prova que contar LF erraria
             ["#TCF.x", "b"],  # sem dígito após '#TCF.' = dado, não magic
-            ["#TCF.8", "b"],  # o core escapa o dígito
+            ["#TCF1", "b"],  # o core escapa o dígito
         ],
     )
     def test_paridade_view_decode(self, dados):
@@ -1495,22 +1495,15 @@ class TestViewOrfaoSemMagic:
         # `decode("")` é UMA linha vazia, não zero; a view acompanha
         assert [r["0"] for r in view("").select()] == decode("") == [""]
 
-    @pytest.mark.parametrize("w", ["#TCF.6\nx\n", "#TCF.7X\nx\n"])
-    def test_contraprova_legado_continua_recusado(self, w):
-        with pytest.raises(
-            ValueError, match=r"legado #TCF\.6/#TCF\.7 cortado, ADR-0032"
-        ):
-            view(w)
-
     def test_contraprova_magic_truncada_sem_LF_continua_erro(self):
         with pytest.raises(ValueError, match="sem shebang"):
-            view("#TCF.8")
+            view("#TCF1")
 
 
 class TestColunaVaziaSemFantasma:
     """Coluna de ZERO linhas não tem um `''` fantasma em `distinct`/`n_unique`.
-    A rota `.8M` fechou na solda de 2026-08-27 (`ntable == 0` no `_dict_parts`); a
-    rota `.8H` (mode `tcf`, corpo `b""`) fecha aqui: corpo AUSENTE é zero linha.
+    A rota `#TCF1M` fechou na solda de 2026-08-27 (`ntable == 0` no `_dict_parts`); a
+    rota `#TCF1H` (mode `tcf`, corpo `b""`) fecha aqui: corpo AUSENTE é zero linha.
     tickets/BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA.md"""
 
     def test_zero_linhas_8M_sem_fantasma_nas_duas_grafias(self):
@@ -1520,8 +1513,8 @@ class TestColunaVaziaSemFantasma:
 
     def test_zero_linhas_8H_a_mao_sem_fantasma(self):
         # o encode público não chega mais aqui (o #O desigual é recusado na abertura e
-        # o dict vazio vai pro .8M); wire à mão com counts 0=0, validado pelo decode
-        w = "#TCF.8H#Oa#:3[]:0,b#:3[]\n\\0\n\\0\n"  # última coluna sem size (canônico)
+        # o dict vazio vai pro #TCF1M); wire à mão com counts 0=0, validado pelo decode
+        w = "#TCF1H#Oa#:3[]:0,b#:3[]\n\\0\n\\0\n"  # última coluna sem size (canônico)
         assert decode(w) == {"a": [], "b": []}
         v = view(w)
         assert v.distinct("a") == [] and v.n_unique("a") == 0
@@ -1576,7 +1569,7 @@ class TestViewAvisaSobreWireCorrompido:
                 ),
                 6,
             ),  # dict+raw
-            (encode([{"a": "x", "b": 1}, {"a": None, "b": 2}]), 2),  # .8H com emask
+            (encode([{"a": "x", "b": 1}, {"a": None, "b": 2}]), 2),  # #TCF1H com emask
             (encode({"a": [""], "b": ["x"]}), 1),  # uma linha vazia
         ],
     )
@@ -1587,8 +1580,8 @@ class TestViewAvisaSobreWireCorrompido:
 
 
 class TestNuloDensoNoHierarquico:
-    """#6 (P1): um `None` numa coluna DENSA fazia a view recusar a tabela `.8H` inteira
-    como ragged, enquanto o decode lia e a MESMA tabela em `.8M` era consultável. A
+    """#6 (P1): um `None` numa coluna DENSA fazia a view recusar a tabela `#TCF1H` inteira
+    como ragged, enquanto o decode lia e a MESMA tabela em `#TCF1M` era consultável. A
     coluna escalar densa-com-nulos agora declara `?0:` (emask 2-estados) no header e
     a view a distingue do ragged sem ler corpo. tickets/BUG-VIEW-NULO-NO-HIERARQUICO.md"""
 
@@ -1638,18 +1631,18 @@ class TestViewCountEstritoNoObjeto:
     @pytest.mark.parametrize("count", ["0", "-\\1", "+\\1", " \\3"])
     def test_count_hostil_e_erro_tipado(self, count):
         # count 'a' = `count`, count 'b' = 1, dados coerentes com b
-        w = f"#TCF.8H#Oa#:{len(count) + 1}[]:3n,b#:3[]\n{count}\n\\1\n\\1\n\\2\n"
+        w = f"#TCF1H#Oa#:{len(count) + 1}[]:3n,b#:3[]\n{count}\n\\1\n\\1\n\\2\n"
         with pytest.raises(ValueError):  # HierarchicalError é ValueError
             view(w)
 
     def test_count_com_duas_entradas_e_erro_tipado(self):
-        w = "#TCF.8H#Oa#:6[]:3n,b#:3[]\n\\3\n\\3\n\\1\n\\1\n\\2\n"
+        w = "#TCF1H#Oa#:6[]:3n,b#:3[]\n\\3\n\\3\n\\1\n\\1\n\\2\n"
         with pytest.raises(ValueError, match="entrada"):
             view(w)
 
 
 class TestViewRevertNatureNoHierarquico:
-    """Pré-existente, achado na verificação: a view do `.8H` comparava `nome` com as
+    """Pré-existente, achado na verificação: a view do `#TCF1H` comparava `nome` com as
     chaves `(path, kind)` de `_parse_meta`, então `_nature` ficava vazia e a view servia
     o PAYLOAD do spec como se fosse o dado (`'203047211094'` no lugar de
     `'203.47.211.94'`), calada, em wire válido do encoder."""
@@ -1680,9 +1673,9 @@ class TestViewRevertNatureNoHierarquico:
     def test_nature_com_nulo_denso(self):
         d = [{"c": v if i else None} for i, v in enumerate(self.IPS)]
         w = encode(d, schema={"c": "ip"})
-        # ADR-0049: tabela retangular saiu do `.8H` e vai pro `#TCF.8R`. O que este teste
+        # ADR-0049: tabela retangular saiu do `#TCF1H` e vai pro `#TCF1R`. O que este teste
         # mede é a paridade view/decode sob nature com nulo denso, e ela vale na rota nova.
-        assert w.split("\n", 1)[0].startswith("#TCF.8Rc:ip")
+        assert w.split("\n", 1)[0].startswith("#TCF1Rc:ip")
         assert view(w).select() == decode(w) == d
 
     def test_paridade_vale_tambem_quando_o_spec_perde_o_floor(self):
@@ -1708,19 +1701,19 @@ class TestViewEmaskFailLoud:
 
     def test_mais_marcas_que_dados(self):
         with pytest.raises(ValueError, match="mais valores presentes"):
-            view("#TCF.8Ha?0:5\n.\n\\.\nx\n").select()
+            view("#TCF1Ha?0:5\n.\n\\.\nx\n").select()
 
     def test_corpo_sobrando(self):
         # máscara declara UM presente, corpo traz dois
         with pytest.raises(ValueError, match="mais valores do que a máscara"):
-            view("#TCF.8Ha?0:2\n.\nx\ny\n").select()
+            view("#TCF1Ha?0:2\n.\nx\ny\n").select()
 
     def test_marca_invalida(self):
         with pytest.raises(ValueError, match="inválida"):
-            view("#TCF.8Ha?0:2\n-\nx\n").select()
+            view("#TCF1Ha?0:2\n-\nx\n").select()
 
     def test_emask_vazia_nao_inventa_nulo(self):
-        w = "#TCF.8H#Oa#:3?:0[]\n\\0\n"  # array de 0 elementos com emask
+        w = "#TCF1H#Oa#:3?:0[]\n\\0\n"  # array de 0 elementos com emask
         assert decode(w) == {"a": []}
         v = view(w)
         assert v.distinct("a") == [] and v.n_unique("a") == 0
@@ -1777,7 +1770,7 @@ class TestChaveNaoStrAntesDeQualquerJoin:
 
 
 class TestNuloDensoParidadeTipada:
-    """#6, complemento pedido pelo crítico: a paridade `.8H` x `.8M` em `distinct`,
+    """#6, complemento pedido pelo crítico: a paridade `#TCF1H` x `#TCF1M` em `distinct`,
     `n_unique` e nos tipos bool e float, não só str/int."""
 
     @pytest.mark.parametrize(
@@ -1798,7 +1791,7 @@ class TestNuloDensoParidadeTipada:
 
 
 class TestUniaoBoolStr:
-    """A coluna de UNIÃO bool+str (`#TCF.8bB`, ADR-0039): o filtro alcança os dois lados,
+    """A coluna de UNIÃO bool+str (`#TCF1bB`, ADR-0039): o filtro alcança os dois lados,
     e o encode avisa que a coluna é mista.
 
     O defeito que isto fecha: a view lia o char de índice 6 (`b`) e declarava a coluna
@@ -1878,7 +1871,7 @@ class TestUniaoBoolStr:
     def test_encode_avisa_que_a_coluna_e_mista(self):
         with pytest.warns(UserWarning, match="tipos MISTOS"):
             w = encode([True, "x"])
-        assert w.split("\n", 1)[0] == "#TCF.8bB22"  # o wire NÃO muda
+        assert w.split("\n", 1)[0] == "#TCF1bB22"  # o wire NÃO muda
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             assert decode(encode([True, "x"])) == [True, "x"]

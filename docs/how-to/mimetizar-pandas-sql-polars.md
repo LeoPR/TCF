@@ -231,7 +231,7 @@ from tcf import encode, decode, view
 registros = [{"uf": "SP", "v": 10}, {"uf": "RJ", "v": 20}, {"uf": "SP", "v": 30}]
 blob_registros = encode(registros)
 
-print(blob_registros.splitlines()[0])      # #TCF.8R!8=uf,!8N=v
+print(blob_registros.splitlines()[0])      # #TCF1R!8=uf,!8N=v
 print(len(blob_registros.encode()))        # 35, o mesmo do dict de colunas equivalente
 
 view(blob_registros).group_sum("uf", "v")  # {'SP': 40.0, 'RJ': 20.0}
@@ -244,7 +244,7 @@ também é direta, com `pd.DataFrame(decode(blob))`.
 assert decode(blob_registros) == registros
 ```
 
-O que não é retangular continua no `#TCF.8H`, como antes: linhas com chaves diferentes, valor
+O que não é retangular continua no `#TCF1H`, como antes: linhas com chaves diferentes, valor
 aninhado, lista dentro da célula.
 
 ## O `sort_by` autoriza, ele não manda

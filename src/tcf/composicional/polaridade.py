@@ -34,9 +34,9 @@ reproduziu:
 
     digito  o delimitador FUNDE com a corrida que deveria delimitar: com `0` eleito,
             `1\\22.\\33` vira `1022.33` e a volta deixa de ser exata.
-    letra   o sufixo pousa no indice 6, que e' o slot do DISCRIMINADOR (`#TCF.8b`,
-            `#TCF.8n`, `#TCF.8H`, `#TCF.8M`). Uma coluna de STRING elegia `b` e emitia
-            `#TCF.8b` — byte-identico ao cabecalho canonico de uma coluna bool.
+    letra   o sufixo pousa no indice 5, que e' o slot do DISCRIMINADOR (`#TCF1b`,
+            `#TCF1n`, `#TCF1H`, `#TCF1M`). Uma coluna de STRING elegia `b` e emitia
+            `#TCF1b` — byte-identico ao cabecalho canonico de uma coluna bool.
 
 Excluindo por classe, o sufixo nunca colide com discriminador (nenhum e' pontuacao) e nunca
 funde com corrida de digito. Continua fechado quando surgir tag nova.
@@ -59,13 +59,15 @@ Referencias: labs `experiments/lab/dirty/2026-07/2026-07-26/` — `1853` (a prop
 `1913` (marcador virtual + alfabeto), `1954` (35 variacoes + auto-declaracao),
 `2126` (cruzamento com bool/binario/null + auditoria adversarial).
 """
+
 BS = chr(92)
 
 _GRAMATICA = set("*~^,|" + BS + "\n")
 
 #: Pontuacao ASCII fora da gramatica. Nem digito, nem letra — ver docstring do modulo.
 FAIXA = tuple(
-    chr(c) for c in range(0x21, 0x7F)
+    chr(c)
+    for c in range(0x21, 0x7F)
     if chr(c) not in _GRAMATICA and not chr(c).isdigit() and not chr(c).isalpha()
 )
 _FAIXA_SET = frozenset(FAIXA)
@@ -121,7 +123,7 @@ def _varre(corpo):
                             trocas[pol] += 1
                             est[pol] = "L"
                 elif i < n:
-                    presentes.add(decl[i])       # escape opaco (`\\*`, `\\\\`, `\\~`)
+                    presentes.add(decl[i])  # escape opaco (`\\*`, `\\\\`, `\\~`)
                     i += 1
             elif c.isdigit():
                 while i < n and decl[i].isdigit():
@@ -156,11 +158,11 @@ def polariza(corpo):
     presentes, tR, tL, literais = _varre(corpo)
     char = _elege(presentes)
     if char is None:
-        return "", corpo                              # coluna usa a FAIXA inteira
+        return "", corpo  # coluna usa a FAIXA inteira
     inicial = min(("R", "L"), key=lambda p: (tR if p == "R" else tL) + _PREFIXO[p])
     custo = (tR if inicial == "R" else tL) + _PREFIXO[inicial]
     if custo >= literais:
-        return "", corpo                              # FLOOR: nao paga
+        return "", corpo  # FLOOR: nao paga
     return char * _PREFIXO[inicial], _emite(corpo, char, inicial)
 
 
@@ -233,7 +235,7 @@ def despolariza(corpo, sufixo):
         while i < n:
             c = decl[i]
             if c == BS:
-                buf.append(decl[i : i + 2])           # escape opaco: devolve como esta'
+                buf.append(decl[i : i + 2])  # escape opaco: devolve como esta'
                 i += 2
             elif c == char:
                 est = "L" if est == "R" else "R"

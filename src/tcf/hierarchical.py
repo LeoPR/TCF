@@ -1,4 +1,4 @@
-"""TCF.8H — codec hierárquico (weld T-CODE-TCF8H-WELD, ADR-0031).
+"""TCF1H — codec hierárquico (weld T-CODE-TCF8H-WELD, ADR-0031).
 
 Camada L2 (RELACIONAMENTO entre colunas) + L3 (OTIMIZAÇÃO) sobre L1 (o compressor
 de colunas do core, REUSADO sem mudança). Arquitetura em 3 camadas do owner
@@ -17,7 +17,7 @@ por instância-pai). Isso fecha os clássicos de transmissão: múltiplas listas
 arrays aninhados, arrays vazios, e a ambiguidade de chave (count ESCRITO, não deduzido).
 
 Wire (ADR-0031, sem-espaço, LF-only):
-  #TCF.8H<meta>\\n<colunas em ordem DFS, encode() cada, fatiadas por size>
+  #TCF1H<meta>\\n<colunas em ordem DFS, encode() cada, fatiadas por size>
     name:size            escalar
     name{...}            objeto 1:1 (inline, mesmo bloco)
     name#:csize[...]     array de objetos (bloco filho; #csize = coluna de counts)
@@ -50,7 +50,7 @@ Distingue ausente≠null≠"null"≠""≠30(int)≠True(bool); []≠[[]]≠[[1]]
 str()-engolido): tipos MISTOS num nível (P5 union — inclui array+escalar no mesmo nível),
 NaN/±Inf (não-JSON), array de objetos sem chaves, raiz generalizada (P4b), N:N/snowflake (FK).
 
-Aditivo: `#TCF.8M`/single/órfão intactos. Este módulo é CLIENTE de `encode`/`decode`.
+Aditivo: `#TCF1M`/single/órfão intactos. Este módulo é CLIENTE de `encode`/`decode`.
 """
 
 from __future__ import annotations
@@ -62,17 +62,17 @@ from tcf.composicional.syntax import check_max_length, resolve_max_length
 from tcf.decoder import decode as _decode_col  # L1: decode de 1 coluna (body órfão)
 from tcf.encoder import encode as _encode_col  # L1: encode de 1 coluna (lista -> body)
 
-from tcf.wire import MAGIC_HIER_STR
+from tcf.wire import MAGIC_BASE, MAGIC_HIER_STR
 
 MAGIC = MAGIC_HIER_STR
 
-# P5/union RATIFICADO fora do `.8` (levantamento 2026-07-17: union real ~0 em dado tabular;
-# Parquet — ref. colunar — também recusa union nativo). O `.8H` é shredded-schema-fixo: uma coluna
+# P5/union RATIFICADO fora do formato (levantamento 2026-07-17: union real ~0 em dado tabular;
+# Parquet — ref. colunar — também recusa union nativo). O `#TCF1H` é shredded-schema-fixo: uma coluna
 # tem UM tipo. Tipo-misto no mesmo slot = union, a fronteira declarada.
 #
 # A mensagem NÃO nomeia família: esta constante é compartilhada por três `raise` de três
 # rotas diferentes (escalar, estrutural, elemento de array), e quem chama com uma lista ou
-# um dict nunca invocou o `.8H`, que ali é fallback interno. Nomear qualquer uma estaria
+# um dict nunca invocou o `#TCF1H`, que ali é fallback interno. Nomear qualquer uma estaria
 # errado para parte dos chamadores.
 #
 # E ela diz o que cada saída PERDE, porque as duas perdem coisas diferentes e o usuário
@@ -93,7 +93,7 @@ class HierarchicalError(ValueError):
     """Entrada/blob hierárquico malformado ou fora da classe coberta (fail-loud)."""
 
 
-# ---------------- escaping de NOME no meta (portado do .8M, T-FMT-NAME-ESCAPING) ----------------
+# ---------------- escaping de NOME no meta (portado do #TCF1M, T-FMT-NAME-ESCAPING) ----------------
 # Auditoria 2026-07-15: nomes CRUS com chars da gramática (`,[]{}:#`) corrompiam calado ou
 # travavam o parse. Mesma convenção do multi/core.py: backslash-escape + unescape ESTRITO
 # (whitelist; escape fora dela = marcador de corrupção, fail-loud).
@@ -482,10 +482,10 @@ def _array_leaves(node, p, lvl, out):
 
 # ============================================================ encode (L2 shred + L1)
 def _encode_hierarchical(data, nature_per_col=None, side_outputs=None) -> str:
-    """Qualquer raiz D_json → wire `.8H` (P4b/J1, raiz generalizada — 2026-07-17). INTERNO.
+    """Qualquer raiz D_json → wire `#TCF1H` (P4b/J1, raiz generalizada — 2026-07-17). INTERNO.
 
     A **porta pública é `encode()`** (`tcf.encoder`), que ROTA aqui por tipo de entrada —
-    simétrico ao `decode`, que rota pelo magic (`#TCF.8H`). Não chamar direto de fora do core;
+    simétrico ao `decode`, que rota pelo magic (`#TCF1H`). Não chamar direto de fora do core;
     a API do dev é `encode`/`decode` (Passo 2, API única). Funde a antiga `encode_hierarchical_so`:
     `side_outputs` (E3) popula `hier_info` + `per_col` sem mudar um byte do wire.
 
@@ -574,7 +574,7 @@ def _encode_dataset(
         # entradas, logo o nº de registros é irrepresentável. `[]`/`[{}]` (raiz) já viram `#D`;
         # campo array-vazio (`{"a":[]}`) funciona (o count `\0` É coluna). A representação plena
         # (schema-declare + contagem explícita, sem coluna de dado) é o registro-'0' / O-FMT-20 —
-        # trilho de ARMAZENAMENTO (append/parquet/tcfx), pré-1.0. No `.8` = fail-loud que ENSINA.
+        # trilho de ARMAZENAMENTO (append/parquet/tcfx), fora do formato.
         raise HierarchicalError(
             "todas as folhas são objetos-vazios {} — sem coluna p/ contar registros (contagem-vazio, "
             "problema B): adicione ao menos um campo com valor/array, ou o dado não carrega nada além "
@@ -605,7 +605,7 @@ def _encode_dataset(
             nat_spec[(path, "scalar")] = spec
 
     def _body(key, child=None):
-        """Body da coluna: nature (comprime + reusa codec flat) OU pipeline .8H normal."""
+        """Body da coluna: nature (comprime + reusa codec flat) OU pipeline #TCF1H normal."""
         if key in nat_spec and cols[key]:
             spec = nat_spec[key]
             raw = [
@@ -615,7 +615,7 @@ def _encode_dataset(
                 fw = _encode_col(
                     raw,
                     schema=spec,
-                    stamp=False,  # '#TCF.8 :id\n<body>' (reusa flat)
+                    stamp=False,  # '#TCF1 :id\n<body>' (reusa flat)
                     side_outputs=child,
                 )  # telemetria; bytes IDÊNTICOS (ADR-0014)
             except ValueError as ex:  # spec não representa o valor (ex: LF
@@ -625,12 +625,12 @@ def _encode_dataset(
                 # que o fail-loud do projeto existe pra impedir.
                 # O DESCARTE avisa (não depende do opt-in de telemetria): o chamador
                 # declarou o spec e a coluna sai sem ele. Piso por FLOOR (abaixo) NÃO
-                # avisa: paridade com .8/.8M, que ali só contam used=False.
+                # avisa: paridade com .8/#TCF1M, que ali só contam used=False.
                 import warnings
 
                 warnings.warn(
                     f"schema: spec {spec.name!r} descartado na coluna "
-                    f"{'/'.join(key[0])!r} do .8H: valor nao representavel no codec "
+                    f"{'/'.join(key[0])!r} do #TCF1H: valor nao representavel no codec "
                     f"flat ({ex}); coluna emitida sem nature",
                     UserWarning,
                     stacklevel=2,
@@ -651,7 +651,7 @@ def _encode_dataset(
                     cols[key], stamp=False
                 )  # body ESCAPADO (idêntico ao caminho normal)
             hdr, _sep, body = fw.partition("\n")
-            marker = "#TCF.8 :"
+            marker = MAGIC_BASE + " :"
             if hdr.startswith(marker):
                 # O flat escolheu a nature cobrando um header de 11 B. Aqui o preço é
                 # menor, então o que venceu lá vence aqui com folga.
@@ -660,7 +660,7 @@ def _encode_dataset(
                 ]  # id auto-descritivo (registry no decode)
                 return body
             # O flat DESCARTOU, e a conta dele não é a nossa: ele compara
-            # `'#TCF.8 :id\n' + body` (11 B de header para o `data-iso`) contra o corpo
+            # `'#TCF1 :id\n' + body` (11 B de header para o `data-iso`) contra o corpo
             # cru, e este container não emite header nenhum por coluna. O que se paga aqui
             # é o `:id` dentro do meta, 3 a 5 B. Deixar a decisão como veio significa
             # descartar spec que PAGA: medido, 4 flips em 12 colunas, todas de data curta,
@@ -673,15 +673,15 @@ def _encode_dataset(
             # O preço NÃO é só o `:id`. Uma coluna que declara nature também declara o
             # tamanho, e a que não declara nature pode omiti-lo (corpo até o fim). Então
             # aplicar o spec pode custar `:<size>:<id>`, e não só `:<id>`. Cobrar só o `:id`
-            # quebrou o nunca-pior num caso medido (`#TCF.8Hc` de 8 B virava
-            # `#TCF.8Hc:32:dt` de 14 B, e o wire crescia de 46 B para 47 B).
+            # quebrou o nunca-pior num caso medido (`#TCF1Hc` de 8 B virava
+            # `#TCF1Hc:32:dt` de 14 B, e o wire crescia de 46 B para 47 B).
             #
             # Cobra-se o PIOR caso, ou seja `:<size>:<id>`, e de propósito: quando a coluna
             # já declararia o tamanho, isto sobre-estima em alguns bytes e o spec perde uma
             # disputa apertada que ganharia. Errar para o lado de emitir MENOS nature é
             # aceitável; errar para o outro lado quebra a invariante que sustenta todo
             # candidato novo do projeto. A conta exata exige decidir onde o meta é montado,
-            # e isso é refatoração do `.8H`, não desta linha.
+            # e isso é refatoração do `#TCF1H`, não desta linha.
             from tcf.natures.templated_checked import encode_value
 
             corpo_orig = _encode_col(
@@ -697,8 +697,8 @@ def _encode_dataset(
                 return corpo_nat
             nat_id.pop(key, None)  # sem :id no meta
             return corpo_orig
-        # stamp=False: uso INTERNO do encode como compressor de COLUNA. O header `#TCF.8` e'
-        # do ARQUIVO, nao de cada coluna aninhada — o container .8H ja' carrega o contrato
+        # stamp=False: uso INTERNO do encode como compressor de COLUNA. O header `#TCF1` e'
+        # do ARQUIVO, nao de cada coluna aninhada — o container #TCF1H ja' carrega o contrato
         # (mesmo caso de escape do parquet/transmissao, ADR-0034).
         return _encode_col(cols[key], stamp=False) if cols[key] else ""
 
@@ -1099,7 +1099,7 @@ def _find_stype(schema, path, kind):
 
 # ============================================================ decode (L1 + L2 rebuild)
 def decode_hierarchical(tcf_text: str, *, max_length: int | None = None):
-    """Wire `.8H` → raiz ORIGINAL (P4b/J1): o tipo da raiz é restaurado EXATO; o envelope
+    """Wire `#TCF1H` → raiz ORIGINAL (P4b/J1): o tipo da raiz é restaurado EXATO; o envelope
     `#V` nunca escapa (canonicidade verificada fail-loud). Dataset → list[dict], como sempre."""
     max_length = resolve_max_length(max_length)
     if not tcf_text.startswith(MAGIC):
@@ -1196,7 +1196,7 @@ def _decode_dataset(tcf_text: str, max_length: int) -> list:
         try:
             if (path, kind) in nat_cols:  # nature: decode via wire flat
                 if body:
-                    wire = "#TCF.8 :" + nat_cols[(path, kind)] + "\n" + body
+                    wire = MAGIC_BASE + " :" + nat_cols[(path, kind)] + "\n" + body
                     raw_vals = _decode_col(
                         wire, max_length=max_length
                     )  # flat auto-resolve o spec pelo registry

@@ -46,11 +46,11 @@ def _nature_apply_stats(spec, statuses: list[str]) -> dict:
 
 # --- DISPATCH type-coherent (Passo 2, API unica: encode/decode sao a porta do dev) ---
 def _lista_flat(data) -> bool:
-    """list single-col FLAT: nao-vazia e todos `str` OU `None`. Lista vazia/tipada/de-dict -> .8H.
+    """list single-col FLAT: nao-vazia e todos `str` OU `None`. Lista vazia/tipada/de-dict -> #TCF1H.
 
     `None` entra no flat desde a pre-alocacao do slot 0: null e' mais um valor da
     coluna, referenciado como `0`. Antes, uma unica ocorrencia expulsava a coluna inteira pro
-    envelope `.8H` — que compra generalidade (aninhamento, tipos mistos) que uma coluna de
+    envelope `#TCF1H` — que compra generalidade (aninhamento, tipos mistos) que uma coluna de
     string com nulls nao usa. Ganho medido no lab 2026-07-24-2210.
     """
     return (
@@ -69,10 +69,10 @@ def _tipo_single_col(data):
     - `None` NAO define o tipo: ele mora no slot 0 pre-alocado e convive com qualquer tag.
       Coluna so'-null nao e' tipada -> cai no flat de string (que ja' materializa o slot).
     - `bool` ANTES de int: em Python `bool <: int`, entao a ordem e' load-bearing.
-    - float nao-finito (NaN/±Inf) NAO entra: fica fora do JSON (RFC 8259) e o `.8H` ja'
+    - float nao-finito (NaN/±Inf) NAO entra: fica fora do JSON (RFC 8259) e o `#TCF1H` ja'
       fail-loud. Deixar entrar aqui aceitaria calado o que o formato recusa.
     - Uniao bool+str(+null) NAO e' tipo unico -> `None` aqui. Quem a captura e' a rota
-      LAZY BOOL `#TCF.8bB` (ADR-0039), dispensada no `encode` antes do `.8H`.
+      LAZY BOOL `#TCF1bB` (ADR-0039), dispensada no `encode` antes do `#TCF1H`.
     """
     if not isinstance(data, list) or not data:
         return None
@@ -91,7 +91,7 @@ def _tipo_single_col(data):
         from math import isfinite
 
         if any(type(x) is float and not isfinite(x) for x in vals):
-            return None  # NaN/±Inf -> .8H -> fail-loud
+            return None  # NaN/±Inf -> #TCF1H -> fail-loud
         return "n", str
     return None
 
@@ -101,15 +101,15 @@ def _registros_flat(data):
 
     A forma da entrada e' METADADO, nao rota (ADR-0049): `[{v: d}, {v: d}]` e `{v: [d, d]}`
     sao a mesma tabela e devem comprimir igual. Sem esta canonizacao a lista de dicionarios
-    caia no `.8H`, que emite so' a rota `tcf`, sem o `min(tcf, raw, dict, split)` do `.8M`.
+    caia no `#TCF1H`, que emite so' a rota `tcf`, sem o `min(tcf, raw, dict, split)` do `#TCF1M`.
     Medido: ate' +430% na mesma coluna, so' por causa da grafia.
 
-    Recusa (e deixa seguir pro `.8H`, que e' a rota certa pra elas) tudo que nao e' tabela:
+    Recusa (e deixa seguir pro `#TCF1H`, que e' a rota certa pra elas) tudo que nao e' tabela:
     ragged, aninhado, array na celula, chave nao-str e lista vazia. A recusa e' uma passada
     so', e as varreduras que ela faz sao as mesmas que o encoder faria depois.
 
-    Recusa TAMBEM quem tem `\\n` ou `\\r` em nome ou valor, e isso NAO e' detalhe: o `.8H`
-    escapa folhas e nomes, o `.8M` os recusa (o wire e' LF-only e o LF separa o meta). Sem
+    Recusa TAMBEM quem tem `\\n` ou `\\r` em nome ou valor, e isso NAO e' detalhe: o `#TCF1H`
+    escapa folhas e nomes, o `#TCF1M` os recusa (o wire e' LF-only e o LF separa o meta). Sem
     esta guarda o roteamento TIRARIA uma capacidade que a entrada ja' tinha, trocando um
     round-trip que funciona por um `ValueError`, que e' a pior classe de regressao.
     """
@@ -121,7 +121,7 @@ def _registros_flat(data):
     if not chaves or not all(isinstance(k, str) for k in chaves):
         return None
     if any("\n" in k or "\r" in k for k in chaves):
-        return None  # nome com quebra -> .8H escapa
+        return None  # nome com quebra -> #TCF1H escapa
     # Mesmas chaves NA MESMA ORDEM: a ordem das colunas do wire e' a de entrada, e um
     # dicionario com as chaves trocadas de lugar descreveria outra tabela.
     if any(list(r) != chaves for r in data[1:]):
@@ -129,74 +129,74 @@ def _registros_flat(data):
     for r in data:
         for v in r.values():
             if isinstance(v, (dict, list)):
-                return None  # aninhado -> .8H
+                return None  # aninhado -> #TCF1H
             if isinstance(v, str) and ("\n" in v or "\r" in v):
-                return None  # folha com quebra -> .8H escapa
+                return None  # folha com quebra -> #TCF1H escapa
     return {k: [r[k] for r in data] for k in chaves}
 
 
 def _tabela_flat(data) -> bool:
     """dict multi-col FLAT: nao-vazio, todos os valores sao list[str] de MESMO tamanho
-    (tabela retangular). dict com valor escalar/aninhado, colunas tipadas ou ragged -> .8H.
+    (tabela retangular). dict com valor escalar/aninhado, colunas tipadas ou ragged -> #TCF1H.
     Precedencia flat (parecer 2340 §2): dict[str,list[str]] retangular preserva compat/bytes."""
     if not (isinstance(data, dict) and data):
         return False
     if not all(isinstance(k, str) for k in data):
-        # chave nao-str -> .8H -> HierarchicalError tipado (D_json), por construcao;
-        # antes caia num TypeError cru dentro do meta do .8M
+        # chave nao-str -> #TCF1H -> HierarchicalError tipado (D_json), por construcao;
+        # antes caia num TypeError cru dentro do meta do #TCF1M
         return False
     vals = list(data.values())
     if not all(isinstance(v, list) for v in vals):
         return False
     tamanhos = {len(v) for v in vals}
-    if len(tamanhos) != 1:  # ragged -> .8H
+    if len(tamanhos) != 1:  # ragged -> #TCF1H
         return False
-    # ZERO linhas fica no `.8M` (2026-08-26). Antes caia no `.8H` porque o corpo de uma
+    # ZERO linhas fica no `#TCF1M` (2026-08-26). Antes caia no `#TCF1H` porque o corpo de uma
     # coluna vazia colidia com o de UMA linha vazia: os dois eram 0 byte, e nao havia de
     # onde deduzir a diferenca. O slot `@` (V2-B) desfaz a colisao sem tocar o formato,
     # porque o row-count dele sai de `len(stream) // width`, e nao de contar `\n`: stream
-    # vazio e' zero, sem ambiguidade. Medido: `{"v": []}` cai de 18 B (.8H) pra 12 B, e
+    # vazio e' zero, sem ambiguidade. Medido: `{"v": []}` cai de 18 B (#TCF1H) pra 12 B, e
     # some a anomalia de tirar a ultima linha e o wire CRESCER. Ver
     # `experiments/lab/dirty/2026-08/2026-08-26/2026-08-26-0400-uma-coluna-e-o-vazio/`.
-    # Coluna TIPADA (int/float/bool) e `None` NAO tiram mais a tabela do `.8M`: o tipo
+    # Coluna TIPADA (int/float/bool) e `None` NAO tiram mais a tabela do `#TCF1M`: o tipo
     # viaja como tag de 1 byte no meta (`!8N=valor`), e o nulo pelo slot 0 do core. Antes
-    # bastava um int pra tabela inteira cair no `.8H`, que nao roda o
-    # `min(tcf,raw,dict,split)`: medido, +43,6% de bytes no adult-census. O `.8H` continua
+    # bastava um int pra tabela inteira cair no `#TCF1H`, que nao roda o
+    # `min(tcf,raw,dict,split)`: medido, +43,6% de bytes no adult-census. O `#TCF1H` continua
     # dono do que E' aninhado: dict/list dentro da celula e ragged. O 0-linha
     # RETANGULAR saiu dessa lista em 2026-08-26 (ver o comentario acima).
     if not all(
         x is None or isinstance(x, (str, int, float, bool)) for v in vals for x in v
     ):
         return False
-    # HOMOGENEIDADE POR COLUNA, com o MESMO juiz do `.8H` (2026-08-27, onda 0).
+    # HOMOGENEIDADE POR COLUNA, com o MESMO juiz do `#TCF1H` (2026-08-27, onda 0).
     #
-    # O `.8M` decidia o tipo da coluna pela PRIMEIRA celula e nunca conferia o resto. Numa
+    # O `#TCF1M` decidia o tipo da coluna pela PRIMEIRA celula e nunca conferia o resto. Numa
     # coluna mista isso nao dava erro: dava dado errado. Medido em 300 pares de tipos, 30
     # perdas CALADAS (`[1,""]` volta `[1,None]`, `["a",1]` volta `["a","1"]`, `[1,"1"]`
     # volta `[1,1]`) e 18 wires que o proprio `decode` nao le'. E a ORDEM das celulas
     # decidia qual dos dois danos acontecia.
     #
     # As outras duas familias ja' recusavam esse dado: o single-col por `_tipo_single_col`
-    # (que tambem devolve None e deixa o `.8H` levantar) e o `.8H` por `_scalar_type`. A
+    # (que tambem devolve None e deixa o `#TCF1H` levantar) e o `#TCF1H` por `_scalar_type`. A
     # correcao aqui e' so' PARAR DE REIVINDICAR a tabela: quem levanta continua sendo o
-    # `.8H`, com a mesma mensagem que ele ja' dava, entao as tres portas passam a recusar o
+    # `#TCF1H`, com a mesma mensagem que ele ja' dava, entao as tres portas passam a recusar o
     # mesmo conjunto pela mesma frase, por construcao e nao por coincidencia.
     #
     # `_scalar_type` tambem carrega o teste de finitude, o que fecha `NaN`/`Infinity`: eles
-    # ficam fora do JSON (RFC 8259), o single e o `.8H` ja' recusavam, e o `.8M` gravava
-    # `#TCF.8M!3N=c\nnan`, um wire morto.
+    # ficam fora do JSON (RFC 8259), o single e o `#TCF1H` ja' recusavam, e o `#TCF1M` gravava
+    # `#TCF1M!3N=c\nnan`, um wire morto.
     from tcf.hierarchical import HierarchicalError, _scalar_type
 
     for v in vals:
         try:
             _scalar_type([x for x in v if x is not None])
         except HierarchicalError:
-            return False  # -> .8H -> fail-loud com a frase dele
+            return False  # -> #TCF1H -> fail-loud com a frase dele
     return True
 
 
-# kwargs SO'-flat (default) -> em rota .8H, se != default = fail-loud (nunca ignorar calado,
-# parecer 2340 §2.4). `side_outputs` e `nature_per_col` VALEM no .8H e nao entram aqui.
+# kwargs SO'-flat (default) -> em rota #TCF1H, se != default = fail-loud (nunca ignorar calado,
+# parecer 2340 §2.4). `side_outputs` e `nature_per_col` VALEM no #TCF1H e nao entram aqui.
 _KWARGS_FLAT_DEFAULT = {
     "parallel": False,
     "nature": None,
@@ -218,15 +218,15 @@ def _rejeita_kwargs_flat_no_8h(**kw) -> None:
         ruins = ["schema (forma escalar)" if k == "nature" else k for k in ruins]
         raise ValueError(
             f"kwargs {ruins} so' valem no flat de STRING (single/multi-col); nao se aplicam a "
-            f"esta entrada (hierarquica .8H, tipada #TCF.8<tag> ou vazia). Use "
-            f"schema={{path: spec}} p/ specs no .8H, ou reformate a entrada."
+            f"esta entrada (hierarquica #TCF1H, tipada #TCF1<tag> ou vazia). Use "
+            f"schema={{path: spec}} p/ specs no #TCF1H, ou reformate a entrada."
         )
 
 
 def _encode_lazy_bool(data, side: SideOutputs | None = None) -> "str | None":
-    """Candidato lazy bool `#TCF.8bB<w><n>` (ADR-0039) ou `None` quando nao se oferece.
+    """Candidato lazy bool `#TCF1bB<w><n>` (ADR-0039) ou `None` quando nao se oferece.
 
-    Uniao {bool, str, None} com >=1 bool E >=1 str: hoje essa coluna cai no `.8H` e
+    Uniao {bool, str, None} com >=1 bool E >=1 str: hoje essa coluna cai no `#TCF1H` e
     FAIL-LOUD (uniao de tipos nao e' hierarquizavel) — o lazy e' o UNICO candidato que
     preserva o tipo, entao emite o wire direto, SEM min() (fiacao do lab
     2026-08-01-0322, sem bloqueadores).
@@ -238,7 +238,7 @@ def _encode_lazy_bool(data, side: SideOutputs | None = None) -> "str | None":
     comecando com `=`), b64 sem padding, n em hex minimo. Lab de origem:
     2026-08-01-0229-lazytype-bool-extras.
 
-    NAO se oferece (devolve `None` -> cai no `.8H`, que fail-loud na uniao):
+    NAO se oferece (devolve `None` -> cai no `#TCF1H`, que fail-loud na uniao):
     - extra com LF embutido (achado da fiacao 0322: `_encode_column(['a\\nb'])` devolve
       CALADO — o fail-loud de LF mora no encode flat publico, nao no `_encode_column`;
       um extra com LF corromperia o parse do dominio. Check EXPLICITO aqui);
@@ -259,7 +259,7 @@ def _encode_lazy_bool(data, side: SideOutputs | None = None) -> "str | None":
     # dominio do `bB` grava o extra LITERAL, uma linha por valor. O check era so' de LF, e
     # o CR passava: `encode([True, "a\rb"])` gravava o byte 0d cru no wire, com round-trip
     # exato mas fora da convencao canonica. As rotas irmas ja' recusavam CR (single e
-    # multi) ou o escapavam (`.8H`); esta era a unica porta aberta.
+    # multi) ou o escapavam (`#TCF1H`); esta era a unica porta aberta.
     if any("\n" in e or "\r" in e for e in extras):
         return None
     import base64
@@ -373,7 +373,7 @@ def encode(
             if any(isinstance(_k, int) for _k in _resolved):
                 raise ValueError(
                     "encode(schema=): chave int (posicao) so' vale pra tabela "
-                    "dict — dataset .8H enderessa por PATH (str); single-col "
+                    "dict — dataset #TCF1H enderessa por PATH (str); single-col "
                     "usa schema='id' (escalar)"
                 )
             nature_per_col = _resolved
@@ -391,28 +391,28 @@ def encode(
     ):
         # `nature_per_col` precisa de colunas COM NOME, e uma lista de ESCALARES nao tem
         # nenhuma — vale pra flat all-str (BUG-10g), pra TIPADA (`[1,2,3]`) e pra vazia.
-        # `list[dict]` (dataset .8H) ACEITA `{path: spec}`: e' a rota de nature
+        # `list[dict]` (dataset #TCF1H) ACEITA `{path: spec}`: e' a rota de nature
         # hierarquica e ela aplica de verdade (medido 799 -> 52 B). `list[list]` cai no
-        # .8H, que ja' explica melhor ("nao e' folha ESCALAR do dataset") — por isso o
+        # #TCF1H, que ja' explica melhor ("nao e' folha ESCALAR do dataset") — por isso o
         # `any(dict|list)` deixa os dois passarem.
         # ANTES o cheque era `_lista_flat(data)`, FALSO pra lista tipada -> o spec era
         # aceito e DESCARTADO CALADO.
         raise ValueError(
-            "schema={coluna: spec} aplica a multi-col (dict) ou dataset (list[dict], .8H); "
+            "schema={coluna: spec} aplica a multi-col (dict) ou dataset (list[dict], #TCF1H); "
             f"esta entrada e' uma lista de escalares (len={len(data)}) — pra single-col "
             "use schema='id' escalar (T-QA-8 BUG-10g / T-NATURE-IGNORADA-CALADA)"
         )
     if name is not None and (isinstance(data, dict) or nature is None):
         raise ValueError(
             "name= so' tem efeito em single-col COM schema escalar (rotulo do header "
-            "'#TCF.8 nome:spec'); sem isso seria ignorado calado (T-QA-8 BUG-10e)"
+            "'#TCF1 nome:spec'); sem isso seria ignorado calado (T-QA-8 BUG-10e)"
         )
     if nature is not None or nature_per_col:
         # EMISSAO fail-loud do wire_id (ADR-0041): grafia + anti-mascarada,
-        # validadas NA PORTA, antes de qualquer dispatch — a rota .8H envolve a
+        # validadas NA PORTA, antes de qualquer dispatch — a rota #TCF1H envolve a
         # emissao interna num try/except que cai pro piso, e validar la' dentro
         # ENGOLIRIA o spec hostil em vez de recusar alto. Aqui cobre
-        # single/multi/.8H de uma vez.
+        # single/multi/#TCF1H de uma vez.
         from tcf.natures import _valida_emissao
 
         if nature is not None:
@@ -426,8 +426,8 @@ def encode(
         raise ValueError(f"min_len deve ser >= 1 (ou None pra auto); got {min_len}")
     if _lista_flat(data):
         # SINGLE-COL FLAT (list, nao-vazia, TODOS str). Lista vazia (BUG-03 resolvido: `[]`
-        # agora e' representavel via .8H `#D0`), lista tipada (`[1,2,3]` -> array .8H) e
-        # list[dict] caem na ROTA .8H abaixo (dispatch type-coherent, Passo 2).
+        # agora e' representavel via #TCF1H `#D0`), lista tipada (`[1,2,3]` -> array #TCF1H) e
+        # list[dict] caem na ROTA #TCF1H abaixo (dispatch type-coherent, Passo 2).
         # `_stringify_checked` valida \n/\r (BUG-06); a conversao e' no-op aqui (all-str).
         from tcf.multi.core import _stringify_checked, MAGIC_SINGLE_V3
 
@@ -442,10 +442,10 @@ def encode(
                 f"nomeada pra ordenar. Ordene a lista voce mesmo (`sorted(...)`), ou passe "
                 f"a tabela como dict de colunas se ela tiver mais de uma."
             )
-        # O resto da lista, fechado no mesmo movimento (cauda do `.8`). Os quatro sao
+        # O resto da lista, fechado no mesmo movimento. Os quatro sao
         # declarados "(multi-col)" na propria docstring do `encode`, e medido: nao mexem
         # UM BYTE em nenhum de seis corpora nesta rota. Aceita-los calado era o ultimo
-        # buraco da regra "nunca ignorar calado", e nem era decisao: a rota `.8H`, a
+        # buraco da regra "nunca ignorar calado", e nem era decisao: a rota `#TCF1H`, a
         # tipada e a vazia ja' os recusavam, com esta mesma mensagem.
         #
         # O `min_len` NAO entra aqui, e a distincao e' o ponto: ele nao se diz multi-col e
@@ -459,8 +459,6 @@ def encode(
         }
         _passados = [k for k, v in _so_multi.items() if v != _KWARGS_FLAT_DEFAULT[k]]
         if _passados:
-            # As grafias vem do registro da era (`tcf.wire`), nao de literal: a catraca
-            # de `test_wire_eras.py` existe exatamente pra isso, e pegou esta mensagem.
             from tcf.wire import MAGIC_MULTI, MAGIC_RECORDS
 
             raise ValueError(
@@ -472,18 +470,18 @@ def encode(
                 f"colunas, ou tire o kwarg. O `min_len` vale aqui e continua valendo."
             )
         data = _stringify_checked(data)
-        magic = MAGIC_SINGLE_V3.decode("utf-8")  # "#TCF.8"
+        magic = MAGIC_SINGLE_V3.decode("utf-8")  # "#TCF1"
         if nature is not None:
             # FLOOR single-col: a nature
             # COMPETE — encoda o original (órfão) e a nature-transformada
-            # (`#TCF.8 [nome]:id` header), fica a MENOR (incluindo o custo do
+            # (`#TCF1 [nome]:id` header), fica a MENOR (incluindo o custo do
             # header self-describing). So' vence se cobrir esse custo. Se perde ->
             # órfão/stamp, SEM marcador (o arquivo deixa de se auto-explicar; o
             # trade self-explain-vs-compete e a deducao de spec vao pro .9, §6).
             if name is not None and (":" in name or "\n" in name):
                 raise ValueError(
                     f"name de single-col nao pode conter ':' nem '\\n' "
-                    f"(reservado pro meta #TCF.8): {name!r}"
+                    f"(reservado pro meta #TCF1): {name!r}"
                 )
             from tcf.natures.templated_checked import encode_value
 
@@ -548,20 +546,20 @@ def encode(
                 data, header="val", side=side_outputs, cfg=cfg, min_len=min_len
             )
         if stamp is False:
-            # ESCAPE EXPLICITO: single-col orfao, sem `#TCF.8`. So' por
+            # ESCAPE EXPLICITO: single-col orfao, sem `#TCF1`. So' por
             # pedido — casos de transmissao e de embutir em container que ja' carrega o
             # contrato (parquet), onde o header nao paga. O contrato passa a viver nas
             # pontas: quem produz e quem consome combinam fora do arquivo.
             return body
-        # DEFAULT = COM cabecalho, 100% dos casos. O `#TCF.8\n` infla o
-        # single-col em 7 B, e isso e' INEVITAVEL — o arquivo se auto-explica em vez de
+        # DEFAULT = COM cabecalho, 100% dos casos. O `#TCF1\n` infla o
+        # single-col em 6 B, e isso e' INEVITAVEL — o arquivo se auto-explica em vez de
         # depender de quem o produziu. Supersede o default do ADR-0029 (ver ADR-0034).
         #
         # POLARIDADE: camada de BORDA, a ultima coisa do encode. Troca
         # `1 escape por LITERAL` por `1 byte por TRANSICAO`, com FLOOR nunca-pior que ja'
         # inclui o custo do proprio sufixo. Sufixo vazio = a grafia de hoje, byte a byte.
         # So' aqui e no tipado: orfao (`stamp=False`) nao tem cabecalho onde declarar, e
-        # `.8M`/`.8H`/spec ficam de fora deste weld.
+        # `#TCF1M`/`#TCF1H`/spec ficam de fora deste weld.
         from tcf.composicional.polaridade import polariza
 
         sufixo, body = polariza(body)
@@ -583,11 +581,11 @@ def encode(
         return min(_cands, key=lambda w: len(w.encode("utf-8")))
     if isinstance(data, list) and not data:
         # [] FLAT (canonicidade do vazio): a forma flat passa a
-        # expressar a lista vazia como '#TCF.8\n' (7 B), em vez de fugir pro .8H '#D0'
+        # expressar a lista vazia como '#TCF1\n' (6 B), em vez de fugir pro #TCF1H '#D0'
         # (11 B). Simetrico ao decode (disc '' + corpo vazio -> []). Colunas vazias
-        # ANINHADAS nao passam aqui (o .8H usa `if cols[key] else ''`, hierarchical.py:499),
+        # ANINHADAS nao passam aqui (o #TCF1H usa `if cols[key] else ''`, hierarchical.py:499),
         # entao a mudanca e' isolada ao top-level. kwargs so'-flat rejeitados (mesmo contrato
-        # do .8H). Re-pina test_core_rt/test_f0/test_hierarchical (wire re-pinavel, ADR-0024).
+        # do #TCF1H). Re-pina test_core_rt/test_f0/test_hierarchical (wire re-pinavel, ADR-0024).
         from tcf.multi.core import MAGIC_SINGLE_V3
 
         _rejeita_kwargs_flat_no_8h(
@@ -606,18 +604,18 @@ def encode(
     _tipado = _tipo_single_col(data)
     if _tipado is not None:
         # SINGLE-COL TIPADO (weld #4a/#4b 2026-07-24 p/ bool; GENERALIZADO 2026-07-25 p/ numero
-        # e p/ conviver com null). Antes ia tudo pro .8H — um envelope de estrutura aninhada
+        # e p/ conviver com null). Antes ia tudo pro #TCF1H — um envelope de estrutura aninhada
         # (`#V`/count/`[]`) gasto so' pra PRESERVAR o tipo de uma coluna plana. Agora o tipo e'
-        # 1 char de TAG no indice 6, e o corpo e' o core de sempre.
+        # 1 char de TAG no indice 5, e o corpo e' o core de sempre.
         #
         # Candidatos de MODO competindo no FLOOR (a variavel `modo`; o '~' e' conceitual, NAO
         # vai no wire):
-        #   A core   '#TCF.8<tag>\n<core>'    -> reusa _encode_column (seq-RLE/aliases de graca).
+        #   A core   '#TCF1<tag>\n<core>'    -> reusa _encode_column (seq-RLE/aliases de graca).
         #                                      Para a tag b o corpo e' grafado em SLOTS
         #                                      (null=0/false=1/true=2, ADR-0038) — mesma
         #                                      tabela do denso b2.
-        #   B denso  '#TCF.8b1<n>\n<b64>'     -> bit-pack 1 bit/elem; bool SEM null
-        #      denso  '#TCF.8b2<n>\n<b64>'     -> bit-pack 2 bits/elem; bool COM null (ternario)
+        #   B denso  '#TCF1b1<n>\n<b64>'     -> bit-pack 1 bit/elem; bool SEM null
+        #      denso  '#TCF1b2<n>\n<b64>'     -> bit-pack 2 bits/elem; bool COM null (ternario)
         # O denso e' bool-only por construcao: o dominio e' IMPLICITO e congelado
         # (b1: false=0/true=1; b2: null=0/false=1/true=2, 3 reservado). Weld b2:
         # lab 2026-07-31-2350-denso-b2-ternario, ADR-0037.
@@ -660,7 +658,7 @@ def encode(
             min_len=min_len,
         )
         # POLARIDADE: mais um candidato do MESMO min(), nao um caminho
-        # a parte. O sufixo e' pontuacao e a tag e' letra/digito, entao `#TCF.8n!` se le
+        # a parte. O sufixo e' pontuacao e a tag e' letra/digito, entao `#TCF1n!` se le
         # sem ambiguidade — e nenhum discriminador de hoje (`M`/`H`/`b`/`n`/`s`/espaco) e'
         # pontuacao. Sufixo vazio -> este candidato E' o core, e o min() nao muda nada.
         from tcf.composicional.polaridade import polariza
@@ -672,9 +670,9 @@ def encode(
 
         # bN DE DOMINIO TIPADO — so' p/ NUMERO.
         #
-        # A objecao antiga ("o wire `#TCF.8B…` devolve STRING e a rota tipada tem de
+        # A objecao antiga ("o wire `#TCF1B…` devolve STRING e a rota tipada tem de
         # preservar o tipo") continua valendo, e e' exatamente por isso que a tag vai DENTRO
-        # do cabecalho: `#TCF.8nB<w><n>`. Isso NAO e' grafia nova — o `#TCF.8bB` (lazy bool,
+        # do cabecalho: `#TCF1nB<w><n>`. Isso NAO e' grafia nova — o `#TCF1bB` (lazy bool,
         # ADR-0039) ja' usa esta forma exata desde 2026-08-01. O corpo e' o mesmo
         # `candidatos()` do bN de sempre; o decode reescreve o cabecalho e delega.
         #
@@ -692,9 +690,9 @@ def encode(
             for _c in _bn_cands(
                 _grafias, lambda vs: _encode_column(vs, header="val", cfg=cfg), None
             )[:1]:
-                # A tag entra no indice 6, empurrando o disc pro 7 — o mesmo slot posicional
+                # A tag entra no indice 5, empurrando o disc pro 6 — o mesmo slot posicional
                 # de `b1`/`b2`/`bB` (ADR-0029). Custo: 1 byte.
-                candidatos.append(_c[:6] + tag + _c[6:])
+                candidatos.append(magic + tag + _c[len(magic) :])
 
         if tag == "b":
             import base64
@@ -718,7 +716,7 @@ def encode(
 
         # SPEC NA ROTA TIPADA (weld EXP-018): mais um candidato do MESMO min(), aplicado
         # sobre a grafia que o `render` produz. O header leva a tag E o `:id`
-        # (`#TCF.8n [nome]:ipad`) — o slot do indice 7 comporta os dois, verificado.
+        # (`#TCF1n [nome]:ipad`) — o slot do indice 6 comporta os dois, verificado.
         # Vem por ULTIMO na lista para so' vencer com margem estrita (mesma ordem
         # load-bearing do periodico no ADR-0040).
         if nature is not None:
@@ -748,10 +746,10 @@ def encode(
         if nature is not None and side_outputs is not None:
             side_outputs.nature_apply["val"]["used"] = _venc is candidatos[-1]
         return _venc
-    # FORMA REGISTROS -> `#TCF.8R` (ADR-0049). A grafia da entrada e' METADADO, nao rota:
-    # canoniza `list[dict]` retangular nas colunas dela e segue pela rota `.8M`, trocando
+    # FORMA REGISTROS -> `#TCF1R` (ADR-0049). A grafia da entrada e' METADADO, nao rota:
+    # canoniza `list[dict]` retangular nas colunas dela e segue pela rota `#TCF1M`, trocando
     # so' o discriminador na saida. Custa ZERO byte (o `R` ocupa o slot do `M`) e nao pode
-    # piorar, porque `corpo(.8M) = min(tcf, raw, dict, split) <= corpo(.8H) = tcf`.
+    # piorar, porque `corpo(#TCF1M) = min(tcf, raw, dict, split) <= corpo(#TCF1H) = tcf`.
     _colunas_de_registros = _registros_flat(data)
     if _colunas_de_registros is not None:
         if sort_by is not None:
@@ -782,7 +780,7 @@ def encode(
             # Havia aqui um `raise` para colunas de tamanhos diferentes, e ele era CODIGO
             # MORTO: este bloco so' roda dentro de `_tabela_flat(data)`, que ja' recusa
             # tabela ragged antes (`len(tamanhos) != 1 -> False`, acima). Um dict ragged
-            # nunca chegava nesta linha: ele cai na rota `.8H`, que rejeita o kwarg com a
+            # nunca chegava nesta linha: ele cai na rota `#TCF1H`, que rejeita o kwarg com a
             # mensagem generica de kwargs so'-flat. Removido em 2026-09-01.
             key_col = data[sort_by]
             order = sorted(range(len(key_col)), key=lambda i: str(key_col[i]))
@@ -792,7 +790,7 @@ def encode(
             # frequencia: a permutacao da chave agrupa os iguais dela e desarruma todas as
             # outras colunas, medido em +52,1% numa tabela de 6 colunas independentes (e em
             # -43,0% quando elas sao funcao da chave, que e' o outro extremo). Aqui os dois
-            # sao encodados e sai o menor, do mesmo jeito que o `.8M` ja' faz por coluna.
+            # sao encodados e sai o menor, do mesmo jeito que o `#TCF1M` ja' faz por coluna.
             _dados_ordenados = {c: [v[i] for i in order] for c, v in data.items()}
         # FLOOR: a nature NAO e' mais
         # pre-transformacao FORCADA — os SPECS descem pro _encode_multi, que a faz
@@ -801,8 +799,8 @@ def encode(
         # construction: nunca pior que o baseline (resolve a regressao F4).
         if nature_per_col:
             # Coluna que NAO existe na tabela era filtrada CALADA aqui (`if name in data`)
-            # — o usuario pedia spec e nao recebia, sem aviso. O `.8H` JA' falhava alto em
-            # path inexistente ("nao e' folha ESCALAR do dataset"); isto alinha o `.8M`.
+            # — o usuario pedia spec e nao recebia, sem aviso. O `#TCF1H` JA' falhava alto em
+            # path inexistente ("nao e' folha ESCALAR do dataset"); isto alinha o `#TCF1M`.
             #
             _desconhecidas = [c for c in nature_per_col if c not in data]
             if _desconhecidas:
@@ -837,7 +835,7 @@ def encode(
             if len(_ord.encode("utf-8")) < len(_wire.encode("utf-8")):
                 _wire = _ord
         if _colunas_de_registros is not None:
-            # A troca do discriminador (ADR-0049). O corpo e o meta sao os do `.8M`; o `R`
+            # A troca do discriminador (ADR-0049). O corpo e o meta sao os do `#TCF1M`; o `R`
             # so' registra a forma de origem, e por ocupar o mesmo slot nao soma byte.
             from tcf.wire import DISC_RECORDS, MAGIC_BASE, MAGIC_MULTI
 
@@ -846,10 +844,10 @@ def encode(
             )
             return MAGIC_BASE + DISC_RECORDS + _wire[len(MAGIC_MULTI) :]
         return _wire
-    # ROTA LAZY BOOL .8bB (ADR-0039): uniao bool+str(+null) — hoje cai no `.8H` e
+    # ROTA LAZY BOOL #TCF1bB (ADR-0039): uniao bool+str(+null) — hoje cai no `#TCF1H` e
     # fail-loud; o lazy e' o unico candidato que preserva o tipo. kwargs so'-flat
-    # rejeitados ANTES de emitir (mesmo contrato do tipado/.8H); se o lazy NAO se
-    # oferece (LF em extra / w>8), cai no `.8H` abaixo, que fail-loud na uniao.
+    # rejeitados ANTES de emitir (mesmo contrato do tipado/#TCF1H); se o lazy NAO se
+    # oferece (LF em extra / w>8), cai no `#TCF1H` abaixo, que fail-loud na uniao.
     _lazy = _encode_lazy_bool(data, side=side_outputs)
     if _lazy is not None:
         _rejeita_kwargs_flat_no_8h(
@@ -882,16 +880,16 @@ def encode(
         warnings.warn(
             f"coluna de tipos MISTOS (bool e str): {_n_bool} booleano(s) e "
             f"{_n_str} string(s){_nulos} na mesma coluna. O round-trip e' exato pela "
-            f"rota lazy `#TCF.8bB` (single-col), mas a MESMA coluna e' recusada como "
-            f"`dict` (`#TCF.8M`) e como dataset (`#TCF.8H`). Separe por tipo na origem, "
+            f"rota lazy `#TCF1bB` (single-col), mas a MESMA coluna e' recusada como "
+            f"`dict` (`#TCF1M`) e como dataset (`#TCF1H`). Separe por tipo na origem, "
             f"ou converta a coluna toda para string.",
             UserWarning,
             stacklevel=2,
         )
         return _lazy
-    # ROTA HIERARQUICA .8H (dispatch type-coherent, Passo 2, API unica): tudo que NAO e'
+    # ROTA HIERARQUICA #TCF1H (dispatch type-coherent, Passo 2, API unica): tudo que NAO e'
     # flat puro — lista vazia/tipada/list[dict], dict objeto/ragged/tipado, escalar solto,
-    # `{}`. Simetrico ao decode (que rota pelo magic `#TCF.8H`). kwargs so'-flat = fail-loud.
+    # `{}`. Simetrico ao decode (que rota pelo magic `#TCF1H`). kwargs so'-flat = fail-loud.
     _rejeita_kwargs_flat_no_8h(
         parallel=parallel,
         nature=nature,

@@ -94,9 +94,7 @@ class TestNatureCompeteFloor:
     def test_apply_rate_reported_even_when_nature_loses(self):
         # a telemetria da transformação (apply_rate) segue reportada
         side = SideOutputs()
-        encode(
-            {"c": _clustered_cpfs()}, side_outputs=side, schema={"c": SPEC_CPF}
-        )
+        encode({"c": _clustered_cpfs()}, side_outputs=side, schema={"c": SPEC_CPF})
         na = side.nature_apply
         assert na and "c" in na and na["c"]["apply_rate"] == 1.0
 
@@ -133,9 +131,7 @@ class TestFloorDecodeSafety:
         blob = encode({"c": col}, schema={"c": SPEC_CPF})
         assert ":cpf" not in blob.split("\n", 1)[0]  # nature perdeu
         assert decode(blob)["c"] == col  # header-driven
-        assert (
-            decode(blob, schema={"c": SPEC_CPF})["c"] == col
-        )  # out-of-band SAFE
+        assert decode(blob, schema={"c": SPEC_CPF})["c"] == col  # out-of-band SAFE
 
     def test_header_authoritative_even_with_wrong_out_of_band(self):
         # nature venceu: header manda; out-of-band não duplica nem conflita
@@ -158,7 +154,7 @@ class TestFloorSingleCol:
     def test_single_col_nature_wins_random(self):
         col = _random_cpfs(200)
         blob = encode(col, schema=SPEC_CPF)
-        assert blob.split("\n", 1)[0] == "#TCF.8 :cpf"  # venceu -> self-describing
+        assert blob.split("\n", 1)[0] == "#TCF1 :cpf"  # venceu -> self-describing
         assert decode(blob) == col
 
     def test_single_col_nature_loses_clustered(self):

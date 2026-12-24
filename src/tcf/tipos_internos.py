@@ -19,18 +19,18 @@ owner, T-TIPOS-CONFORTO-MAP) troque a FONTE sem tocar nos consumidores.
 ## Wire-sketch do owner (verbatim — REGISTRO de direção, NÃO implementado)
 
     com true/false/null e afins
-    #TCF.8b264
+    #TCF1b264
     FVRVUVVFVSqoqqKqiqoqqKqiqoqqKqiqog==
 
     mas se for Masculino/Feminino onde 14 e 15 são tipos de conforto interno:
-    #TCF.8b264
+    #TCF1b264
     \14
     \15
     FVRVUVVFVSqoqqKqiqoqqKqiqoqqKqiqog==
 
 ## Fronteiras
 
-- O `.8H` tem **definition mask própria** (`hierarchical.py`) — não consome estas tabelas.
+- O `#TCF1H` tem **definition mask própria** (`hierarchical.py`) — não consome estas tabelas.
 - O slot 0 do `dominio_bn` (rota flat, ADR-0036) é convenção SEPARADA — mesmo valor (`0`),
   origem distinta; este módulo cobre a rota TIPADA.
 
@@ -39,9 +39,10 @@ owner, T-TIPOS-CONFORTO-MAP) troque a FONTE sem tocar nos consumidores.
 **NÃO adicionar tipos aqui sem a decisão do mapa (T-TIPOS-CONFORTO-MAP).** Tipo interno é
 CONTRATO DE FORMATO: uma vez emitido, vira grafia canônica congelada.
 """
+
 from __future__ import annotations
 
-SLOT_NULL = 0                                          # pré-alocado em todo o formato (ADR-0036)
+SLOT_NULL = 0  # pré-alocado em todo o formato (ADR-0036)
 SLOT_FALSE = 1
 SLOT_TRUE = 2
 # 3 = RESERVADO (fail-loud) · 4..13 livres · 14/15 = EARMARK do owner, INATIVO (ver docstring)

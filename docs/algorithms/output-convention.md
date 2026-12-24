@@ -55,8 +55,8 @@ O LF final **não é** enchimento de arquivo: é o **terminador do último valor
 que o LF **separa valores**. Prova de uma linha:
 
 ```
-['a', 'b', '']   ->  '#TCF.8\na\nb\n\n'
-['a', 'b']       ->  '#TCF.8\na\nb\n'
+['a', 'b', '']   ->  '#TCF1\na\nb\n\n'
+['a', 'b']       ->  '#TCF1\na\nb\n'
 ```
 
 O wire da coluna que **termina em valor vazio** é exatamente o wire da coluna sem o vazio,
@@ -65,9 +65,9 @@ O wire da coluna que **termina em valor vazio** é exatamente o wire da coluna s
 **E o par que decide é mais simples ainda:**
 
 ```
-[]     ->  '#TCF.8
+[]     ->  '#TCF1
 '
-['']   ->  '#TCF.8
+['']   ->  '#TCF1
 
 '
 ```
@@ -94,16 +94,16 @@ suficiente para não ser removível.
 > **REFINADO 2026-08-21** (lab `0500`):
 > dizer que o LF é "load-bearing" é impreciso. Ele **é 100% recuperável**: dropar o último byte
 > e recolocá-lo na recepção devolve o objeto original em 55/55 wires testados. O que impede
-> dropá-lo não é ele carregar informação; é que **o magic não determina a convenção** (`#TCF.8M`
-> e `#TCF.8b` emitem em uns casos e não em outros), então o receptor não sabe quando recolocar,
+> dropá-lo não é ele carregar informação; é que **o magic não determina a convenção** (`#TCF1M`
+> e `#TCF1b` emitem em uns casos e não em outros), então o receptor não sabe quando recolocar,
 > e dropar **sem** recolocar perde valor vazio final, em silêncio.
 >
-> Exceção real: no **`.8H`** o LF está **dentro do `size`** declarado do bloco. Ali ele não é
+> Exceção real: no **`#TCF1H`** o LF está **dentro do `size`** declarado do bloco. Ali ele não é
 > trailing decorativo, é byte contado.
 
 Duas consequências práticas:
 
-- **Não dispense o LF final na transmissão**, hoje. No `.8H` ele está **dentro do `size`** e o
+- **Não dispense o LF final na transmissão**, hoje. No `#TCF1H` ele está **dentro do `size`** e o
   decode falha; no single-col você perde o valor vazio final (silencioso) e a canonicidade
   (warning). O ganho seria de **1 byte por wire, 4 a 6% em payload minúsculo**, que é o alvo
   declarado do `.8`; por isso o LF segue registrado como **candidato a modo de transporte**
@@ -122,7 +122,7 @@ e quebraria o gate D17a (300 → 301 B).
 
 Um mal-entendido comum: **o LF final não é necessário para identificação de tipo**. `file` e
 libmagic identificam por *sniffing de conteúdo* (bytes iniciais), e o TCF tem magic próprio e
-forte (`#TCF.8…`), que é exatamente o que essas ferramentas usam.
+forte (`#TCF1…`), que é exatamente o que essas ferramentas usam.
 
 O que **depende** do LF final é a definição POSIX de *linha* (toda linha termina em newline).
 Isso afeta ferramentas orientadas a linha: `wc -l` subconta a última, `read` de shell perde a
