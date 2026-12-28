@@ -7,6 +7,7 @@ serial (paralelismo so' reordena computacao, nao bytes).
 
 Concern isolado de `multi.core`.
 """
+
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -17,7 +18,7 @@ from tcf.side_outputs import SideOutputs
 
 
 def _encode_columns_serial(
-    table_str: dict[str, list[str]],
+    table_str: dict[str, list[str | None]],
     want_side: bool,
     cfg: PipelineConfig = DEFAULT_PIPELINE,
     min_len: int | None = None,
@@ -27,8 +28,9 @@ def _encode_columns_serial(
     per_col_sides: dict[str, SideOutputs] = {}
     for col_name, str_values in table_str.items():
         side = SideOutputs() if want_side else None
-        body = _encode_column(str_values, header=col_name, side=side, cfg=cfg,
-                              min_len=min_len)
+        body = _encode_column(
+            str_values, header=col_name, side=side, cfg=cfg, min_len=min_len
+        )
         col_bodies.append((col_name, body.encode("utf-8")))
         if want_side:
             per_col_sides[col_name] = side
@@ -36,7 +38,7 @@ def _encode_columns_serial(
 
 
 def _encode_columns_parallel(
-    table_str: dict[str, list[str]],
+    table_str: dict[str, list[str | None]],
     want_side: bool,
     n_workers: int,
     cfg: PipelineConfig = DEFAULT_PIPELINE,
@@ -44,8 +46,8 @@ def _encode_columns_parallel(
 ) -> tuple[list[tuple[str, bytes]], dict[str, SideOutputs]]:
     """Encoda colunas em paralelo via ProcessPoolExecutor (Fase 1b: work-stealing).
 
-    Estrategia (sub-fase otimizacao 2026-05-24):
-    1. **Ordena colunas por workload descendente** (sum de bytes por coluna)
+    Estratégia de distribuição do trabalho
+    1. **Ordena colunas por volume de texto** (caracteres dos literais)
        — heavyweights submetidos primeiro, workers ocupam mais cedo
     2. **Submit + as_completed** ao inves de map — work-stealing dinamico
        (workers pegam proxima coluna assim que terminam, sem esperar
@@ -58,11 +60,11 @@ def _encode_columns_parallel(
     """
     original_order = list(table_str.keys())
 
-    # Heuristica de workload: sum de bytes de cada coluna (proxy razoavel
-    # pra custo HCC que e' dominado pelo tamanho dos valores). Sorted desc.
+    # O nulo ocupa um slot reservado e não tem texto para o HCC processar.
+    # O worker recebe a coluna intacta, inclusive os nulos e as strings vazias.
     cols_with_work = sorted(
         (
-            (sum(len(v) for v in table_str[name]), name)
+            (sum(len(v) for v in table_str[name] if v is not None), name)
             for name in original_order
         ),
         key=lambda x: -x[0],
@@ -71,8 +73,9 @@ def _encode_columns_parallel(
     results_by_name: dict[str, tuple[str, SideOutputs | None]] = {}
     with ProcessPoolExecutor(max_workers=n_workers) as ex:
         future_to_name = {
-            ex.submit(_worker_encode_column,
-                      (name, table_str[name], want_side, cfg, min_len)): name
+            ex.submit(
+                _worker_encode_column, (name, table_str[name], want_side, cfg, min_len)
+            ): name
             for _, name in cols_with_work
         }
         for future in as_completed(future_to_name):
@@ -98,6 +101,7 @@ def _worker_encode_column(args) -> tuple[str, str, SideOutputs | None]:
     """
     col_name, str_values, want_side, cfg, min_len = args
     side = SideOutputs() if want_side else None
-    body = _encode_column(str_values, header=col_name, side=side, cfg=cfg,
-                          min_len=min_len)
+    body = _encode_column(
+        str_values, header=col_name, side=side, cfg=cfg, min_len=min_len
+    )
     return col_name, body, side

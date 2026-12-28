@@ -17,6 +17,12 @@ compositional cycle in
 
 ---
 
+## 1.0.3 (2026-12-28)
+
+- Fix a `TypeError` when scheduling columns containing `None` for parallel
+  encoding. Nulls, empty strings and typed values round-trip with the same
+  `#TCF1` output as serial encoding.
+
 ## 1.0.2 (2026-12-28)
 
 - Show the same customer list as CSV and TCF on GitHub and PyPI. Verify the

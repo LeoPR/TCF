@@ -69,6 +69,19 @@ class TestParallelByteIdentical:
 
 
 class TestParallelRoundTrip:
+    def test_nullable_columns_preserve_slots_and_types(self):
+        table = {
+            "name": ["José", None, ""],
+            "qty": [5, None, 7],
+            "ok": [False, True, None],
+            "missing": [None] * 3,
+        }
+        side = SideOutputs()
+        text = encode(table, parallel=2, side_outputs=side)
+        assert side.multi_info["parallel_workers"] == 2
+        assert decode(text) == table
+        assert text == encode(table)
+
     def test_rt_parallel(self):
         table = _ler_csv_multi("D17a-multi-column-mixed")
         text = encode(table, parallel=True)

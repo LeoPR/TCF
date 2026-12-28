@@ -28,8 +28,7 @@ Contratos de fronteira (T-FMT-NAME-ESCAPING M2 + T-QA-8 F0):
   preservado no decode. Coluna ANONIMA (posicional) so' via `drop_names`.
 - Todas colunas devem ter mesmo numero de valores (0 inclusive: a tabela de 0 linhas
   sai com corpo `@` de tabelinha vazia, que diz zero sem ambiguidade).
-- NULL/None convertido pra '' (empty string); coluna deve ser LISTA (str/bytes
-  = erro que ensina).
+- None tem slot próprio, distinto de ''. Cada coluna deve ser uma lista.
 """
 
 from __future__ import annotations
@@ -456,7 +455,7 @@ def _encode_multi(
     # Stringify upfront (per-col paralelo recebe valores ja' string) + check
     # de \n/\r na MESMA passada — FONTE ÚNICA `_stringify_checked` (BUG-06
     # lote 2; dedup C0 D2: o ramo list do encoder consome a mesma função).
-    table_str: dict[str, list[str]] = {
+    table_str: dict[str, list[str | None]] = {
         name: _stringify_checked(values, name) for name, values in table.items()
     }
     # TIPO por coluna: o primitivo do dado ja' e' uma declaracao, e o header e' o
@@ -868,7 +867,7 @@ def _to_str(v) -> str:
     return str(v)
 
 
-def _stringify_checked(values, col_name: str | None = None) -> list[str]:
+def _stringify_checked(values, col_name: str | None = None) -> list[str | None]:
     """Stringify (_to_str) + validação de \\n/\\r na MESMA passada — FONTE
     ÚNICA dos ramos list (encoder) e dict (_encode_multi).
 
@@ -881,11 +880,7 @@ def _stringify_checked(values, col_name: str | None = None) -> list[str]:
     loc = f"coluna {col_name!r}, " if col_name is not None else ""
     for i, v in enumerate(values):
         if v is None:
-            # `None` ATRAVESSA: null tem slot PRE-ALOCADO na tabela de
-            # referencias (syntax._SLOTS_RESERVADOS), nao e' string a stringificar. O
-            # `_to_str` antigo o achatava em `''` — perda SILENCIOSA da distincao
-            # `null` != `""` (as duas viravam a mesma linha vazia). Quem nao aceita null
-            # barra ANTES, no dispatch (`_lista_flat`/`_tabela_flat`).
+            # Preservar o slot reservado para null, inclusive junto de ''.
             out.append(None)
             continue
         s = _to_str(v)
