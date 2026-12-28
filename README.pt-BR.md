@@ -8,113 +8,136 @@
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
 ![Format](https://img.shields.io/badge/format-%23TCF1-blue)
 
-**Guarde registros em texto UTF-8 compacto e consulte colunas com Python.**
-O TCF agrupa valores por coluna, grava os nomes uma vez e usa referências curtas
-para trechos repetidos. A instalação não exige dependências em tempo de execução.
+**TCF é um formato de texto que compacta tabelas sem perder dados.**
+Você pode abrir o arquivo em um editor de texto ou consultar só as
+colunas de que precisa em Python.
 
-Em [seis amostras de 1.000 registros](experiments/results/format1/README.md),
-o TCF ocupou **82,9% menos espaço** no total que o JSON compacto de registros.
-A escrita consumiu mais tempo. Comece por tabelas que você grava uma vez e consulta
-várias vezes. Meça as duas pontas antes de colocar o TCF no caminho de uma requisição.
+Imagine que você salva uma cópia do cadastro de clientes toda noite.
+De manhã, precisa saber **quantos clientes há em cada plano**.
+Dá para responder sem reconstruir o cadastro de cada pessoa.
 
-## Dos registros JSON ao TCF
+## Um cadastro, duas maneiras de ler
+
+**No CSV, cada linha é um cliente.** Basta ler a linha do Diego para saber
+qual é o plano dele.
+
+```csv
+cidade,plano,nome
+Recife,Premium,Ana
+Recife,Premium,Bruno
+Recife,Premium,Carla
+Natal,Premium,Diego
+Natal,Básico,Eva
+Natal,Básico,Fabio
+```
+
+**No TCF, os valores de cada coluna ficam juntos.** Este é o arquivo
+completo da mesma tabela.
+
+```text
+#TCF1M13=cidade,16=plano,!nome
+*3|Recife
+*3|Natal
+*4|Premium
+*2|Básico
+Ana
+Bruno
+Carla
+Diego
+Eva
+Fabio
+```
+
+O cabeçalho lista as colunas na ordem em que aparecem.
+A resposta está nas duas linhas de `plano`. `*4|Premium` indica quatro
+assinaturas Premium seguidas. `*2|Básico` indica duas do plano Básico.
+A ordem dos clientes permanece a mesma. Diego continua em quarto lugar,
+o primeiro de Natal e o último com o plano Premium.
+
+| JSON compacto por registro | JSON compacto por coluna | CSV | TCF |
+|---:|---:|---:|---:|
+| 312 B | 186 B | 136 B | **103 B** |
+
+[Exemplo verificado](tests/test_readme_examples.py) em UTF-8, com LF entre as linhas,
+sem quebra no fim do arquivo e sem compressão externa. Os valores iguais
+estão juntos de propósito para ilustrar o agrupamento.
+
+## Experimente em Python
 
 ```sh
 python -m pip install "tcf-format>=1.0.1"
 ```
 
+Se usa uv, rode `uv add tcf-format`. O pacote é importado como `tcf` e dispensa
+dependências em tempo de execução.
+
+Experimente contar os planos e depois descobrir quem tem o plano Premium em Natal.
+
 ```python
-import json
-from tcf import encode, decode, view
+from tcf import decode, encode, view
 
-message = '[{"city":"Recife","count":2},{"city":"Recife","count":3},{"city":"Natal","count":4}]'
-rows = json.loads(message)
-wire = encode(rows)
-assert decode(wire) == rows
+clientes = {
+    "cidade": ["Recife"] * 3 + ["Natal"] * 3,
+    "plano": ["Premium"] * 4 + ["Básico"] * 2,
+    "nome": ["Ana", "Bruno", "Carla", "Diego", "Eva", "Fabio"],
+}
+texto = encode(clientes)
+tabela = view(texto)
 
-table = view(wire)
-assert table.group_count("city") == {"Recife": 2, "Natal": 1}
-assert table.where("city", "Recife").select() == rows[:2]
-print(wire)
+print(tabela.group_count("plano"))  # {'Premium': 4, 'Básico': 2}
+print(tabela.touched)               # ['plano']
+
+premium = tabela.where("cidade", "Natal").where("plano", "Premium")
+print(premium.select("nome"))       # [{'nome': 'Diego'}]
+
+assert decode(texto) == clientes
 ```
 
-```text
-#TCF1R10=city,!5N=count
-*2|Recife
-Natal
-2
-3
-4
-```
+Já tem uma lista de registros de `json.loads`? Passe a lista diretamente
+a `encode`. O `decode` devolve a mesma estrutura recebida. Se passar o texto
+JSON direto a `encode`, ele será tratado como uma única string.
+[Como converter um arquivo CSV](docs/how-to/encode-csv-file.md).
 
-`#TCF1` identifica o formato 1.0. `R` indica que a leitura devolve registros.
-`10` é o tamanho hexadecimal da coluna de cidades em UTF-8. `*2|Recife` representa
-duas ocorrências consecutivas. `!5N=count` declara uma coluna numérica literal
-de cinco bytes. A última cidade termina com uma quebra de linha. Em outra tabela,
-a coluna seguinte pode começar no meio da linha.
+## Quando vale a pena?
 
-Se você já tem os registros em memória, use `encode(rows)` diretamente. Passar uma string
-JSON codifica uma única string. Para devolver JSON, use `json.dumps(decode(wire))`.
+- **Exportações diárias e relatórios.** Procure categorias repetidas e trechos
+  em comum. Mesmo endereços diferentes como `ana@example.org` e `bruno@example.org`
+  têm um final que o TCF pode guardar uma só vez.
+- **Consultas frequentes sobre uma tabela salva.** Use `view` para contar,
+  agrupar ou filtrar antes de reconstruir as linhas.
+  [Veja o que cada consulta lê](docs/reference/lazy-view.pt-BR.md).
+- **APIs com respostas pequenas ou prazos curtos.** Meça o tempo nas duas pontas.
+  Um registro isolado pode crescer. Gzip e Zstandard também aproveitam as
+  repetições de nomes de campos do JSON.
 
-## O que o escritor faz
+Em [seis lotes de 1.000 registros](experiments/results/format1/README.md),
+o TCF ocupou **82,9% menos bytes** no total que o JSON compacto por registro
+e **59,1% menos** que o JSON por coluna, sem compressão externa. A escrita
+e a leitura completa desses lotes demoraram mais que no JSON. As amostras
+incluem dados gerados do TPC-H e uma tabela ordenada por UF.
 
-O OBAT encontra prefixos e sufixos reutilizáveis. O HCC combina fragmentos e representa
-repetições. O escritor também pode escolher colunas literais, dicionários e divisão
-estrutural. Um lote curto ou irregular pode crescer com os nomes, tipos e limites de colunas.
+[Testes de APIs e consultas](experiments/results/format1/api/README.md) ·
+[Reutilização de colunas entre pedidos](experiments/results/format1/reuse/README.md) ·
+[Protótipo Quick (apenas para testes)](scripts/bench_perf/profiles.py) ·
+[Como inspecionar a compressão](docs/how-to/inspect-compression.md)
 
-| Entrada | Comportamento |
-|---|---|
-| Lista de registros | Registros planos retangulares usam `#TCF1R`. Chaves ausentes e valores aninhados podem exigir a rota hierárquica. |
-| Dicionário de colunas | `#TCF1M` mantém nomes e tipos numéricos, booleanos e textuais. |
-| Dados aninhados | `#TCF1H` descreve a estrutura. Consultas seletivas exigem uma forma tabular suportada. |
-| Coluna textual | Por padrão, `#TCF1` seguido de LF e do corpo. Preserve a assinatura nos arquivos. |
+## Arquivos e compatibilidade
 
-Algumas misturas de tipos na mesma coluna são rejeitadas. As opções padrão preservam nomes e ordem.
-Consulte os [filtros de strings estruturadas](docs/how-to/use-natures.md) e as
-[opções de escrita](docs/reference/encode-knobs.md).
+`#TCF1` identifica o formato 1.0, independente da versão do pacote. A letra
+`M` indica uma tabela de colunas. Registros planos usam `R`. Dados aninhados
+compatíveis podem usar `H`. Algumas colunas com tipos mistos são recusadas.
+Veja as [formas de entrada e opções](docs/reference/api.md).
 
-## Espaço e tempo
-
-Python 3.13, wheel universal, seis lotes de 1.000 registros, cinco chamadas por operação.
-O espaço é a soma em UTF-8. O tempo é a mediana das razões de cada fonte sobre JSON compacto.
-Quanto maior a razão, mais demorada a chamada. Cada lote foi reconstruído e conferido antes da medição.
-
-| Escritor | Total em bytes | Tempo de escrita | Tempo de leitura completa |
-|---|---:|---:|---:|
-| JSON compacto | 1.341.270 | 1× | 1× |
-| TCF | 228.722 | 151,77× | 10,69× |
-| quick experimental | 433.679 | 2,04× | 7,93× |
-
-**Quanto vem da organização?** O mesmo JSON organizado por colunas ocupa 559.173 bytes.
-Comparados a essa base, o padrão economizou 59,1% e quick economizou 22,4%.
-Esse controle mede apenas tamanho.
-
-### O que quick testa
-
-O [protótipo](scripts/bench_perf/profiles.py) pula a busca por fragmentos.
-Grava colunas literais e tenta RLE de repetições consecutivas sob uma condição barata.
-O leitor padrão aceita os dois resultados. **Quick é experimental e fica fora da API
-instalada.** Aceita menos tipos de entrada. Mesmo com escrita mais rápida, a leitura
-completa pode custar mais que a do TCF padrão.
-
-A amostra inclui TPC-H gerado e uma tabela ordenada por UF. O JSON repete os nomes dos campos.
-Forma, ordem e cardinalidade influem nos resultados.
-[Veja os 12 casos, tempos absolutos e comparação com Cython](experiments/results/format1/README.md).
-
-## Leitura de arquivos
-
-O formato 1.0 começa em `#TCF1`. O pacote pode evoluir de forma independente.
-**Atualize os leitores antes dos escritores.** Use o leitor de origem para converter arquivos
-gravados pelo pacote 1.0.0. Preserve os originais e recodifique os valores recuperados.
-Trocar o cabeçalho manualmente pode corromper dados.
-
-Para arquivos externos, limite entrada, tempo e memória do processo. `decode(max_length=...)`
-limita elementos por coluna e nível de array. Não limita a memória total.
+Atualize os leitores antes dos escritores. Para converter arquivos gravados pelo
+pacote 1.0.0, preserve os originais, leia com a versão de origem e recodifique
+os valores. Para entradas externas, limite o tamanho do arquivo, o tempo e
+a memória do processo. A opção `max_length` limita elementos por coluna e
+nível de array. A memória total precisa de um limite separado.
 
 ## Documentação
 
 [Tutorial](docs/tutorials/getting-started.pt-BR.md) · [API](docs/reference/api.md) ·
-[Consultas](docs/reference/lazy-view.pt-BR.md) · [Formato](docs/algorithms/TCF-format.pt-BR.md) ·
+[Formato](docs/algorithms/TCF-format.pt-BR.md) · [Filtros por natureza](docs/how-to/use-natures.md) ·
 [JSON e migração](docs/reference/json-equivalence.md) · [Roadmap](ROADMAP.md) ·
 [Histórico](CHANGELOG.md) · [Citação](CITATION.cff) · [Licença MIT](LICENSE)
 

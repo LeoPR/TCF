@@ -6,8 +6,8 @@ authors:
   - given-names: Leonardo
     family-names: Marques Souza
     email: leonardo.marques.souza@gmail.com
-version: "1.0.1"
-date-released: "2026-12-24"
+version: "1.0.2"
+date-released: "2026-12-28"
 repository-code: "https://github.com/LeoPR/TCF"
 license: MIT
 abstract: >

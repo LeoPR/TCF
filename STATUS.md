@@ -49,7 +49,8 @@ autentica arquivos. Consulte os [limites](docs/reference/api.md).
 TCF codifica dados tabulares e aninhados em texto UTF-8. OBAT procura
 fragmentos reutilizáveis e HCC representa suas combinações. A seleção por
 coluna considera o custo no arquivo. O [ensaio de perfis](experiments/results/format1/README.md)
-compara o padrão e a escrita experimental com JSON.
+compara o padrão e a escrita experimental com JSON. O [piloto de APIs](experiments/results/format1/api/README.md)
+inclui JSON colunar, gzip, consultas e custos por requisição.
 
 ## Datasets ativos
 
@@ -60,7 +61,7 @@ compara o padrão e a escrita experimental com JSON.
 | tpch-sf001 | gerado (DuckDB) | 60k lineitem | SF=0.01, 8 tabelas FK |
 | tpch-sf01 | gerado (DuckDB) | 600k lineitem | SF=0.1, ~866k total |
 | online-retail | real (UCI) | 541909 | free-text Description, .99 prices |
-| beijing-pm25 | real (UCI) | 43824 | sensor decimais, range narrow. **ATENCAO: `<data_root>/interim/beijing-pm25.db` tem 0 BYTES** (arquivo vazio, sem tabelas; verificado 2026-08-14 na varredura de float). Buraco do corpus, nao erro de leitura |
+| beijing-pm25 | real (UCI) | 43824 | Sensores com decimais e nulos. Tabela `beijing_pm25` verificada pelo Shaper no [piloto de APIs](experiments/results/format1/api/README.md). |
 | wine-quality | real (UCI) | 6497 | features quimicas decimais |
 | ibge-municipios | real (IBGE) | 5571 | BR, categoria hierarquica acentuada |
 | br-identidades | **sintetico** | 600k | CPF+CNPJ validos, geografia IBGE; vies declarado |

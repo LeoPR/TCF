@@ -112,6 +112,8 @@ TCF/
 
 - [Índice dos experimentos publicados](INDEX.md) e [laboratórios clean](experiments/lab/clean/).
 - [JSON, TCF e quick](experiments/results/format1/README.md) · [comparador](scripts/bench_perf/profiles.py) · [casos do Shaper](scripts/bench_perf/shaped_cases.py).
+- [APIs e consultas](experiments/results/format1/api/README.md) · [protocolo](scripts/bench_perf/api/PLAN.md) · [execução e auditoria](scripts/bench_perf/api/run.py).
+- [Cache, transmissão e vocabulário compartilhado](experiments/results/format1/reuse/README.md) · [protocolo](scripts/bench_perf/api/REUSE.md) · [projeções e treino](scripts/bench_perf/api/reuse.py) · [quadros independentes](scripts/bench_perf/api/reuse_frames.py).
 - [Contrato do formato](docs/adr/0053-assinatura-publica.md) · [assinaturas](src/tcf/wire.py).
 - [Critérios de evidência e convenções](AGENTS.md). O caderno `experiments/lab/dirty/`
   fica no disco local e contém os estudos em andamento.

@@ -33,8 +33,10 @@ de implementar a nova representação.
 
 O [ticket de desempenho](tickets/T-PERF-BORDAS-E-MODOS-09.md#quick) reúne
 os critérios do perfil. O [comparador](scripts/bench_perf/profiles.py)
-mede a política de escrita com o mesmo leitor. O recorte atual inclui um
-sorteio por fonte e tamanho. Não sustenta uma promessa de velocidade geral.
+mede a política de escrita com o mesmo leitor. O [piloto de APIs](experiments/results/format1/api/README.md)
+mede séries de páginas por fonte, inclui JSON colunar e separa o custo de
+escrita do de leitura. Usar esse controle ao avaliar o leitor de `quick`.
+Validar em novas fontes e com concorrência antes de definir um perfil público.
 
 ### Perfis e objetivos
 
@@ -58,6 +60,9 @@ na mesma linguagem de ganho de implementação no mesmo algoritmo.
 - [Consultas e recortes](tickets/T-CODE-VIEW-SUBTCF-RECORTE.md) usam a menor
   evidência suficiente. Conferir projeções, valores nulos e posições com a
   leitura completa. Estudar índices derivados antes de persistir metadados.
+- [Reutilizar colunas prontas](experiments/results/format1/reuse/README.md)
+  mantém a resposta autossuficiente. Avaliar custo de atualização, ordens de
+  campos, permissões por linha e tempo de leitura frente ao JSON colunar.
 - Medir o ganho adicional de filtros por domínio, bN em tabelas, dicionários e
   divisão estrutural. Usar pelo menos duas fontes adequadas por filtro. As
   representações novas seguem a decisão de formato.
@@ -72,7 +77,8 @@ na mesma linguagem de ganho de implementação no mesmo algoritmo.
 | Fluxo incremental | Medir primeiro lote, buffers e cópias. Tratar como problema de formato qualquer enquadramento novo exigido pelo leitor. |
 | [Paralelismo](tickets/T-CODE-PARALLEL-BUDGET.md) | Limitar trabalhadores por chamada e processo, medir saturação, cancelamento e pico. Verificar equivalência determinística. |
 | Backends nativos e WebAssembly | Comparar Python, Cython e protótipos com o mesmo algoritmo, dados e saídas. Incluir a travessia entre linguagens. |
-| Armazenamento e transporte | Medir append, índices derivados, projeção, Parquet e compressão externa em cenários distintos. Avaliar dicionário compartilhado com custo de sincronização. |
+| Armazenamento e transporte | Medir append, índices derivados, projeção, Parquet e compressão externa em cenários distintos. |
+| Dicionário entre sessões por assunto (B1) | [Separar conteúdo pronto de contexto compartilhado](experiments/results/format1/reuse/README.md). Medir tokens congelados do OBAT em tráfego temporal, incluindo treino, expiração, faltas por cliente e isolamento. Comparar com Zstandard treinado dos dois lados. |
 
 ## Projetos auxiliares
 

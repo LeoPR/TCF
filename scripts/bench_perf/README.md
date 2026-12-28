@@ -2,6 +2,14 @@
 
 [Comparativo de JSON, TCF e quick com o Shaper](../../experiments/results/format1/README.md)
 
+Para requisições avulsas, paginação, volume e consultas, veja o
+[protocolo de APIs](api/PLAN.md). O [relatório com instruções de execução](../../experiments/results/format1/api/README.md)
+separa escrita, leitura, aceleração, gzip, servidor local e simulação de rede.
+
+Para servir várias projeções da mesma tabela ou páginas novas com
+vocabulário semelhante, veja o [plano de reutilização](api/REUSE.md) e
+os [resultados de cache e transporte](../../experiments/results/format1/reuse/README.md).
+
 
 ## Comparar algoritmo e implementação
 

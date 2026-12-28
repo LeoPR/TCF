@@ -8,109 +8,125 @@
 ![Python](https://img.shields.io/badge/python-3.10+-blue)
 ![Format](https://img.shields.io/badge/format-%23TCF1-blue)
 
-**Store records as compact UTF-8 text and query individual columns in Python.**
-TCF groups values by column, stores field names once and uses short references for repeated text.
-No runtime dependencies.
+**TCF is a compact, lossless text format for tables.** Open a file in a
+text editor or query just the columns you need in Python.
 
-Across [six 1,000-record samples](experiments/results/format1/README.md), TCF used **82.9% less space**
-than compact JSON records in total. Encoding took substantially longer.
-Start with tables you write once and query repeatedly. Measure both ends before using TCF on a request path.
+Imagine you save a copy of your customer list every night. In the morning you
+want to know **how many customers are on each plan**. With TCF you can
+answer that question without rebuilding every customer record.
 
-## From JSON records to TCF
+## One customer list, two ways to read it
+
+**CSV keeps each customer on one line.** Read across to see which plan Diego uses.
+
+```csv
+city,plan,name
+Recife,Premium,Ana
+Recife,Premium,Bruno
+Recife,Premium,Carla
+Natal,Premium,Diego
+Natal,Basic,Eva
+Natal,Basic,Fabio
+```
+
+**TCF keeps each column together.** Here is the entire file for the same table.
+
+```text
+#TCF1M13=city,14=plan,!name
+*3|Recife
+*3|Natal
+*4|Premium
+*2|Basic
+Ana
+Bruno
+Carla
+Diego
+Eva
+Fabio
+```
+
+The header lists the columns in order. The two lines for `plan` give you the answer.
+`*4|Premium` means four consecutive Premium subscriptions. `*2|Basic` means
+two Basic subscriptions. Row order stays intact. Diego is still the fourth
+customer, the first in Natal and the last on Premium.
+
+| Compact JSON records | Compact JSON columns | CSV | TCF |
+|---:|---:|---:|---:|
+| 290 B | 179 B | 129 B | **98 B** |
+
+[Checked example](tests/test_readme_examples.py) · UTF-8, LF between lines, no final newline or external compression.
+These six rows deliberately put equal values together.
+
+## Try it in Python
 
 ```sh
 python -m pip install "tcf-format>=1.0.1"
 ```
 
+Using uv? Run `uv add tcf-format`. Import the package as `tcf`. It has no runtime dependencies.
+
+Try the count, then find the Premium customer in Natal.
+
 ```python
-import json
-from tcf import encode, decode, view
+from tcf import decode, encode, view
 
-message = '[{"city":"Recife","count":2},{"city":"Recife","count":3},{"city":"Natal","count":4}]'
-rows = json.loads(message)
-wire = encode(rows)
-assert decode(wire) == rows
+customers = {
+    "city": ["Recife"] * 3 + ["Natal"] * 3,
+    "plan": ["Premium"] * 4 + ["Basic"] * 2,
+    "name": ["Ana", "Bruno", "Carla", "Diego", "Eva", "Fabio"],
+}
+text = encode(customers)
+table = view(text)
 
-table = view(wire)
-assert table.group_count("city") == {"Recife": 2, "Natal": 1}
-assert table.where("city", "Recife").select() == rows[:2]
-print(wire)
+print(table.group_count("plan"))  # {'Premium': 4, 'Basic': 2}
+print(table.touched)              # ['plan']
+
+premium = table.where("city", "Natal").where("plan", "Premium")
+print(premium.select("name"))     # [{'name': 'Diego'}]
+
+assert decode(text) == customers
 ```
 
-```text
-#TCF1R10=city,!5N=count
-*2|Recife
-Natal
-2
-3
-4
-```
+Already have a list of records from `json.loads`? Pass it directly to `encode`.
+`decode` returns the same shape you supplied. A JSON string passed directly
+to `encode` is a single text value. [Convert a CSV file](docs/how-to/encode-csv-file.md).
 
-`#TCF1` identifies format 1.0. `R` tells the reader to return records.
-`10` is the hexadecimal length of the city column in UTF-8. `*2|Recife` means two consecutive
-values. `!5N=count` describes a five-byte literal column of numbers.
-The last city ends with a line feed. In another table, the next column may begin mid-line.
+## When is it worth using?
 
-Already have Python records? Call `encode(rows)` directly. Passing a JSON string encodes
-one string. Use `json.dumps(decode(wire))` when a consumer needs JSON again.
+- **Daily exports and reports.** Look for repeated categories or shared text.
+  Even distinct addresses like `ana@example.org` and `bruno@example.org`
+  share a suffix that TCF can store once.
+- **Repeated questions about a saved table.** Use `view` to count, group or
+  filter before reconstructing rows. [See what each query reads](docs/reference/lazy-view.en.md).
+- **Small or time-sensitive API responses.** Measure both ends first. A single
+  record can grow, and gzip or Zstandard can already compress repeated JSON keys.
 
-## What the writer does
+Across [six batches of 1,000 records](experiments/results/format1/README.md),
+TCF used **82.9% fewer bytes** in total than compact JSON records and **59.1% fewer**
+than JSON columns, without external compression. Writing and fully decoding
+those batches took longer than JSON. The samples include generated TPC-H data
+and a table sorted by region.
 
-OBAT finds reusable prefixes and suffixes. HCC combines fragments and represents runs.
-The writer can also choose literal columns, dictionaries or structural splits.
-A short, irregular payload can grow. Names, types and boundaries take space.
+[API and query benchmarks](experiments/results/format1/api/README.md) ·
+[Reusing columns across requests](experiments/results/format1/reuse/README.md) ·
+[Quick prototype (benchmark only)](scripts/bench_perf/profiles.py) ·
+[Inspecting compression](docs/how-to/inspect-compression.md)
 
-| Input | What to expect |
-|---|---|
-| List of records | Flat rectangular records use `#TCF1R`. Missing keys and nested values can take the hierarchical route. |
-| Dictionary of columns | `#TCF1M` retains column names and numeric, boolean and text types. |
-| Nested data | `#TCF1H` tracks structure. Selective queries require a supported table shape. |
-| Text column | `#TCF1` plus LF and the body by default. Keep the stamp for stored data. |
+## Files and compatibility
 
-Mixed types in one column may be rejected. Use default options to keep names and row order.
-See [filters for structured strings](docs/how-to/use-natures.md) and [encoding options](docs/reference/encode-knobs.md).
+`#TCF1` identifies format 1.0 independently of the package version. `M` marks
+a table of columns. Flat records use `R`. Supported nested data can use `H`.
+Some mixed-type columns are rejected. See [input shapes and options](docs/reference/api.md).
 
-## Size and time
-
-Python 3.13, universal wheel, six batches of 1,000 records, five timed calls per operation.
-Space is the total UTF-8 size. Times are medians of per-source ratios to compact JSON.
-Higher time ratios mean slower calls. Every batch was decoded and checked before timing.
-
-| Writer | Total bytes | Write time | Full read time |
-|---|---:|---:|---:|
-| Compact JSON | 1,341,270 | 1× | 1× |
-| TCF | 228,722 | 151.77× | 10.69× |
-| Experimental quick | 433,679 | 2.04× | 7.93× |
-
-**How much comes from layout?** The same data as a JSON object of columns took 559,173 bytes.
-Compared with that baseline, TCF used 59.1% less space and quick used 22.4% less.
-This control measures size only.
-
-### What quick tests
-
-The [benchmark prototype](scripts/bench_perf/profiles.py) skips the search for reusable
-fragments. It writes literal columns and tries adjacent run-length encoding under a cheap
-condition. The standard reader handles both outputs. **Quick is a research prototype outside
-the installed API.** It accepts a narrower input domain. Its full read can be slower than
-standard TCF even when its write is faster.
-
-These samples include generated TPC-H data and a table ordered by region.
-The JSON baseline repeats field names. Results depend on shape, ordering and cardinality.
-[All 12 cases, absolute timings and the Cython comparison](experiments/results/format1/README.md).
-
-## Reading files safely
-
-Format 1.0 starts at `#TCF1`. Package versions can advance independently.
-**Upgrade readers before writers.** Files from package 1.0.0 require the original reader for conversion.
-Keep the originals and re-encode the decoded values. Replacing the header by hand is unsafe.
-
-For external files set input, time and process memory budgets. `decode(max_length=...)`
-limits elements per column and array level. It does not bound total memory.
+Upgrade readers before writers. To convert files written by package 1.0.0,
+keep the originals, decode with that reader and re-encode the values.
+For external input, limit file size, time and process memory. The
+`max_length` option limits elements per column and array level. Total memory needs a separate limit.
 
 ## Documentation
 
 [Tutorial](docs/tutorials/getting-started.md) · [API](docs/reference/api.md) ·
-[Selective queries](docs/reference/lazy-view.en.md) · [File format](docs/algorithms/TCF-format.en.md) ·
+[File format](docs/algorithms/TCF-format.en.md) · [Structured strings](docs/how-to/use-natures.md) ·
 [JSON and migration guide in Portuguese](docs/reference/json-equivalence.md) ·
 [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Citation](CITATION.cff) · [MIT license](LICENSE)
 

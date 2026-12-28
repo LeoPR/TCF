@@ -1,0 +1,211 @@
+{
+  "identical_inputs_and_wires": true,
+  "panels_ms": {
+    "1": {
+      "json": 0.0268,
+      "tcf": 1.03415,
+      "col": 0.04505,
+      "quick": 0.31110000000000004,
+      "json-gz": 0.0804,
+      "tcf-gz": 1.05765,
+      "col-gz": 0.09925,
+      "quick-gz": 0.3785
+    },
+    "object": {
+      "json": 0.028449999999999996,
+      "tcf": 1.06345,
+      "json-gz": 0.0885,
+      "tcf-gz": 1.1560000000000001
+    },
+    "post": {
+      "json": 0.0317,
+      "tcf": 1.4532500000000002,
+      "json-gz": 0.0967,
+      "tcf-gz": 1.5103499999999999
+    },
+    "5": {
+      "json": 0.0618,
+      "tcf": 3.9495,
+      "col": 0.0784,
+      "quick": 0.4164,
+      "json-gz": 0.14255,
+      "tcf-gz": 4.22405,
+      "col-gz": 0.15005000000000002,
+      "quick-gz": 0.49660000000000004
+    },
+    "10": {
+      "json": 0.0981,
+      "tcf": 6.624599999999999,
+      "col": 0.1138,
+      "quick": 0.6657,
+      "json-gz": 0.20925,
+      "tcf-gz": 6.67905,
+      "col-gz": 0.20295000000000002,
+      "quick-gz": 0.7007
+    },
+    "envelope": {
+      "json": 0.0993,
+      "tcf": 4.44985,
+      "json-gz": 0.21739999999999998,
+      "tcf-gz": 4.68215
+    },
+    "30": {
+      "json": 0.24335,
+      "tcf": 15.204350000000002,
+      "col": 0.24259999999999998,
+      "quick": 1.359,
+      "json-gz": 0.44935,
+      "tcf-gz": 16.271,
+      "col-gz": 0.4091,
+      "quick-gz": 1.5707499999999999
+    },
+    "100": {
+      "json": 0.7484500000000001,
+      "tcf": 36.85825,
+      "col": 0.6855,
+      "quick": 3.5140000000000002,
+      "json-gz": 1.2502499999999999,
+      "tcf-gz": 36.7266,
+      "col-gz": 1.12665,
+      "quick-gz": 4.12955
+    },
+    "1000": {
+      "json": 7.119249999999999,
+      "tcf": 661.85825,
+      "col": 6.14895,
+      "quick": 42.652550000000005,
+      "json-gz": 12.17105,
+      "tcf-gz": 649.96585,
+      "col-gz": 10.4581,
+      "quick-gz": 41.5985
+    },
+    "strata": {
+      "json": 0.7808999999999999,
+      "tcf": 39.31570000000001,
+      "col": 0.6799499999999999,
+      "quick": 3.64675,
+      "json-gz": 1.27865,
+      "tcf-gz": 38.75345,
+      "col-gz": 1.1118000000000001,
+      "quick-gz": 4.0032000000000005
+    },
+    "sorted": {
+      "json": 0.71695,
+      "tcf": 39.229299999999995,
+      "col": 0.7020500000000001,
+      "quick": 3.2492,
+      "json-gz": 1.23685,
+      "tcf-gz": 41.2612,
+      "col-gz": 1.10585,
+      "quick-gz": 3.7904000000000004
+    },
+    "narrow": {
+      "json": 17.518,
+      "tcf": 215.04399999999998,
+      "col": 19.0337,
+      "quick": 72.257,
+      "json-gz": 28.653999999999996,
+      "tcf-gz": 215.61360000000002,
+      "col-gz": 30.3736,
+      "quick-gz": 78.6325
+    }
+  },
+  "factorial": {
+    "json_speedup": 6.103716534884752,
+    "tcf_speedup": 1.0062117384877984,
+    "relative_native": 112.05290361812101,
+    "relative_py": 16.266390594760836,
+    "ratio_of_ratios": 6.008829162943464,
+    "seq_py": 1.4006384369362386,
+    "seq_native": 1.3794990056082912,
+    "seq_interaction": 1.0206475147942102
+  },
+  "queries": {
+    "count/json/fresh": 3.6129499999999997,
+    "count/json/reuse": 0.0008500000000000001,
+    "count/tcf/fresh": 2.7703,
+    "count/tcf/reuse": 0.013649999999999999,
+    "count/quick/fresh": 1.23365,
+    "count/quick/reuse": 0.0129,
+    "group/json/fresh": 3.8241500000000004,
+    "group/json/reuse": 0.31455,
+    "group/tcf/fresh": 3.1863,
+    "group/tcf/reuse": 0.0965,
+    "group/quick/fresh": 1.9892,
+    "group/quick/reuse": 0.1006,
+    "projection/json/fresh": 4.06355,
+    "projection/json/reuse": 0.5893999999999999,
+    "projection/tcf/fresh": 5.6829,
+    "projection/tcf/reuse": 0.48919999999999997,
+    "projection/quick/fresh": 4.3924,
+    "projection/quick/reuse": 0.5025999999999999,
+    "mode/json/fresh": 3.9705500000000002,
+    "mode/json/reuse": 0.47955000000000003,
+    "mode/tcf/fresh": 5.73185,
+    "mode/tcf/reuse": 0.7020500000000001,
+    "mode/quick/fresh": 4.6752,
+    "mode/quick/reuse": 0.50055,
+    "rare/json/fresh": 3.68215,
+    "rare/json/reuse": 0.24585,
+    "rare/tcf/fresh": 5.66845,
+    "rare/tcf/reuse": 0.5517,
+    "rare/quick/fresh": 4.4462,
+    "rare/quick/reuse": 0.17779999999999999,
+    "miss/json/fresh": 3.6628,
+    "miss/json/reuse": 0.18364999999999998,
+    "miss/tcf/fresh": 5.1556999999999995,
+    "miss/tcf/reuse": 0.025349999999999998,
+    "miss/quick/fresh": 4.0936,
+    "miss/quick/reuse": 0.11255,
+    "sum/json/fresh": 4.8079,
+    "sum/json/reuse": 0.3469,
+    "sum/tcf/fresh": 5.1346,
+    "sum/tcf/reuse": 0.3039,
+    "sum/quick/fresh": 4.42695,
+    "sum/quick/reuse": 0.3152
+  },
+  "thresholds": {
+    "/ibge-municipios-object/json-gz/ready": "tie",
+    "/ibge-municipios-object/json-gz/dynamic": "tie",
+    "/ibge-municipios-object/tcf-gz/ready": "none",
+    "/ibge-municipios-object/tcf-gz/dynamic": "none",
+    "/ibge-municipios-30-0-page/json-gz/ready": "tie",
+    "/ibge-municipios-30-0-page/json-gz/dynamic": "tie",
+    "/ibge-municipios-30-0-page/tcf-gz/ready": {
+      "below_mbps": 0.4195699408106691
+    },
+    "/ibge-municipios-30-0-page/tcf-gz/dynamic": {
+      "below_mbps": 0.06193320061933201
+    },
+    "/ibge-municipios-30-0-page/quick-gz/ready": {
+      "below_mbps": 5.2150776053215075
+    },
+    "/ibge-municipios-30-0-page/quick-gz/dynamic": {
+      "below_mbps": 7.788079470198677
+    },
+    "/wine-quality-envelope/json-gz/ready": "tie",
+    "/wine-quality-envelope/json-gz/dynamic": "tie",
+    "/wine-quality-envelope/tcf-gz/ready": {
+      "below_mbps": 0.1779246362076635
+    },
+    "/wine-quality-envelope/tcf-gz/dynamic": {
+      "below_mbps": 0.04227499886763396
+    },
+    "/online-retail-100-0-page/json-gz/ready": "tie",
+    "/online-retail-100-0-page/json-gz/dynamic": "tie",
+    "/online-retail-100-0-page/tcf-gz/ready": {
+      "below_mbps": 1.1669680530440023
+    },
+    "/online-retail-100-0-page/tcf-gz/dynamic": {
+      "below_mbps": 0.038663273245494206
+    },
+    "/online-retail-100-0-page/quick-gz/ready": {
+      "below_mbps": 4.033898305084745
+    },
+    "/online-retail-100-0-page/quick-gz/dynamic": {
+      "below_mbps": 2.7412775351538126
+    },
+    "/beijing-pm25-post/json-gz/post": "tie",
+    "/beijing-pm25-post/tcf-gz/post": "none"
+  }
+}

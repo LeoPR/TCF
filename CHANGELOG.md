@@ -17,6 +17,16 @@ compositional cycle in
 
 ---
 
+## 1.0.2 (2026-12-28)
+
+- Show the same customer list as CSV and TCF on GitHub and PyPI. Verify the
+  examples, queries and UTF-8 sizes against the library.
+- Publish [API benchmarks](experiments/results/format1/api/README.md) and
+  [cache and dictionary experiments](experiments/results/format1/reuse/README.md)
+  with reproducible comparisons against row and column JSON. The experimental
+  writers stay outside the installed package.
+- Keep the Python API, codec and `#TCF1` file format unchanged.
+
 ## 1.0.1 (2026-12-24)
 
 - **Breaking file change.** The first public signature is `#TCF1`. The development
