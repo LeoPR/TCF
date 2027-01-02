@@ -84,6 +84,7 @@ TCF/
 | Ver historico do dia | `experiments/lab/dirty/notas/diario/YYYY-MM-DD.md` |
 | Retomar de uma pausa | ritual do `AGENTS.md` §8: `STATUS.md`, ticket-mestre do ciclo, checkpoint mais recente em `experiments/lab/dirty/notas/checkpoints/` (local) e último diário |
 | Conferir cobertura de amostras e leitura de registros | [Shaper](src/shaper/README.md) · [test_shaper_codec.py](tests/test_shaper_codec.py) |
+| Verificar a leitura de arquivos publicados | [Vetores do formato 1](datasets/samples/tcf1/) · [test_wire.py](tests/test_wire.py) |
 | Adicionar/usar dataset real | `scripts/dataset_reader.py` + `src/shaper/` |
 | Adicionar dataset sintetico | `datasets/synthetic/` + `README.md` la |
 | Entender OBAT (tokenizer) | `docs/algorithms/OBAT.md` |

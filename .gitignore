@@ -70,6 +70,7 @@ experiments/lab/dirty/2026-05-27-baseline-consolidado/outputs/
 !experiments/lab/clean/EXP-017-data-alvos-mensais/intermediates/**
 restored*/
 *.tcf
+!datasets/samples/tcf1/*.tcf
 # EXCECAO (2026-07-13, convencao de labs): wire TCF de lab dirty (inputs/outputs) com extensao real
 !experiments/lab/dirty/**/inputs/**/*.tcf
 !experiments/lab/dirty/**/outputs/**/*.tcf
