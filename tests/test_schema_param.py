@@ -16,7 +16,9 @@ from tcf import (
     SPEC_REGISTRY,
     decode,
     encode,
+    view,
 )
+from tcf.natures.int_pad import IntPadSpec
 
 # CPFs DV-validos ja' presentes na suite (nunca criar novos: regra do owner).
 CPFS = ["529.982.247-25", "111.444.777-35", "398.727.888-40", "168.995.350-09"] * 10
@@ -172,6 +174,33 @@ class TestIncrementalESobrecargas:
         w = encode({"ip": IPS, "obs": ["x"] * len(IPS)})
         with pytest.raises(ValueError, match="UMA coluna"):
             decode(w, schema="ip")
+
+
+@pytest.mark.parametrize("records", [False, True])
+def test_schema_com_tipo_e_coluna_anonima(records):
+    values = list(range(1, 31))
+    data = [{"v": i} for i in values] if records else {"v": values}
+    expected_rows = [{"0": i} for i in values]
+    spec = IntPadSpec(3)
+    wire = encode(data, schema=spec, drop_names=True)
+    assert wire == encode(data, schema={"v": spec}, drop_names=True)
+    assert wire.split("\n", 1)[0].endswith("N:ipad")
+    assert decode(wire) == (expected_rows if records else {"0": values})
+    page = view(wire)
+    assert page.columns == ["0"]
+    assert page.count() == len(values)
+    assert page.select() == expected_rows
+
+
+@pytest.mark.parametrize("name", ["N", "B", "N:ipad"])
+def test_nome_literal_com_tag_ou_sufixo(name):
+    for schema in (None, IntPadSpec(3)):
+        data = {name: [str(i) for i in range(1, 31)]}
+        wire = encode(data, schema=schema)
+        if schema:
+            assert wire.split("\n", 1)[0].endswith(":ipad")
+        assert decode(wire) == data
+        assert view(wire).columns == [name]
 
 
 class TestDecodeSimetrico:

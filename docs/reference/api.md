@@ -45,11 +45,18 @@ from tcf import TemplatedCheckedSpec, TemplatedPaddedSpec
 > continua **fail-loud**: não há valor a transformar, e aplicar calado esconderia a
 > declaração.
 
-**Regra**: uma **coluna plana de um tipo só** fica no single-col, string (implícita, sem tag),
-bool (`b`) ou número (`n`); `None` convive com qualquer uma delas (slot 0). Aninhado,
-escalar solto ou `{}` vai pro `#TCF1H`; coluna mista levanta, salvo a união bool+str da lista
-(`.8bB`). `None` é preservado em **todas** as rotas (nunca vira `""`), o que elimina o
-deslize de stringificação silenciosa do pré-Passo-2.
+Uma coluna plana aceita texto, booleanos ou números. `None` é preservado em
+todas as rotas e permanece distinto de `""`. A união de booleanos e texto
+em lista usa `#TCF1bB`.
+
+Subclasses de `str`, `int` e `float` são gravadas pelo valor JSON de base.
+Por exemplo, um membro de `IntEnum` com valor `3` volta como o inteiro `3`.
+Para reconstruir a classe Python, a aplicação precisa conhecer essa classe.
+
+Com `drop_names=True`, a primeira coluna recebe o nome posicional `"0"`.
+Se houver apenas uma coluna, o tipo continua valendo mesmo quando o
+cabeçalho também informa o `schema`. Tanto `view` quanto `decode` usam
+esse nome e esse tipo.
 
 ### Tags de tipo do single-col
 

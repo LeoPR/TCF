@@ -12,6 +12,8 @@ Decisões do owner:
 
 from __future__ import annotations
 
+import enum
+import json
 import warnings
 
 import pytest
@@ -474,6 +476,49 @@ class TestBug05Integrity:
             blob = self._blob(**kw)
             dec = decode(blob)
             assert list(dec.values()) == [["xx", "yy"], ["pp", "qq"]]
+
+
+def test_subclasses_escalares_preservam_valores_json_em_todas_as_rotas():
+    class Text(str, enum.Enum):
+        A = "a"
+
+    class Code(int, enum.Enum):
+        A = 42
+
+    class State(enum.IntEnum):
+        A = 3
+
+    class Rate(float, enum.Enum):
+        A = 0.5
+
+    class Price(float):
+        pass
+
+    class Number(int):
+        pass
+
+    def shapes(xs):
+        return xs, {"v": xs}, [{"v": x} for x in xs], {"obj": {"v": xs}}
+
+    # Valores explícitos mantêm o contrato independente de como a versão
+    # local de json serializa um Enum dentro de uma coleção.
+    for value, base in (
+        (Text.A, "a"),
+        (Code.A, 42),
+        (State.A, 3),
+        (Rate.A, 0.5),
+        (Price(2.5), 2.5),
+        (Number(8), 8),
+    ):
+        other = type(base)()
+        for values in ([value, other], [other, value], [None, value]):
+            plain = [base if x is value else x for x in values]
+            for data, expected in zip(shapes(values), shapes(plain), strict=True):
+                assert json.dumps(decode(encode(data))) == json.dumps(expected)
+
+    table = {"v": [State.A, None], "ok": [True, False], "s": [Text.A, "b"]}
+    plain = {"v": [3, None], "ok": [True, False], "s": ["a", "b"]}
+    assert encode(table, parallel=2) == encode(table) == encode(plain)
 
 
 class TestBug06StringifyCheck:

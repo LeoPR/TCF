@@ -53,15 +53,17 @@
 | [T-BN-LOTE](T-BN-LOTE.md) | open | 2026-09-16 | opt-in de emissão do modo `C` do bN de domínio |
 | [T-DENSO-PADDING](T-DENSO-PADDING.md) | open | 2026-09-16 | o padding `=` do base64 nos densos `b1` e `b2` |
 
-## Fechados (69)
+## Fechados (72)
 
 | ticket | estado | mexido | assunto |
 |---|---|---|---|
 | [BUG-BRACKET-CELL-LOSS](BUG-BRACKET-CELL-LOSS.md) | `P1` closed | 2026-07-16 | célula string que é exatamente '[' ou ']' é PERDIDA silenciosamente |
 | [BUG-ENCODE-PRIMEIRO-VALOR-NULO](BUG-ENCODE-PRIMEIRO-VALOR-NULO.md) | `P1` closed | 2026-08-25 | `None` na primeira linha estoura o encode multi-col |
+| [BUG-ENCODE-SUBCLASSE-ESCALAR](BUG-ENCODE-SUBCLASSE-ESCALAR.md) | `P1` closed-fixed | 2027-01-02 | Enum e subclasse de número são gravados como outro valor em tabela e registros |
 | [BUG-ENCODE-VAZIO-EM-COLUNA-TIPADA](BUG-ENCODE-VAZIO-EM-COLUNA-TIPADA.md) | `P1` closed-fixed | 2026-08-28 | coluna mista perde valor, e em dois casos emite wire que não decodifica |
 | [BUG-SEQRLE-DIGITO-UNICODE](BUG-SEQRLE-DIGITO-UNICODE.md) | `P1` closed-fixed | 2026-11-07 | dígito decimal não-ASCII volta como ASCII, em silêncio, quando o seq-RLE desloca a corrida |
 | [BUG-SEQRLE-RANGE-EMPTY-B](BUG-SEQRLE-RANGE-EMPTY-B.md) | `P1` closed | 2026-07-15 | decode(encode(x)) crasha quando um afixo tem sufixo `..`/`...` |
+| [BUG-VIEW-CONTAGEM-POLARIDADE](BUG-VIEW-CONTAGEM-POLARIDADE.md) | `P1` closed-fixed | 2027-01-02 | count e nrows perdem linhas em lista única com sequência de repetições |
 | [BUG-VIEW-NULO-NO-HIERARQUICO](BUG-VIEW-NULO-NO-HIERARQUICO.md) | `P1` closed-fixed | 2026-08-28 | um None numa coluna densa tira a tabela inteira do view() |
 | [BUG-VIEW-RECUSA-COLUNA-TIPADA](BUG-VIEW-RECUSA-COLUNA-TIPADA.md) | `P1` closed | 2026-08-23 | uma coluna int ou bool tira a tabela inteira do view() |
 | [BUG-VIEW-UMA-STRING-VAZIA](BUG-VIEW-UMA-STRING-VAZIA.md) | `P1` closed-fixed | 2026-08-27 | count e select truncam uma linha vazia |
@@ -86,6 +88,7 @@
 | [T-SPEC-STATUS-08](T-SPEC-STATUS-08.md) | `P1` closed-decided | 2026-09-02 | status dos specs (2 abordagens) antes do teste em massa; decisão do que fecha no .8 |
 | [BUG-BB-CR-CRU](BUG-BB-CR-CRU.md) | `P2` closed-fixed | 2026-08-30 | a união bool+str emite CR cru em wire LF-only |
 | [BUG-CHAVE-VAZIA-POSICIONAL](BUG-CHAVE-VAZIA-POSICIONAL.md) | `P2` closed | 2026-08-21 | [...]} volta {"0": [...]}, único caso onde o TCF ALTERA |
+| [BUG-DECODE-DROP-NAMES-SCHEMA](BUG-DECODE-DROP-NAMES-SCHEMA.md) | `P2` closed-fixed | 2027-01-02 | drop_names com schema numa coluna numérica inventa a coluna N e perde o tipo |
 | [BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA](BUG-VIEW-COLUNA-VAZIA-UNICO-FANTASMA.md) | `P2` closed-fixed | 2026-08-28 | distinct e n_unique inventam um elemento em coluna de 0 linhas |
 | [BUG-VIEW-OBJETO-NAO-RETANGULAR](BUG-VIEW-OBJETO-NAO-RETANGULAR.md) | `P2` closed-fixed | 2026-08-28 | a view responde número sobre uma tabela que não existe, e depois acusa corrupção de um blob ínte |
 | [META-ESCAPE-DEDUCTION](META-ESCAPE-DEDUCTION.md) | `P2` closed | 2026-05-21 | Pacote 2 (H-ED-01..04, suppressao implicita de escapes) |
@@ -148,4 +151,4 @@
 
 ---
 
-109 tickets no total.
+112 tickets no total.

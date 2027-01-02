@@ -22,9 +22,15 @@ from tcf.multi import (
 )
 from tcf.multi.core import _nomes_resolvidos
 from tcf.composicional.syntax import check_max_length
-from tcf.decoder import _decode_column
+from tcf.decoder import _decode_column, _separa_sufixo_polaridade
 
-from tcf.wire import MAGIC_BASE_B, MAGIC_HIER_B, MAGIC_RECORDS_B, check_signature
+from tcf.wire import (
+    MAGIC_BASE,
+    MAGIC_BASE_B,
+    MAGIC_HIER_B,
+    MAGIC_RECORDS_B,
+    check_signature,
+)
 
 MAGIC_HIER = MAGIC_HIER_B  # tabela retangular tambem chega por aqui
 
@@ -72,7 +78,7 @@ def _n_declarado(cabecalho: bytes):
     return int(resto[2:], 16)
 
 
-def _n_somado(corpo: bytes) -> int:
+def _n_somado(corpo: bytes, delimitador: str = "") -> int:
     """Conta as linhas com a mesma regra usada antes da expansão do HCC."""
     from tcf.composicional.hcc_seqrle import _linhas_declaradas
 
@@ -80,7 +86,7 @@ def _n_somado(corpo: bytes) -> int:
     if not corpo:
         return 0
     return sum(
-        _linhas_declaradas(raw.decode("utf-8", "surrogateescape"))
+        _linhas_declaradas(raw.decode("utf-8", "surrogateescape"), delimitador)
         for raw in corpo.removesuffix(b"\n").split(b"\n")
     )
 
@@ -697,9 +703,12 @@ class LazyTCF:
                 # devolve `[""]` (uma linha vazia), daí o guard do corpo vazio.
                 corpo = self._body[name]
                 return 1 if not corpo else _n_somado(corpo)
-            cabecalho = self._blob_single.split("\n", 1)[0].encode("utf-8")
-            n = _n_declarado(cabecalho)
-            return n if n is not None else _n_somado(self._body[name])
+            cabecalho = self._blob_single[: self._blob_single.index("\n")]
+            n = _n_declarado(cabecalho.encode("utf-8"))
+            if n is not None:
+                return n
+            _, sufixo = _separa_sufixo_polaridade(cabecalho[len(MAGIC_BASE) :])
+            return _n_somado(self._body[name], sufixo[:1])
         if mode == "raw":
             # Sem marcar `touched`: contar `\n` não constrói valor, e `touched`
             # alimenta `materialized_bytes`. Marcar aqui fazia um `count()` puro

@@ -191,7 +191,6 @@ _HEX = "0123456789abcdef"
 # string e' o default (sem tag) e int-vs-float se deduz do valor, como o `#TCF1H`
 # ja' faz. MAIUSCULA porque o size e' hex minusculo canonico: fora do alfabeto
 # hex, a tag e' inequivoca e nenhum wire ja' emitido pode ser mal-lido.
-_TAG_DO_TIPO = {int: "N", float: "N", bool: "B"}
 _TIPO_DA_TAG = {"N": "n", "B": "b"}  # -> a grafia interna, a mesma do `#TCF1H`
 _TAGS = frozenset(_TIPO_DA_TAG)
 
@@ -224,8 +223,10 @@ def _hex_size(s: str) -> int:
     return n
 
 
-def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | None]]:
-    """Parse do meta INLINE do #TCF1M -> [(size, name, mode, nature_id)] por coluna.
+def _parse_meta(
+    meta_str: str,
+) -> list[tuple[int | None, str | None, str, str | None, str | None]]:
+    """Lê tamanho, nome, modo, natureza e tipo de cada coluna de #TCF1M.
 
     FONTE UNICA do parse do meta — `_decode_multi_impl` E `tcf.view` consomem
     daqui: paridade decode/view por CONSTRUCAO, nao por verificacao (BUG-02,
@@ -240,25 +241,9 @@ def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | 
     """
     tokens = _split_unesc(meta_str, ",")  # ',' escapado no nome fica intacto
     n_cols = len(tokens)
-    # `drop_names` (coluna anonima, ADR-0029) e' DEDUZIVEL do meta: nenhum token tem
-    # '=' e a ULTIMA e' so' o prefixo de modo (nao ha' nome a omitir). Sem isso, a
-    # ultima coluna anonima TIPADA seria lida como coluna de NOME '3N', e o tipo se
-    # perderia calado. `\z` (nome vazio, ADR-0046) nao confunde: e' token nao-vazio.
-    # Com `drop_names` NENHUM token tem '=', porque nao ha' nome a declarar. Numa
-    # tabela nomeada o `min_header` omite o '=' SO' da ultima coluna, entao a partir
-    # de 2 colunas os dois casos se separam sozinhos. Com 1 coluna a distincao e' o
-    # token vazio: `!` e' anonima, `!nome` e' nomeada.
-    sem_nome = all(len(_split_unesc(tk, "=", 1)) == 1 for tk in tokens)
-    # Com 1 coluna anonima o token e' so' o prefixo (`!`) ou o prefixo mais a tag
-    # (`!N`): nao ha' size, porque o corpo vai ate' EOF. Um nome de UMA letra
-    # maiuscula que por acaso seja `N` ou `B` fica indistinguivel, e a saida e' a
-    # mesma de sempre: o encoder nao emite essa forma (nome sai com size, `!3N=N`),
-    # entao so' wire escrito a mao cai aqui.
-    _bare = tokens[0].lstrip("!@%") if tokens else ""
-    drop_names_hint = sem_nome and (
-        n_cols >= 2 or (n_cols == 1 and (_bare == "" or _bare in _TAGS))
-    )
-    pairs: list[tuple[int | None, str | None, str, str | None]] = []
+    # Em tabelas nomeadas só a última coluna pode omitir o '='.
+    tem_nome = False
+    pairs = []
     for i, p in enumerate(tokens):
         if p.startswith("!"):
             mode = "raw"
@@ -287,6 +272,7 @@ def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | 
             eq[0] = eq[0][:-1]
         if len(eq) == 2:
             # '<size>=<nome>' — nomeada. Nome des-escapado (nomes com ,/=/:/! etc).
+            tem_nome = True
             size_str, name = eq
             size = _hex_size(size_str)
             # O sentinela de corrupcao e' o TOKEN CRU vazio ('<size>='), checado
@@ -299,16 +285,13 @@ def _parse_meta(meta_str: str) -> list[tuple[int | None, str | None, str, str | 
                 )
             name = _unesc_name_strict(name)
         elif i == n_cols - 1:
-            # ultima coluna SEM '=': min_header (corpo ate' EOF). p = nome; token
-            # cru '' = anonima posicional (drop_names); `\z` = nome VAZIO (ADR-0046).
-            #
-            # Com `drop_names` NAO ha' nome, entao o token e' `<size><TAG>` e a tag
-            # precisa sair ANTES do `_hex_size`. Sem este ramo, `!3N` virava a coluna
-            # de NOME '3N' e o tipo se perdia calado: o decode devolvia string.
-            if drop_names_hint and p and p[-1:] in _TAGS:
-                tipo = _TIPO_DA_TAG[p[-1]]
-                p = p[:-1]  # sobra o size, ou '' na anonima de 1 coluna
-            if drop_names_hint:
+            # Na coluna única, testar a tag após separar modo e natureza,
+            # antes de desfazer escapes. N:ipad é anônima, \N:ipad tem nome N.
+            anonima = not tem_nome and (n_cols > 1 or not p or p in _TAGS)
+            if anonima:
+                if p[-1:] in _TAGS:
+                    tipo = _TIPO_DA_TAG[p[-1]]
+                    p = p[:-1]
                 size = _hex_size(p) if p else None
                 name = None
             else:
@@ -465,9 +448,11 @@ def _encode_multi(
     col_types: dict[str, str] = {}
     for name, values in table.items():
         primeiro = next((v for v in values if v is not None), None)
-        tag = _TAG_DO_TIPO.get(type(primeiro))
-        if tag:
-            col_types[name] = tag
+        # Mesmas famílias de _scalar_type, incluindo subclasses. bool herda de int.
+        if isinstance(primeiro, bool):
+            col_types[name] = "B"
+        elif isinstance(primeiro, (int, float)):
+            col_types[name] = "N"
 
     # Dispatch paralelo se solicitado E vale a pena (>= 2 cols).
     # parallel=1 -> SERIAL por DEDUCAO (BUG-10c, lote 3): 1 worker produz os
@@ -858,12 +843,22 @@ def _to_str(v) -> str:
     emite e que o `_dec_scalar` le'. Uma segunda grafia pro mesmo valor quebraria
     a canonicidade do wire, e as duas rotas divergiriam no round-trip.
     """
+    if type(v) is str:
+        return v
     if v is None:
         return ""
     if v is True:
         return "true"
     if v is False:
         return "false"
+    # Uma subclasse (por exemplo Enum) pode exibir o nome do membro em
+    # __str__. A representação JSON guarda o valor escalar de base.
+    if isinstance(v, str):
+        return str.__str__(v)
+    if isinstance(v, int):
+        return int.__repr__(v)
+    if isinstance(v, float):
+        return float.__repr__(v)
     return str(v)
 
 

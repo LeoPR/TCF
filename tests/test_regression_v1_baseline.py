@@ -74,7 +74,7 @@ class TestPublicAPISurface:
         from tcf.wire import FORMAT_VERSION, MAGIC_BASE
 
         # Package and on-disk format have independent version numbers.
-        assert tcf.__version__ == "1.0.3"
+        assert tcf.__version__ == "1.0.4"
         assert FORMAT_VERSION == (1, 0)
         assert MAGIC_BASE == "#TCF1"
         assert encode(["abc", "abcd"]) == "#TCF1\nabc\n1d\n"

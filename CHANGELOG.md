@@ -17,6 +17,16 @@ compositional cycle in
 
 ---
 
+## 1.0.4 (unreleased)
+
+- Count nested repetitions in single columns with polarity markers. The
+  lazy reader returns the same row count and selection as full decoding.
+- Preserve the JSON values of `str`, `int` and `float` subclasses, including
+  scalar enums. Re-encode from the original data if an older writer stored
+  a member name or turned a number into text.
+- Read the type and positional name of an anonymous column with a schema
+  suffix. The updated reader can recover these columns from existing files.
+
 ## 1.0.3 (2026-12-28)
 
 - Fix a `TypeError` when scheduling columns containing `None` for parallel

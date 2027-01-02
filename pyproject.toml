@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tcf-format"
-version = "1.0.3"
+version = "1.0.4"
 description = "Store tables as compact UTF-8 text and query individual columns in Python"
 # A página do PyPI usa links absolutos para a documentação do repositório.
 readme = "README.pypi.md"

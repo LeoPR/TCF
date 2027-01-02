@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from collections import Counter
 from pathlib import Path
+from random import Random
 
 import pytest
 import warnings
@@ -699,6 +700,33 @@ class TestContratoSoftEStrict:
             hard.where("b", "true").count()
         assert len(hard.coercoes) == 1
         assert "foi lido como True" in hard.coercoes[0]
+
+
+def test_contador_interno_com_polaridade():
+    wire = (ROOT / "datasets/samples/tcf1/lista.tcf").read_bytes().decode("utf-8")
+    values = decode(wire)
+    page = view(wire)
+    assert page.count() == page.nrows == len(values)
+    assert page.touched == []
+    assert page.select() == [{"0": x} for x in values]
+    assert decode(wire, max_length=len(values)) == values
+    with pytest.raises(ValueError, match="max_length"):
+        decode(wire, max_length=len(values) - 1)
+
+
+def test_contagem_de_sequencias_ordenadas_com_repeticao():
+    rng = Random(7)
+    for _ in range(16):
+        numbers = sorted(rng.choices(range(100, 119), k=rng.randint(6, 14)))
+        for convert in (int, float, str):
+            column = list(map(convert, numbers))
+            for data in (column, {"x": column}):
+                wire = encode(data)
+                restored = decode(wire)
+                assert restored == data
+                n = len(restored["x"] if isinstance(restored, dict) else restored)
+                page = view(wire)
+                assert page.count() == page.nrows == n
 
 
 class TestCountSemMaterializar:

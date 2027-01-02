@@ -44,7 +44,7 @@ from tcf.composicional.syntax import (
 )
 
 
-def _contador_declarado(linha: str) -> int:
+def _contador_declarado(linha: str, delimitador: str = "") -> int:
     """Le o contador de um marcador `*N|` / `*N+d|` SEM expandir — a pre-checagem do teto
     tem que acontecer antes da materializacao, senao a memoria ja' foi. Retorna 0 se a
     linha nao declara contador (nao e' marcador)."""
@@ -53,20 +53,22 @@ def _contador_declarado(linha: str) -> int:
     bar = linha.find("|")
     if bar == -1:
         return 0
-    i, head = 0, linha[1:bar]
+    i, head = 0, linha[1:bar].removeprefix(delimitador)
     while i < len(head) and head[i].isdigit():
         i += 1
     return int(head[:i]) if i else 0
 
 
-def _linhas_declaradas(linha: str) -> int:
+def _linhas_declaradas(linha: str, delimitador: str = "") -> int:
     """Uma sequência de N linhas com RLE interno de M itens representa N × M."""
     n = _contador_declarado(linha)
     if not n:
         return 1
     bar = linha.find("|")
     if linha[bar + 1 : bar + 2] == "*" and not linha[1:bar].isdigit():
-        n *= _contador_declarado(linha[bar + 1 :]) or 1
+        # Só o contador interno pertence ao trecho sujeito à polaridade.
+        # A view o lê diretamente. O decoder já despolarizou o corpo.
+        n *= _contador_declarado(linha[bar + 1 :], delimitador) or 1
     return n
 
 
