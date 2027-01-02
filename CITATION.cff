@@ -7,6 +7,7 @@ authors:
     family-names: Marques Souza
     email: leonardo.marques.souza@gmail.com
 version: "1.0.4"
+date-released: "2027-01-02"
 repository-code: "https://github.com/LeoPR/TCF"
 license: MIT
 abstract: >

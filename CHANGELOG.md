@@ -17,7 +17,7 @@ compositional cycle in
 
 ---
 
-## 1.0.4 (unreleased)
+## 1.0.4 (2027-01-02)
 
 - Count nested repetitions in single columns with polarity markers. The
   lazy reader returns the same row count and selection as full decoding.
